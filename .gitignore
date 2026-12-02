@@ -10,7 +10,6 @@
 .env.production.local
 .env*.local
 .env*
-!.env.example
 *.pem
 *.key
 *.pfx
@@ -27,12 +26,16 @@ id_ed25519*
 
 # ── 2. Local Working Phases, Verification Reports & Scratch Artifacts ────────
 Phase*
+P[0-9][0-9].*
 Verify-Phase*
 Inspect-Phase*
 Diagnose-Phase*
 Refine*
+Clean up*
+*.Research.md
 
 # ── 2b. Internal Planning & Agent Documents (never public) ───────────────────
+.junie/
 AGENT.md
 DECISIONS.md
 PRD.md
@@ -113,3 +116,11 @@ coverage/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+index.html
+package.json
+package-lock.json
+tsconfig.json
+vite.config.ts
+src/App.tsx
+src/index.css
+src/main.tsx
