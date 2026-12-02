@@ -17,6 +17,7 @@ namespace IslandTaskbar.Adapters.Implementations
         private sealed record TrackedSession(string Id, GlobalSystemMediaTransportControlsSession Session);
         private readonly object _gate = new();
         private static readonly Guid IUnknownId = new("00000000-0000-0000-C000-000000000046");
+        private const string CurrentSessionAlias = "$windows-current";
         private readonly List<TrackedSession> _tracked = new();
         private GlobalSystemMediaTransportControlsSessionManager? _manager;
         private IReadOnlyList<MediaSessionState> _sessions = Array.Empty<MediaSessionState>();
@@ -78,19 +79,8 @@ namespace IslandTaskbar.Adapters.Implementations
                     foreach (var session in available)
                     {
                         if (_tracked.Any(entry => SameSession(entry.Session, session))) continue;
-                        session.PlaybackInfoChanged += OnPlaybackInfoChanged;
-                        var tracked = new TrackedSession((++_nextId).ToString(System.Globalization.CultureInfo.InvariantCulture), session);
-                        try { session.TimelinePropertiesChanged += OnTimelinePropertiesChanged; }
-                        catch
-                        {
-                            // Do not retain a partially subscribed session; a later refresh can retry it.
-                            Unsubscribe(tracked);
-                            throw;
-                        }
-                        _tracked.Add(tracked);
+                        _tracked.Add(SubscribeSession(session));
                     }
-                    var current = _manager.GetCurrentSession();
-                    _currentSessionId = _tracked.FirstOrDefault(entry => SameSession(entry.Session, current))?.Id;
                     var states = new List<MediaSessionState>();
                     foreach (var entry in _tracked)
                     {
@@ -101,13 +91,33 @@ namespace IslandTaskbar.Adapters.Implementations
                             ReportFailure("Read GSMTC playback state", failure);
                         }
                     }
-                    if (_currentSessionId is null && current is not null)
+
+                    var windowsCurrent = _manager.GetCurrentSession();
+                    _currentSessionId = _tracked.FirstOrDefault(entry => SameSession(entry.Session, windowsCurrent))?.Id;
+                    if (_currentSessionId is null && windowsCurrent is not null)
                     {
-                        // Some providers return a separate current-session proxy with different COM identity.
-                        // Resolve by publisher only when unique; never guess among sessions from the same app.
-                        string currentAppId = current.SourceAppUserModelId;
-                        var matches = states.Where(state => state.AppId == currentAppId).ToArray();
-                        if (matches.Length == 1) _currentSessionId = matches[0].Id;
+                        // A publisher match identifies the current session only when it is unambiguous.
+                        var matches = states.Where(state => state.AppId == windowsCurrent.SourceAppUserModelId).ToArray();
+                        if (matches.Length == 1)
+                        {
+                            _currentSessionId = matches[0].Id;
+                        }
+                        else
+                        {
+                            // GSMTC may expose distinct sessions from one publisher. When COM identity
+                            // cannot match the current proxy, use that proxy directly as the current session.
+                            try
+                            {
+                                var currentState = ReadState(new TrackedSession(CurrentSessionAlias, windowsCurrent));
+                                states.Add(currentState);
+                                _currentSessionId = currentState.Id;
+                            }
+                            catch (Exception failure) when (IsMediaFailure(failure))
+                            {
+                                // Keep valid states from GetSessions when the current proxy is transiently unavailable.
+                                ReportFailure("Read GSMTC current-session playback state", failure);
+                            }
+                        }
                     }
                     _sessions = states.ToArray();
                     _unavailableReason = null;
@@ -121,6 +131,20 @@ namespace IslandTaskbar.Adapters.Implementations
                 }
             }
             SessionsChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private TrackedSession SubscribeSession(GlobalSystemMediaTransportControlsSession session)
+        {
+            session.PlaybackInfoChanged += OnPlaybackInfoChanged;
+            var tracked = new TrackedSession((++_nextId).ToString(System.Globalization.CultureInfo.InvariantCulture), session);
+            try { session.TimelinePropertiesChanged += OnTimelinePropertiesChanged; }
+            catch
+            {
+                // Do not retain a partially subscribed session; a later refresh can retry it.
+                Unsubscribe(tracked);
+                throw;
+            }
+            return tracked;
         }
 
         private static bool SameSession(GlobalSystemMediaTransportControlsSession left,
@@ -170,9 +194,17 @@ namespace IslandTaskbar.Adapters.Implementations
             lock (_gate)
             {
                 if (_disposed) return MediaCommandResult.Unavailable;
-                target = _tracked.FirstOrDefault(entry => entry.Id == id);
+                if (id == CurrentSessionAlias)
+                {
+                    var current = _manager?.GetCurrentSession();
+                    target = current is null ? null : new TrackedSession(id, current);
+                }
+                else target = _tracked.FirstOrDefault(entry => entry.Id == id);
             }
-            if (target is null) return MediaCommandResult.Unavailable;
+            if (target is null)
+            {
+                return MediaCommandResult.Unavailable;
+            }
             try
             {
                 // Recheck capabilities on the captured session, without selecting a different one.

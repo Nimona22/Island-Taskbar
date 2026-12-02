@@ -245,7 +245,7 @@ Run UI-35 to UI-38 in every cell. Record the original display settings first and
 |---|---|---|---|---|---|
 | UI-35 | Run UI-01 to UI-03 in the cell. | Notch centered and flush; no work-area reservation (US-014) | S† | M | R1 |
 | UI-36 | Expand the island. Check every control is visible and usable. | Usable at the supported scale (`DESIGN_SYSTEM.md` §3.2, §11; US-014) | S† | M | R1 |
-| UI-37 | Inspect text and icons. | Legible, not clipped or truncated; essential text not shrunk to fit (`DESIGN_SYSTEM.md` §5) | S† | M | R1 |
+| UI-37 | Inspect text and icons. | Legible; no unintended text/icon clipping or overlap; essential text is not shrunk to fit. Apply the intentional one-line pinned-app and at-most-two-line Open-window title ellipsis. Each full title remains in its accessible name. Preserve the expanded Island width at 420 DIP (`DESIGN_SYSTEM.md` §§5, 12). | S† | M | R1 |
 | UI-38 | Inspect hit targets and icon sharpness. | Comfortable targets; vector icons crisp (`DESIGN_SYSTEM.md` §7, §12) | S† | M | R1 |
 | UI-39 | While running, change scaling between adjacent and extreme steps (for example 100→125, 200→100). | Remains centered and attached; not misplaced after the change (US-014; `DESIGN_SYSTEM.md` §11) | S† | M | R1 |
 | UI-40 | While running, change resolution between 1080p and 1440p. | Same as UI-39 | S† | M | R1 |

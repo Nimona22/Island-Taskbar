@@ -66,7 +66,10 @@ namespace IslandTaskbar.ViewModels
 
         public async Task ExecuteAsync(MediaCommand command, CancellationToken cancellationToken)
         {
-            if (_disposed || _busy) return;
+            if (_disposed || _busy)
+            {
+                return;
+            }
             string? clickedSessionId = _snapshot.Session?.Id;
             _busy = true;
             _commandStatus = null;

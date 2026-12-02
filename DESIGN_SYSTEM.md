@@ -419,6 +419,7 @@ Exact hover intent delay, outside-click timing, inactivity timeout, and keyboard
 - All icon-only controls need accessible names and tooltips where useful.
 - Keyboard focus must be visible and must follow a predictable order.
 - Respect Windows text scaling and high-contrast/accessibility settings where supported.
+- In Taskbar Mode, pinned-app titles use one-line character ellipsis and Open-window titles use at most two-line character ellipsis. Keep each full title in its accessible name. Do not allow unintended text/icon clipping or overlap, and preserve the expanded Island width at 420 DIP.
 - Maintain adequate contrast for text, icons, borders, and focus indicators over variable desktop backgrounds.
 - Avoid relying only on tiny status dots or subtle color differences to convey important states.
 - Keep hit targets comfortable for mouse and touch-capable devices.
