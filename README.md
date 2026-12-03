@@ -20,6 +20,10 @@ includes:
 - Taskbar Mode with running-window discovery, application icons, and window
   switching. Taskbar Mode stays open until the user closes it, including while
   media playback changes.
+- Labeled Start and Search controls above Pinned dispatch the Windows Ctrl+Esc
+  and Win+S shortcuts through a native adapter, with repeat protection and failure
+  feedback. [Delivery and verification status](docs/start-search-delivery.md)
+  includes automated results and outstanding desktop acceptance checks.
 
 The current prototype does not hide the native Windows taskbar. The complete
 replacement and recovery workflows remain future work. Verification is partial:

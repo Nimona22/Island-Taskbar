@@ -488,6 +488,22 @@ The same sole implementation agent executes **M1, then M2, then M3, then M4**, o
 
 ## G. Testing and Technical Spikes
 
+### US-010 / US-011 assigned delivery additions (2026-12-03)
+
+The feature-delivery request authorizes the following additions; existing Phase 5.2 ownership contracts remain unchanged:
+
+| Path | Responsibility |
+|---|---|
+| `src/IslandTaskbar/Models/ShellExperience.cs` | Native experience targets and typed dispatch result. |
+| `src/IslandTaskbar/Adapters/Interfaces/IShellExperienceLauncher.cs` | Narrow asynchronous native shell boundary. |
+| `src/IslandTaskbar/Adapters/Implementations/Win32ShellExperienceLauncher.cs` | Foreground/key-state preflight and worker-owned CsWin32 input dispatch. |
+| `src/IslandTaskbar/Adapters/Implementations/ShellShortcut.cs` | Shortcut payload and conservative partial-input cleanup. |
+| `src/IslandTaskbar/ViewModels/ShellExperienceViewModel.cs` | Command serialization, repeat guard, status and cancellation/drain. |
+| `tests/IslandTaskbar.ShellTests/` | Dependency-free executable orchestration and shortcut regression tests; no new testing framework. |
+| `docs/start-search-delivery.md` | Assigned design, verification evidence and desktop manual checks. |
+
+Composition and presentation reuse `App.xaml.cs`, `IslandWindow.xaml` / `.xaml.cs`, `Styles/Tokens.xaml` and `NativeMethods.txt`. No new production project, persistence format, window controller or media implementation is introduced.
+
 ### G.1 Test Project Location
 
 ```

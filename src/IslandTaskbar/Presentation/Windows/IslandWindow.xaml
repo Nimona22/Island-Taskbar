@@ -172,8 +172,37 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Grid Grid.Row="0" Grid.ColumnSpan="2" Margin="2,0,0,2">
+                <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Spacing="{StaticResource Space.Micro}">
+                    <Grid ColumnSpacing="{StaticResource Space.Compact}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <Button x:Name="StartButton" Style="{StaticResource PrototypeIconButton}"
+                                HorizontalAlignment="Stretch" MinHeight="{StaticResource Taskbar.ShellAction.MinHeight}"
+                                UseSystemFocusVisuals="True" IsEnabled="{x:Bind ShellState.CanOpen, Mode=OneWay}"
+                                AutomationProperties.AutomationId="WindowsStart" AutomationProperties.Name="Open Windows Start"
+                                ToolTipService.ToolTip="Open Windows Start (Ctrl+Esc)" Click="OnStartClick">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Compact}">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE782;" FontSize="{StaticResource Taskbar.Icon.Size}" IsTextScaleFactorEnabled="False" />
+                                <TextBlock Text="Start" Style="{StaticResource Type.Caption}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="SearchButton" Grid.Column="1" Style="{StaticResource PrototypeIconButton}"
+                                HorizontalAlignment="Stretch" MinHeight="{StaticResource Taskbar.ShellAction.MinHeight}"
+                                UseSystemFocusVisuals="True" IsEnabled="{x:Bind ShellState.CanOpen, Mode=OneWay}"
+                                AutomationProperties.AutomationId="WindowsSearch" AutomationProperties.Name="Open Windows Search"
+                                ToolTipService.ToolTip="Open Windows Search (Windows+S)" Click="OnSearchClick">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Compact}">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE721;" FontSize="{StaticResource Taskbar.Icon.Size}" IsTextScaleFactorEnabled="False" />
+                                <TextBlock Text="Search" Style="{StaticResource Type.Caption}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <TextBlock Text="{x:Bind ShellState.StatusText, Mode=OneWay}" Visibility="{x:Bind ShellState.HasStatus, Mode=OneWay}"
+                               TextWrapping="Wrap" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Primary}"
+                               AutomationProperties.AutomationId="ShellStatus" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="2,0,0,2">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <TextBlock Text="Pinned" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Primary}"
                                AutomationProperties.AutomationId="PinnedHeading" />
@@ -185,7 +214,7 @@
                         </MenuFlyout></Button.ContextFlyout>
                     </Button>
                 </Grid>
-                <ListView x:Name="PinnedAppsListView" Grid.Row="1" Grid.ColumnSpan="2" Background="Transparent"
+                <ListView x:Name="PinnedAppsListView" Grid.Row="2" Grid.ColumnSpan="2" Background="Transparent"
                           SelectionMode="None" IsTabStop="False" ItemsSource="{x:Bind TaskbarState.Pins}"
                           AutomationProperties.AutomationId="PinnedAppsListView" AutomationProperties.Name="Pinned applications"
                           ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -232,10 +261,10 @@
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
-                <Border Grid.Row="2" Grid.ColumnSpan="2" Height="1" Margin="0,5" Background="{StaticResource Border.Subtle}" />
-                <TextBlock Grid.Row="3" Grid.Column="0" Text="Open windows" Margin="2,0,0,2" Style="{StaticResource Type.Caption}"
+                <Border Grid.Row="3" Grid.ColumnSpan="2" Height="1" Margin="0,5" Background="{StaticResource Border.Subtle}" />
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="Open windows" Margin="2,0,0,2" Style="{StaticResource Type.Caption}"
                            Foreground="{StaticResource Music.Text.Primary}" AutomationProperties.AutomationId="OpenWindowsHeading" />
-                <ListView x:Name="RunningWindowsListView" Grid.Row="4" Grid.Column="0" Background="Transparent"
+                <ListView x:Name="RunningWindowsListView" Grid.Row="5" Grid.Column="0" Background="Transparent"
                           SelectionMode="None" IsTabStop="False"
                           ItemsSource="{x:Bind TaskbarState.Windows}"
                           AutomationProperties.AutomationId="RunningWindowsListView" AutomationProperties.Name="Running application windows"
@@ -289,7 +318,7 @@
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
-                <StackPanel Grid.Row="3" Grid.Column="1" Grid.RowSpan="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="4,0,0,0">
+                <StackPanel Grid.Row="4" Grid.Column="1" Grid.RowSpan="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="4,0,0,0">
                     <Button Grid.Column="0" Style="{StaticResource PrototypeMusicIconButton}" Width="{StaticResource Music.Collapse.Size}"
                             Height="{StaticResource Music.Control.Height}" VerticalAlignment="Center"
                             IsEnabled="{x:Bind MusicState.HasSession, Mode=OneWay}" Foreground="{StaticResource Music.Text.Primary}"
@@ -304,7 +333,7 @@
                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE70E;" FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
                     </Button>
                 </StackPanel>
-                <TextBlock Grid.Row="5" Grid.ColumnSpan="2" VerticalAlignment="Bottom" Margin="4,2,0,0" Text="{x:Bind TaskbarState.StatusText, Mode=OneWay}"
+                <TextBlock Grid.Row="6" Grid.ColumnSpan="2" VerticalAlignment="Bottom" Margin="4,2,0,0" Text="{x:Bind TaskbarState.StatusText, Mode=OneWay}"
                            Visibility="{x:Bind TaskbarState.StatusVisibility, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Primary}"
                            AutomationProperties.AutomationId="TaskbarStatus" AutomationProperties.LiveSetting="Polite" />

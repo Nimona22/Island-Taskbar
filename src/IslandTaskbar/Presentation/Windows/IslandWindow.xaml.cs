@@ -79,24 +79,29 @@ namespace IslandTaskbar.Presentation.Windows
         private bool _closing;
         private bool _measuringTaskbar;
         private bool _taskbarMeasureDirty = true;
+        private bool _yieldingToShell;
         private double _textScaleFactor;
         private double _availableDisplayPixels = double.PositiveInfinity;
 
         internal event EventHandler<IslandSurfaceLayoutEventArgs>? SurfaceLayoutChanged;
         internal MusicPrototypeViewModel MusicState { get; }
         internal TaskbarViewModel TaskbarState { get; }
+        internal ShellExperienceViewModel ShellState { get; }
         internal IslandViewModel IslandState { get; }
         internal nint NativeWindowHandle => _windowHandle;
         internal bool IsClosing => _closing;
 
-        internal IslandWindow(MusicPrototypeViewModel musicState, TaskbarViewModel taskbarState, IslandViewModel islandState)
+        internal IslandWindow(MusicPrototypeViewModel musicState, TaskbarViewModel taskbarState, IslandViewModel islandState,
+            ShellExperienceViewModel shellState)
         {
             MusicState = musicState;
             TaskbarState = taskbarState;
             IslandState = islandState;
+            ShellState = shellState;
             InitializeComponent();
             // Window x:Bind normally waits for Activated; this overlay deliberately avoids activation.
             Bindings.Initialize();
+            ShellState.PropertyChanged += OnShellStateChanged;
             SystemBackdrop = new TransparentIslandBackdrop();
             ResourceDictionary resources = Application.Current.Resources;
             _notchRadius = ((CornerRadius)resources["Radius.Notch"]).BottomLeft;
@@ -192,7 +197,7 @@ namespace IslandTaskbar.Presentation.Windows
             args.Cancel = true;
             if (_closing) return;
             _closing = true;
-            try { await TaskbarState.DisposeAsync(); }
+            try { await ShellState.DisposeAsync(); await TaskbarState.DisposeAsync(); }
             finally { _allowClose = true; Close(); }
         }
 
@@ -210,6 +215,35 @@ namespace IslandTaskbar.Presentation.Windows
         }
 
         private void OnCollapseClick(object sender, RoutedEventArgs e) => IslandState.Collapse();
+
+        private async void OnStartClick(object sender, RoutedEventArgs e) => await OpenShellAsync(ShellExperience.Start);
+        private async void OnSearchClick(object sender, RoutedEventArgs e) => await OpenShellAsync(ShellExperience.Search);
+
+        private async Task OpenShellAsync(ShellExperience experience)
+        {
+            if (_closing || _isClosed || IslandState.Mode != IslandMode.Taskbar) return;
+            bool accepted = await ShellState.OpenAsync(experience);
+            if (_closing || _isClosed) return;
+            if (accepted)
+            {
+                // Windows owns focus, placement and Escape dismissal after the handoff.
+                _yieldingToShell = true;
+                try { IslandState.Collapse(); }
+                finally { _yieldingToShell = false; }
+            }
+            else if (IslandState.Mode == IslandMode.Taskbar && !ShellState.IsBusy)
+            {
+                (experience == ShellExperience.Start ? StartButton : SearchButton).Focus(FocusState.Keyboard);
+            }
+        }
+
+        private void OnShellStateChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            _taskbarMeasureDirty = true;
+            WindowRoot.InvalidateMeasure();
+            EvaluateAutoDismiss();
+        }
         private void OnOpenTaskbarClick(object sender, RoutedEventArgs e)
         {
             _openedByKeyboard = false;
@@ -252,6 +286,7 @@ namespace IslandTaskbar.Presentation.Windows
                 _expandedWidth = _expandedMode == IslandMode.Taskbar ? IslandPrototypeGeometry.TaskbarWidth : IslandPrototypeGeometry.ExpandedWidth;
                 _expandedHeight = _expandedMode == IslandMode.Taskbar ? CalculateTaskbarHeight() : IslandPrototypeGeometry.ExpandedHeight;
             }
+            if (IslandState.Mode != IslandMode.Taskbar) ShellState.CancelPending();
             if (IslandState.Mode == IslandMode.Taskbar)
             {
                 _wasMouseDown = false;
@@ -294,7 +329,7 @@ namespace IslandTaskbar.Presentation.Windows
             // A Music/Taskbar change keeps the envelope expanded, but still changes its input owner.
             if (_isExpanded == expanded) return;
             _isExpanded = expanded;
-            if (!expanded)
+            if (!expanded && !ShellState.IsBusy && !_yieldingToShell)
             {
                 IslandToggle.Focus(FocusState.Programmatic);
             }
@@ -612,6 +647,8 @@ namespace IslandTaskbar.Presentation.Windows
             PinnedAppsListView.ContainerContentChanging -= OnContainerContentChanging;
             RunningWindowsListView.ContainerContentChanging -= OnContainerContentChanging;
             TaskbarState.Dispose();
+            ShellState.PropertyChanged -= OnShellStateChanged;
+            _ = ShellState.DisposeAsync();
             _autoDismissTimer.Stop();
             _autoDismissTimer.Tick -= OnAutoDismissTick;
             _outsideClickTimer.Stop();
@@ -889,7 +926,7 @@ namespace IslandTaskbar.Presentation.Windows
         {
             _autoDismissTimer.Stop();
             if (_isClosed || IslandState.Mode != IslandMode.Taskbar) return;
-            if (_isPointerInside || _isPointerPressedInside || _hasKeyboardFocusInside || _isContextMenuOpen || TaskbarState.PickerActive) return;
+            if (_isPointerInside || _isPointerPressedInside || _hasKeyboardFocusInside || _isContextMenuOpen || TaskbarState.PickerActive || ShellState.IsBusy) return;
             IslandState.Collapse();
         }
 
@@ -939,7 +976,7 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void EvaluateAutoDismiss()
         {
-            if (TaskbarState.PickerActive)
+            if (TaskbarState.PickerActive || ShellState.IsBusy)
             {
                 _autoDismissTimer.Stop();
                 return;
@@ -1005,7 +1042,7 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void FocusExpandedContent()
         {
-            if (_expandedMode == IslandMode.Taskbar) AddApplicationButton.Focus(FocusState.Keyboard);
+            if (_expandedMode == IslandMode.Taskbar) StartButton.Focus(FocusState.Keyboard);
             else PlayPauseButton.Focus(FocusState.Programmatic);
         }
 

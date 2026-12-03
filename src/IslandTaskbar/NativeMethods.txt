@@ -73,3 +73,4 @@ SetTimer
 KillTimer
 IOleWindow
 PostMessage
+SendInput

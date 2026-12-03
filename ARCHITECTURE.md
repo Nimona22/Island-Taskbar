@@ -274,6 +274,10 @@ Window discovery should be event-driven where a supported notification is availa
 
 Prefer invoking the existing Windows Start and Search experiences through supported mechanisms or documented keyboard/shell activation behavior. Do not attempt to rebuild the Windows Start menu as part of the MVP.
 
+US-010/US-011 implementation (2026-12-03 feature-delivery assignment): `IShellExperienceLauncher` is a separate narrow adapter, not an extension of application launching. `Win32ShellExperienceLauncher` captures the island HWND on the UI context, then waits for activation input/modifiers to be released and sends a balanced Ctrl+Esc (Start) or Win+S (Search) batch on a worker using CsWin32 `SendInput`. It refuses dispatch when the island no longer owns foreground. `ShellShortcut` owns the payload and partial-insertion cleanup. No Explorer messages, private activation IDs, process manipulation or taskbar-window dependency are used.
+
+`ShellExperienceViewModel` owns UI-context command state, shared overlap/repeat suppression, cancellation, and actionable status. `App` composes it; `IslandWindow` drains it on shutdown, cancels pending work on dismissal, and collapses after accepted input without moving focus back to the notch. Windows owns the shell surface, placement and subsequent dismissal. Acceptance means input was inserted, not proof of shell visibility; UIPI, policy and desktop restrictions remain Windows-owned. This feature does not introduce taskbar hiding or change the existing recovery gate. See `docs/start-search-delivery.md` for verification status and manual acceptance steps.
+
 ### 6.1 Island App Presence — approved Phase 5.2 semantics (D-013)
 
 Use two labeled horizontal areas, **Pinned** and **Open windows**, in one continuous warm-glass surface. A pin is durable launch intent; a window is one live workspace. One Chrome pin plus three Chrome windows produces four separate entries. Never group or hide eligible windows behind a pin.

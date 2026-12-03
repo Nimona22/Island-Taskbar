@@ -35,6 +35,8 @@
     <x:Double x:Key="Music.Artwork.RotationSeconds">14</x:Double>
     <!-- Approved Phase 5.1 Taskbar Mode refinement; idle/Music aesthetics preserved. -->
     <x:Double x:Key="Taskbar.NotchIcon.Size">15</x:Double>
+    <!-- US-010 / US-011: compact labeled shell actions, DIP; existing spacing/type tokens. -->
+    <x:Double x:Key="Taskbar.ShellAction.MinHeight">40</x:Double>
     <x:Double x:Key="Taskbar.Item.Width">76</x:Double>
     <x:Double x:Key="Taskbar.Item.Extent">80</x:Double>
     <x:Double x:Key="Taskbar.Item.Height">46</x:Double>

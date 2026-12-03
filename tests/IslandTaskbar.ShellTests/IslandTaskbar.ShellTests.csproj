@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/ShellShortcut.cs" Link="ShellShortcut.cs" />
+    <Compile Include="../../src/IslandTaskbar/Models/ShellExperience*.cs" Link="Models/%(Filename)%(Extension)" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IShellExperienceLauncher.cs" Link="IShellExperienceLauncher.cs" />
+    <Compile Include="../../src/IslandTaskbar/ViewModels/ShellExperienceViewModel.cs" Link="ShellExperienceViewModel.cs" />
+  </ItemGroup>
+</Project>

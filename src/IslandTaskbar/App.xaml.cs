@@ -46,7 +46,8 @@ namespace IslandTaskbar
             _mainWindow = new IslandWindow(new MusicPrototypeViewModel(
                 new MediaPlaybackService(new WindowsMediaSessionService()), dispatcher),
                 new TaskbarViewModel(windows, pins, applications, dispatcher),
-                new IslandViewModel());
+                new IslandViewModel(),
+                new ShellExperienceViewModel(new Win32ShellExperienceLauncher(() => _mainWindow?.NativeWindowHandle ?? 0)));
             _mainWindow.Closed += OnMainWindowClosed;
             _mainWindow.SurfaceLayoutChanged += OnSurfaceLayoutChanged;
 
