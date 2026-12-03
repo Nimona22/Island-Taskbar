@@ -256,6 +256,16 @@ The initial design should evaluate a small, separate recovery helper that:
 
 Build the helper only if the prototype proves it is required; do not add a permanent second process without evidence. A manual recovery method must also be documented for development and support.
 
+### 5.3 Assigned R1 delivery and validation boundary (2026-12-03)
+
+The assigned R1 implementation now has `TaskbarLifecycleService`, `ITaskbarVisibilityController` / `Win32TaskbarVisibilityController`, `ITaskbarRecoveryAgent` / `TaskbarRecoveryAgent`, and a separate `IslandTaskbar.RecoveryHelper` console executable. SPIKE-002's executed surrogate force-kill proved that finally does not run; the helper is therefore required for this delivery. It becomes ready with the full original-state snapshot and a retained, creation-time-verified main-process handle before any hiding. Normal restoration is acknowledged before helper exit; main-process/pipe loss causes independent restoration. HWND identity/property checks, rollback, retry and competing-owner refusal are covered by dependency-free console checks.
+
+The visibility adapter uses generated `ShowWindowAsync` and bounded verification. It only reads `ABM_GETSTATE`; it never changes auto-hide preferences or reserves work area. The running watcher exists only during acquisition/ownership/recovery. The subsequent Task2 independent-recovery assignment adds a versioned, current-user-DPAPI-protected recovery journal before READY. A fresh standalone helper can restore exact saved visibility after both original processes are unavailable. Identity/marker preflight precedes manual writes; verified restoration precedes durable completion and cleanup. No settings or pins schema is changed. See [independent emergency recovery](docs/task2-independent-emergency-recovery.md).
+
+`--native-taskbar` explicitly selects ownership. Ordinary launch remains the existing non-hiding prototype, preserving safe Start/Search desktop verification. Surrogate validation is not approval of SPIKE-001 or final US-002/US-003 desktop acceptance. Under the user's subsequent Task 1 completion assignment, a changed window set now suspends the island, restores and retires the old recovery transaction, rediscovers replacement windows, and arms a fresh helper before hiding or resuming the island. Discovery is bounded and shutdown-cancellable. WinEvents trigger validation, with a native-mode-only timer covering coalesced events. Reappearance of unchanged captured windows or a failed transition still restores and ends takeover safely. Real Explorer-restart and native-shell acceptance remain separately attended tests under D-012; no native hiding was performed during this implementation. See [Task 1 native acceptance](docs/task1-native-acceptance.md) for the concrete recovery plan and per-run procedure.
+
+Implementation, executed evidence, testing addendum (the user protected `TESTING.md`), manual recovery and supervised acceptance steps: [Task 1 delivery](docs/task1-native-taskbar-delivery.md). The existing Start/Search implementation and UI are preserved.
+
 ---
 
 ## 6. Application and Window Management

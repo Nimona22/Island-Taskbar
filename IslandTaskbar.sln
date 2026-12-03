@@ -4,6 +4,8 @@ VisualStudioVersion = 18.0.0.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IslandTaskbar", "src\IslandTaskbar\IslandTaskbar.csproj", "{A8F1C4E2-6B3D-4D9A-9E15-2C7B5F8A1042}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IslandTaskbar.RecoveryHelper", "src\IslandTaskbar.RecoveryHelper\IslandTaskbar.RecoveryHelper.csproj", "{D1875042-042C-4EA8-9A21-F50146F6C0B3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -14,6 +16,10 @@ Global
 		{A8F1C4E2-6B3D-4D9A-9E15-2C7B5F8A1042}.Debug|x64.Build.0 = Debug|x64
 		{A8F1C4E2-6B3D-4D9A-9E15-2C7B5F8A1042}.Release|x64.ActiveCfg = Release|x64
 		{A8F1C4E2-6B3D-4D9A-9E15-2C7B5F8A1042}.Release|x64.Build.0 = Release|x64
+		{D1875042-042C-4EA8-9A21-F50146F6C0B3}.Debug|x64.ActiveCfg = Debug|x64
+		{D1875042-042C-4EA8-9A21-F50146F6C0B3}.Debug|x64.Build.0 = Debug|x64
+		{D1875042-042C-4EA8-9A21-F50146F6C0B3}.Release|x64.ActiveCfg = Release|x64
+		{D1875042-042C-4EA8-9A21-F50146F6C0B3}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

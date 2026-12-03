@@ -866,6 +866,8 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void OnSurfacePointerPressed(object sender, PointerRoutedEventArgs e)
         {
+            // A physical press takes over from keyboard navigation, including focus restored to the notch.
+            _hasKeyboardFocusInside = false;
             _isPointerPressedInside = true;
             _autoDismissTimer.Stop();
         }

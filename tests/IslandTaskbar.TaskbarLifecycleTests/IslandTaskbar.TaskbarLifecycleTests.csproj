@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/IslandTaskbar/Models/TaskbarVisibilityState.cs" Link="TaskbarVisibilityState.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/ITaskbar*.cs" Link="Interfaces/%(Filename)%(Extension)" />
+    <Compile Include="../../src/IslandTaskbar/Services/TaskbarLifecycleService.cs" Link="TaskbarLifecycleService.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/Win32TaskbarVisibilityController.cs" Link="Win32TaskbarVisibilityController.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/TaskbarRecoveryAgent.cs" Link="TaskbarRecoveryAgent.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/TaskbarRecoveryJournal.cs" Link="TaskbarRecoveryJournal.cs" />
+    <AdditionalFiles Include="../../src/IslandTaskbar/Recovery/Taskbar.NativeMethods.txt" Link="NativeMethods.txt" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.371" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

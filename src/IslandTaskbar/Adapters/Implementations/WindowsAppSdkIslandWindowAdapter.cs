@@ -145,6 +145,12 @@ namespace IslandTaskbar.Adapters.Implementations
             AppWindow.Show(false);
         }
 
+        internal void SetOwnershipVisibility(bool owned)
+        {
+            if (owned) AppWindow.Show(false);
+            else AppWindow.Hide();
+        }
+
         public void Dispose()
         {
             _appWindow = null;

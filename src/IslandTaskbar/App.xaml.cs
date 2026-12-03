@@ -2,9 +2,13 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Threading;
 using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using IslandTaskbar.Adapters.Implementations;
+using IslandTaskbar.Adapters.Interfaces;
 using IslandTaskbar.Controllers;
 using IslandTaskbar.Models;
 using IslandTaskbar.Persistence;
@@ -21,6 +25,13 @@ namespace IslandTaskbar
     {
         private IslandWindow? _mainWindow;
         private IIslandWindowController? _windowController;
+        private TaskbarLifecycleService? _taskbarLifecycle;
+        private bool _shuttingDown;
+        private IWindowSystem? _taskbarWindowEvents;
+        private int _validatingTaskbar;
+        private WindowsAppSdkIslandWindowAdapter? _nativeIslandWindow;
+        private DispatcherQueueTimer? _taskbarWatch;
+        private readonly CancellationTokenSource _taskbarLifetime = new();
 
         /// <summary>
         /// Initializes a new instance of <see cref="App"/>.
@@ -37,8 +48,52 @@ namespace IslandTaskbar
         /// <param name="args">Launch activation details provided by the Windows App SDK.</param>
         protected override async void OnLaunched(LaunchActivatedEventArgs args)
         {
+            try
+            {
+                // D-012 / assigned R1 delivery: safe preview is the default. Never hide silently on first run.
+                if (Environment.GetCommandLineArgs().Contains("--native-taskbar", StringComparer.Ordinal))
+                {
+                    var dispatcher = DispatcherQueue.GetForCurrentThread();
+                    _taskbarLifecycle = new TaskbarLifecycleService(new Win32TaskbarVisibilityController(),
+                        new TaskbarRecoveryAgent(Path.Combine(AppContext.BaseDirectory, "IslandTaskbar.RecoveryHelper.exe")));
+                    _taskbarLifecycle.OwnershipAvailabilityChangedAsync = available =>
+                        SetTaskbarAvailabilityAsync(dispatcher, available);
+                    _taskbarLifecycle.OwnershipLost += (_, _) => dispatcher.TryEnqueue(() =>
+                    {
+                        if (_shuttingDown) return;
+                        Debug.WriteLine(_taskbarLifecycle?.LastError);
+                        if (_mainWindow is not null) _mainWindow.Close();
+                        else Exit();
+                    });
+                    var acquired = await _taskbarLifecycle.AcquireAsync();
+                    if (!acquired.Succeeded || !_taskbarLifecycle.OwnsVisibility)
+                    {
+                        await RestoreNativeTaskbarAsync();
+                        Win32TaskbarVisibilityController.ReportStartupFailure(acquired.Message);
+                        Environment.ExitCode = 1;
+                        Exit();
+                        return;
+                    }
+                }
+                await InitializeWindowAsync();
+            }
+            catch
+            {
+                await RestoreNativeTaskbarAsync();
+                throw;
+            }
+        }
+
+        private async Task InitializeWindowAsync()
+        {
             var dispatcher = DispatcherQueue.GetForCurrentThread();
-            var windows = new WindowManagerService(new Win32WindowSystem());
+            var nativeWindows = new Win32WindowSystem();
+            var windows = new WindowManagerService(nativeWindows);
+            if (_taskbarLifecycle is not null)
+            {
+                _taskbarWindowEvents = nativeWindows;
+                _taskbarWindowEvents.WindowsChanged += OnNativeWindowsChanged;
+            }
             var resolver = new Win32ApplicationResolver();
             var pins = new PinManagerService(new PinsFileService(), resolver, windows);
             var applications = new ApplicationLauncherService(pins, new Win32ApplicationLauncher(),
@@ -56,9 +111,8 @@ namespace IslandTaskbar
                 // Manual construction keeps prototype behavior behind the existing adapter boundary.
                 var display = new WindowsAppSdkDisplayService();
                 _mainWindow.SetAvailableDisplayHeight(display.GetPrimaryDisplayBounds().Height);
-                _windowController = new IslandWindowController(
-                    new WindowsAppSdkIslandWindowAdapter(_mainWindow),
-                    display);
+                _nativeIslandWindow = new WindowsAppSdkIslandWindowAdapter(_mainWindow);
+                _windowController = new IslandWindowController(_nativeIslandWindow, display);
                 _windowController.Initialize();
             }
             catch
@@ -67,6 +121,7 @@ namespace IslandTaskbar
                 _mainWindow.SurfaceLayoutChanged -= OnSurfaceLayoutChanged;
                 _windowController?.Dispose();
                 _windowController = null;
+                _nativeIslandWindow = null;
                 _mainWindow.Close();
                 _mainWindow = null;
                 throw;
@@ -77,7 +132,36 @@ namespace IslandTaskbar
             {
                 // Normal close cancels a still-pending GSMTC manager request.
             }
+            if (_taskbarLifecycle is not null && !_shuttingDown)
+            {
+                // WinEvents are the primary trigger. A timer also catches a replacement notification
+                // coalesced while a previous validation was running; it never hides the preview.
+                _taskbarWatch = dispatcher.CreateTimer();
+                _taskbarWatch.Interval = TimeSpan.FromMilliseconds(250);
+                _taskbarWatch.Tick += OnTaskbarWatchTick;
+                _taskbarWatch.Start();
+            }
         }
+
+        private Task SetTaskbarAvailabilityAsync(DispatcherQueue dispatcher, bool available)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!dispatcher.TryEnqueue(() =>
+            {
+                try
+                {
+                    if (_shuttingDown || _nativeIslandWindow is null)
+                        throw new OperationCanceledException("The island is shutting down.");
+                    _nativeIslandWindow.SetOwnershipVisibility(available);
+                    completion.TrySetResult();
+                }
+                catch (Exception error) { completion.TrySetException(error); }
+            })) completion.TrySetException(new InvalidOperationException("The window dispatcher is unavailable."));
+            return completion.Task.WaitAsync(_taskbarLifetime.Token);
+        }
+
+        private void OnTaskbarWatchTick(DispatcherQueueTimer sender, object args) =>
+            OnNativeWindowsChanged(sender, EventArgs.Empty);
 
         private void OnSurfaceLayoutChanged(object? sender, IslandSurfaceLayoutEventArgs e)
         {
@@ -109,16 +193,60 @@ namespace IslandTaskbar
             }
         }
 
-        private void OnMainWindowClosed(object sender, WindowEventArgs args)
+        private async void OnNativeWindowsChanged(object? sender, EventArgs e)
         {
+            if (_shuttingDown || Interlocked.Exchange(ref _validatingTaskbar, 1) != 0) return;
+            try
+            {
+                var lifecycle = _taskbarLifecycle;
+                if (lifecycle is not null) await lifecycle.ValidateOwnershipAsync(_taskbarLifetime.Token);
+            }
+            catch (OperationCanceledException) when (_shuttingDown || _taskbarLifetime.IsCancellationRequested) { }
+            finally { Interlocked.Exchange(ref _validatingTaskbar, 0); }
+        }
+
+        private async void OnMainWindowClosed(object sender, WindowEventArgs args)
+        {
+            if (_shuttingDown) return;
+            _shuttingDown = true;
+            _taskbarLifetime.Cancel();
             if (_mainWindow is not null)
             {
                 _mainWindow.Closed -= OnMainWindowClosed;
                 _mainWindow.SurfaceLayoutChanged -= OnSurfaceLayoutChanged;
                 _windowController?.Dispose();
                 _windowController = null;
+                _nativeIslandWindow = null;
                 _mainWindow = null;
+                await RestoreNativeTaskbarAsync();
                 Exit();
+            }
+        }
+
+        private async Task RestoreNativeTaskbarAsync()
+        {
+            _taskbarLifetime.Cancel();
+            if (_taskbarWatch is not null)
+            {
+                _taskbarWatch.Stop();
+                _taskbarWatch.Tick -= OnTaskbarWatchTick;
+                _taskbarWatch = null;
+            }
+            if (_taskbarWindowEvents is not null)
+            {
+                _taskbarWindowEvents.WindowsChanged -= OnNativeWindowsChanged;
+                _taskbarWindowEvents = null;
+            }
+            var lifecycle = _taskbarLifecycle;
+            if (lifecycle is null) return;
+            var result = await lifecycle.RestoreAsync();
+            // On failure, pipe closure starts independent recovery before a modal report can block shutdown.
+            await lifecycle.DisposeAsync();
+            _taskbarLifecycle = null;
+            if (!result.Succeeded)
+            {
+                Debug.WriteLine(result.Message);
+                Win32TaskbarVisibilityController.ReportStartupFailure(result.Message);
             }
         }
 

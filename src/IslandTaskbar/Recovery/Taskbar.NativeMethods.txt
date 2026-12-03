@@ -1,0 +1,16 @@
+FindWindowEx
+GetWindowThreadProcessId
+GetClassName
+GetWindowText
+IsWindow
+IsWindowVisible
+ShowWindowAsync
+SetProp
+GetProp
+RemoveProp
+SHAppBarMessage
+ABM_GETSTATE
+MessageBox
+CryptProtectData
+CryptUnprotectData
+LocalFree

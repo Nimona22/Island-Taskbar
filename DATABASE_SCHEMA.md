@@ -1,8 +1,8 @@
 # DATABASE_SCHEMA.md
 
 **Project:** IslandTaskbar  
-**Document status:** Draft v0.2  
-**Last updated:** 2026-11-25
+**Document status:** Draft v0.3  
+**Last updated:** 2026-12-04
 
 **Applies to:** Current product scope
 
@@ -63,7 +63,7 @@ These files are local application configuration. They are not a database, and th
 
 ## 4. JSON File Structure (Starting Point)
 
-> Settings/recovery remain starting points. The Phase 5.2 pins format in §4.1 is frozen at version 1 by D-014 and the approved architecture contract. No additional persistent data file is authorized; the lock/temp artifacts below are coordination/commit artifacts, not additional settings.
+> Settings/recovery remain starting points. The Phase 5.2 pins format in §4.1 is frozen at version 1 by D-014 and the approved architecture contract. No additional settings file is authorized; the Task2 independent-emergency-recovery assignment separately authorizes only the encrypted journal in section 4.2. The pins lock/temp artifacts below remain coordination/commit artifacts, not additional settings.
 
 ### `settings.json`
 ```json
@@ -133,7 +133,7 @@ No version bump or migration is introduced in M0. Versions other than 1 are unsu
 
 **Never persist:** HWND, PID/thread IDs, RunningWindowId, titles, presence/counts, availability, busy state, pixels, application identity, credentials or telemetry. Pin ID is persistent; application/window identities are separate runtime concepts.
 
-### `recovery.json` *(if recovery helper is validated as needed)*
+### `recovery.json` *(historical starting point; superseded by Task2 section 4.2)*
 ```json
 {
   "schemaVersion": 1,
@@ -144,6 +144,16 @@ No version bump or migration is introduced in M0. Versions other than 1 are unsu
 ```
 
 ---
+
+### 4.2 Task2 independent emergency recovery journal (2026-12-04)
+
+The user's Task2 assignment explicitly requires secure persisted original taskbar visibility after both the main process and watcher are unavailable. This is a recovery transaction artifact, not a preference, first-run field or database. It supersedes the historical `recovery.json` starting point for this implementation; the pins v1 format is unchanged.
+
+Path: `%LOCALAPPDATA%\IslandTaskbar\Recovery\<native-or-surrogate>-<Windows-session>-<transaction-guid>.recovery.json`. Each transaction has a separate file. The versioned outer JSON is `{"SchemaVersion":1,"Protection":"DPAPI.CurrentUser","Ciphertext":"<base64 authenticated ciphertext>"}`. Its encrypted UTF-8 JSON contains inner schema version 1, Windows owner SID/session, main/helper PID plus process creation times, creation UTC, `Active`/`Restored`/`RetiredStale` status, and the full taskbar snapshot including exact original visibility, HWND/PID/process-start/thread/class identity and transaction-marker identity. No secret, credential, preference or pin field is added.
+
+Only the owner and SYSTEM receive directory/file access. Current-user DPAPI with application entropy protects the payload. Reads are size-bounded and reject bad ownership/ACLs, linked files, unsupported schemas, authentication failures and path/snapshot mismatch. Writes flush a private temporary file and atomically move/replace it. Persist before READY; never overwrite an unresolved transaction. Manual restoration requires all original identities/markers, refuses live owners, and keeps data on failure. Commit verified restoration before marker/file cleanup; repeat cleanup never reapplies visibility. Stale retired snapshots remain encrypted and cannot authorize replacement-window writes.
+
+Commands, exact tests and failure instructions: [Task2 independent emergency recovery](docs/task2-independent-emergency-recovery.md). No actual native-taskbar manipulation was authorized or executed by that task.
 
 ## 5. Persistence Requirements
 

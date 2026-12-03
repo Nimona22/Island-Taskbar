@@ -74,3 +74,13 @@ KillTimer
 IOleWindow
 PostMessage
 SendInput
+FindWindowEx
+SetProp
+GetProp
+RemoveProp
+SHAppBarMessage
+ABM_GETSTATE
+MessageBox
+CryptProtectData
+CryptUnprotectData
+LocalFree
