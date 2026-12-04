@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:viewModels="using:IslandTaskbar.ViewModels"
+    xmlns:controls="using:IslandTaskbar.Presentation.Controls"
     Title="IslandTaskbar">
     <!-- Phase 3.2: one native drawing/input surface; independent controls inside it. -->
     <Grid x:Name="WindowRoot" LayoutUpdated="OnSurfaceLayoutUpdated" KeyDown="OnPrototypeKeyDown">
@@ -173,6 +174,7 @@
                     <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Spacing="{StaticResource Space.Micro}">
                     <Grid ColumnSpacing="{StaticResource Space.Compact}">
@@ -337,6 +339,23 @@
                            Visibility="{x:Bind TaskbarState.StatusVisibility, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Primary}"
                            AutomationProperties.AutomationId="TaskbarStatus" AutomationProperties.LiveSetting="Polite" />
+                <!-- US-012 / DESIGN_SYSTEM section 5: existing typography/spacing tokens and tabular digits. -->
+                <controls:ClockControl x:Name="TaskbarClock" Grid.Row="7" Grid.ColumnSpan="2"
+                        Margin="{StaticResource Taskbar.Item.Margin}" HorizontalContentAlignment="Stretch"
+                        IsTabStop="True" UseSystemFocusVisuals="True"
+                        AutomationProperties.AutomationId="TaskbarClock"
+                        AutomationProperties.Name="{x:Bind ClockState.AccessibleName, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind ClockState.AccessibleName, Mode=OneWay}">
+                    <StackPanel Spacing="{StaticResource Space.Micro}">
+                        <TextBlock x:Name="ClockTimeText" Text="{x:Bind ClockState.TimeText, Mode=OneWay}" TextAlignment="Right" HorizontalAlignment="Right"
+                                   Style="{StaticResource Type.ControlLabel}" Typography.NumeralAlignment="Tabular"
+                                   Foreground="{StaticResource Music.Text.Primary}" TextWrapping="Wrap"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock x:Name="ClockDateText" Text="{x:Bind ClockState.DateText, Mode=OneWay}" TextAlignment="Right" HorizontalAlignment="Right"
+                                   Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Secondary}"
+                                   TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                    </StackPanel>
+                </controls:ClockControl>
             </Grid>
             </ScrollViewer>
         </Grid>

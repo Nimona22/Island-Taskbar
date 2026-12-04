@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Text.Json;
 using Microsoft.UI.Composition;
 using DispatcherQueuePriority = Microsoft.UI.Dispatching.DispatcherQueuePriority;
 using Microsoft.UI.Xaml;
@@ -20,6 +21,7 @@ using Windows.Foundation;
 using Windows.UI.ViewManagement;
 using Windows.System;
 using IslandTaskbar.Models;
+using IslandTaskbar.Adapters.Interfaces;
 using IslandTaskbar.ViewModels;
 using IslandTaskbar.Presentation.Backdrops;
 using Windows.Win32;
@@ -82,26 +84,32 @@ namespace IslandTaskbar.Presentation.Windows
         private bool _yieldingToShell;
         private double _textScaleFactor;
         private double _availableDisplayPixels = double.PositiveInfinity;
+        private IClockChangeSource? _clockChanges;
+        private readonly bool _surfaceProbeEnabled = Environment.GetEnvironmentVariable("IslandTaskbar_SurfaceProbe") == "1";
+        private long _surfaceProbeSequence;
 
         internal event EventHandler<IslandSurfaceLayoutEventArgs>? SurfaceLayoutChanged;
         internal MusicPrototypeViewModel MusicState { get; }
         internal TaskbarViewModel TaskbarState { get; }
         internal ShellExperienceViewModel ShellState { get; }
+        internal ClockViewModel ClockState { get; }
         internal IslandViewModel IslandState { get; }
         internal nint NativeWindowHandle => _windowHandle;
         internal bool IsClosing => _closing;
 
         internal IslandWindow(MusicPrototypeViewModel musicState, TaskbarViewModel taskbarState, IslandViewModel islandState,
-            ShellExperienceViewModel shellState)
+            ShellExperienceViewModel shellState, ClockViewModel clockState)
         {
             MusicState = musicState;
             TaskbarState = taskbarState;
             IslandState = islandState;
             ShellState = shellState;
+            ClockState = clockState;
             InitializeComponent();
             // Window x:Bind normally waits for Activated; this overlay deliberately avoids activation.
             Bindings.Initialize();
             ShellState.PropertyChanged += OnShellStateChanged;
+            ClockState.PropertyChanged += OnClockStateChanged;
             SystemBackdrop = new TransparentIslandBackdrop();
             ResourceDictionary resources = Application.Current.Resources;
             _notchRadius = ((CornerRadius)resources["Radius.Notch"]).BottomLeft;
@@ -190,6 +198,29 @@ namespace IslandTaskbar.Presentation.Windows
         internal Task InitializeTaskbarAsync(CancellationToken cancellationToken) => TaskbarState.InitializeAsync(cancellationToken);
 
         internal void SetAvailableDisplayHeight(double pixels) => _availableDisplayPixels = pixels;
+
+        internal void ObserveClockChanges(IClockChangeSource source)
+        {
+            ArgumentNullException.ThrowIfNull(source);
+            if (_clockChanges is not null) throw new InvalidOperationException("Clock notifications are already attached.");
+            _clockChanges = source;
+            source.Changed += OnSystemClockChanged;
+        }
+
+        private void OnSystemClockChanged(object? sender, EventArgs e) => ClockState.Refresh();
+
+        private void OnClockStateChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (_isClosed || _closing) return;
+            if (e.PropertyName == nameof(ClockViewModel.TimeText) || e.PropertyName == nameof(ClockViewModel.DateText))
+            {
+                _taskbarMeasureDirty = true;
+                WindowRoot.InvalidateMeasure();
+            }
+        }
+
+        private void UpdateClockActivity() => ClockState.SetActive(!_isClosed && !_closing
+            && _isWindowVisible && IslandState.Mode == IslandMode.Taskbar);
 
         private async void OnAppWindowClosing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
         {
@@ -303,6 +334,7 @@ namespace IslandTaskbar.Presentation.Windows
             }
             SetExpanded(IslandState.Mode != IslandMode.Idle);
             ApplyProgress(_progress);
+            UpdateClockActivity();
             if (IslandState.Mode != IslandMode.Idle && !_isTransitioning)
             {
                 if (_expandedMode != IslandMode.Taskbar || _openedByKeyboard) FocusExpandedContent();
@@ -441,6 +473,7 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnPrototypeVisibilityChanged(object sender, WindowVisibilityChangedEventArgs e)
         {
             _isWindowVisible = e.Visible;
+            UpdateClockActivity();
             UpdateVisualTimer();
         }
 
@@ -535,6 +568,7 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnSurfaceLoaded(object sender, RoutedEventArgs e)
         {
             _isWindowVisible = Visible;
+            UpdateClockActivity();
             if (_observedXamlRoot is null && IslandSurface.XamlRoot is XamlRoot root)
             {
                 _observedXamlRoot = root;
@@ -549,6 +583,31 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnSurfaceLayoutUpdated(object? sender, object e)
         {
             if (_taskbarMeasureDirty && TaskbarContent.Visibility == Visibility.Visible) UpdateDynamicTaskbarHeight();
+            if (_surfaceProbeEnabled && TaskbarContent.Visibility == Visibility.Visible && TaskbarClock.XamlRoot is not null)
+            {
+                object Bounds(FrameworkElement element)
+                {
+                    Point position = element.TransformToVisual(WindowRoot).TransformPoint(new Point(0, 0));
+                    return new { X = position.X, Y = position.Y, Width = element.ActualWidth, Height = element.ActualHeight };
+                }
+                // The text peer intentionally exposes a single complete accessible value. Opt-in
+                // layout evidence observes both rendered lines without changing that public UIA tree.
+                AutomationProperties.SetItemStatus(TaskbarClock, JsonSerializer.Serialize(new
+                {
+                    ProcessId = Environment.ProcessId, Scale = TaskbarClock.XamlRoot.RasterizationScale,
+                    Clock = Bounds(TaskbarClock), Time = Bounds(ClockTimeText), Date = Bounds(ClockDateText),
+                    TimeTrimmed = ClockTimeText.IsTextTrimmed, DateTrimmed = ClockDateText.IsTextTrimmed,
+                }));
+                if (PinnedAppsListView.ItemsPanelRoot is ItemsWrapGrid pinGrid)
+                {
+                    AutomationProperties.SetItemStatus(PinnedAppsListView, JsonSerializer.Serialize(new
+                    {
+                        ProcessId = Environment.ProcessId, Scale = TaskbarClock.XamlRoot.RasterizationScale,
+                        TextScaleFactor = _uiSettings.TextScaleFactor, pinGrid.ItemHeight,
+                        MinimumRowHeight = (double)Application.Current.Resources["Taskbar.Row.Height"],
+                    }));
+                }
+            }
             ReportSurfaceLayout();
         }
         private void OnRootSizeChanged(object sender, SizeChangedEventArgs e) { _surfaceLayoutDirty = true; }
@@ -581,6 +640,18 @@ namespace IslandTaskbar.Presentation.Windows
             }
 
             _lastLayout = layout;
+            if (_surfaceProbeEnabled)
+            {
+                // Opt-in verification only: expose measured outer layout through an existing UIA peer.
+                // This does not infer dimensions from the inner button or change layout/input geometry.
+                AutomationProperties.SetItemStatus(IslandToggle, JsonSerializer.Serialize(new
+                {
+                    ProcessId = Environment.ProcessId, Sequence = ++_surfaceProbeSequence,
+                    Mode = _isExpanded ? _expandedMode.ToString() : "Idle", Progress = _progress,
+                    layout.Left, layout.Top, layout.Width, layout.Height, layout.RasterizationScale,
+                    layout.LowerCornerRadius, layout.UpperCornerRadius, layout.Outline, layout.HostHeight,
+                }));
+            }
             SurfaceLayoutChanged?.Invoke(this, layout);
         }
 
@@ -637,6 +708,14 @@ namespace IslandTaskbar.Presentation.Windows
         {
             _isClosed = true;
             AppWindow.Closing -= OnAppWindowClosing;
+            ClockState.PropertyChanged -= OnClockStateChanged;
+            ClockState.Dispose();
+            if (_clockChanges is not null)
+            {
+                _clockChanges.Changed -= OnSystemClockChanged;
+                _clockChanges.Dispose();
+                _clockChanges = null;
+            }
             Bindings.StopTracking();
             MusicState.MediaStateChanged -= OnMediaStateChanged;
             MusicState.Dispose();

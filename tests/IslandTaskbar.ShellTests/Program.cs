@@ -80,6 +80,10 @@ foreach (uint inserted in new uint[] { 0, 1, 2, 3 })
 }
 Console.WriteLine($"{checks} shell checks passed.");
 
+int shellChecks = checks;
+ClockChecks.Run(Check);
+Console.WriteLine($"{checks - shellChecks} clock checks passed; {checks} total checks passed.");
+
 sealed class Clock : TimeProvider
 {
     private long _ticks;

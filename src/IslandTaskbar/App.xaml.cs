@@ -102,12 +102,18 @@ namespace IslandTaskbar
                 new MediaPlaybackService(new WindowsMediaSessionService()), dispatcher),
                 new TaskbarViewModel(windows, pins, applications, dispatcher),
                 new IslandViewModel(),
-                new ShellExperienceViewModel(new Win32ShellExperienceLauncher(() => _mainWindow?.NativeWindowHandle ?? 0)));
+                new ShellExperienceViewModel(new Win32ShellExperienceLauncher(() => _mainWindow?.NativeWindowHandle ?? 0)),
+                new ClockViewModel(new ClockService(new WindowsSystemClock()), callback =>
+                {
+                    if (!dispatcher.TryEnqueue(() => callback()))
+                        Debug.WriteLine("Clock refresh rejected by the shutting-down UI dispatcher.");
+                }));
             _mainWindow.Closed += OnMainWindowClosed;
             _mainWindow.SurfaceLayoutChanged += OnSurfaceLayoutChanged;
 
             try
             {
+                _mainWindow.ObserveClockChanges(new Win32ClockChangeSource(_mainWindow.NativeWindowHandle));
                 // Manual construction keeps prototype behavior behind the existing adapter boundary.
                 var display = new WindowsAppSdkDisplayService();
                 _mainWindow.SetAvailableDisplayHeight(display.GetPrimaryDisplayBounds().Height);

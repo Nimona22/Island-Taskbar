@@ -24,6 +24,9 @@ includes:
   and Win+S shortcuts through a native adapter, with repeat protection and failure
   feedback. [Delivery and verification status](docs/start-search-delivery.md)
   includes automated results and outstanding desktop acceptance checks.
+- A keyboard-readable system clock and date in Taskbar Mode, with live updates,
+  Windows regional formatting, and clock/preference/resume notifications.
+  [US-012 delivery and verification](docs/us012-clock-delivery.md).
 
 The current prototype does not hide the native Windows taskbar. The complete
 replacement and recovery workflows remain future work. Verification is partial:

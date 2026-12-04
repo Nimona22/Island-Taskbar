@@ -10,5 +10,9 @@
     <Compile Include="../../src/IslandTaskbar/Models/ShellExperience*.cs" Link="Models/%(Filename)%(Extension)" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IShellExperienceLauncher.cs" Link="IShellExperienceLauncher.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/ShellExperienceViewModel.cs" Link="ShellExperienceViewModel.cs" />
+    <Compile Include="../../src/IslandTaskbar/Models/ClockSnapshot.cs" Link="ClockSnapshot.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/ISystemClock.cs" Link="ISystemClock.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/ClockService.cs" Link="ClockService.cs" />
+    <Compile Include="../../src/IslandTaskbar/ViewModels/ClockViewModel.cs" Link="ClockViewModel.cs" />
   </ItemGroup>
 </Project>
