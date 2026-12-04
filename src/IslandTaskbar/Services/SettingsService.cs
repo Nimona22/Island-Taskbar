@@ -1,0 +1,119 @@
+using System;
+using System.IO;
+using System.Security;
+using System.Threading;
+using System.Threading.Tasks;
+using IslandTaskbar.Adapters.Interfaces;
+using IslandTaskbar.Models;
+using IslandTaskbar.Persistence;
+
+namespace IslandTaskbar.Services;
+
+/// <summary>Coordinates the saved US-013 preference with the current user's Windows startup entry.</summary>
+internal sealed class SettingsService
+{
+    private readonly ISettingsFileStore _store;
+    private readonly IStartupRegistration _startup;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private bool _initialized;
+    private bool _launchOnLogin;
+    private bool _canChange;
+    private string? _revision;
+    private string? _message;
+
+    internal SettingsService(ISettingsFileStore store, IStartupRegistration startup)
+    {
+        _store = store ?? throw new ArgumentNullException(nameof(store));
+        _startup = startup ?? throw new ArgumentNullException(nameof(startup));
+    }
+
+    internal async Task<StartupSettingsResult> InitializeAsync()
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (_initialized) return Current;
+            return await Task.Run(InitializeCore);
+        }
+        finally { _gate.Release(); }
+    }
+
+    internal async Task<StartupSettingsResult> SetLaunchOnLoginAsync(bool enabled)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (!_initialized) _ = await Task.Run(InitializeCore);
+            return await Task.Run(() => SetCore(enabled));
+        }
+        finally { _gate.Release(); }
+    }
+
+    private StartupSettingsResult InitializeCore()
+    {
+        SettingsLoadResult loaded = _store.Load();
+        _revision = loaded.Revision;
+        _canChange = loaded.CanWrite;
+        _message = loaded.Message;
+        try
+        {
+            _launchOnLogin = _startup.IsEnabled();
+            if (_canChange && loaded.Revision is not null && loaded.Settings.LaunchOnLogin != _launchOnLogin)
+                _message = "Windows currently reports a different sign-in startup state; the current Windows setting is shown.";
+        }
+        catch (Exception error) when (IsOperationFailure(error))
+        {
+            _launchOnLogin = loaded.Settings.LaunchOnLogin;
+            _canChange = false;
+            _message = "Windows sign-in startup status could not be checked. Startup changes are disabled until it can be verified.";
+        }
+        _initialized = true;
+        return Current;
+    }
+
+    private StartupSettingsResult SetCore(bool enabled)
+    {
+        if (!_canChange) return Current;
+        bool previous = _launchOnLogin;
+        if (enabled == previous) return Current;
+
+        try
+        {
+            _startup.SetEnabled(enabled);
+        }
+        catch (Exception error) when (IsOperationFailure(error))
+        {
+            _message = "Windows couldn't update the sign-in startup setting. Check account permissions and try again.";
+            return Current;
+        }
+
+        try
+        {
+            _revision = _store.Save(enabled, _revision);
+            _launchOnLogin = enabled;
+            _message = "Startup preference saved.";
+            return Current;
+        }
+        catch (Exception saveFailure) when (IsOperationFailure(saveFailure))
+        {
+            try
+            {
+                _startup.SetEnabled(previous);
+                _message = "Startup preference couldn't be saved, so the Windows startup change was reverted. Check local app-data access and try again.";
+            }
+            catch (Exception rollbackFailure) when (IsOperationFailure(rollbackFailure))
+            {
+                try { _launchOnLogin = _startup.IsEnabled(); }
+                catch (Exception readFailure) when (IsOperationFailure(readFailure)) { _canChange = false; }
+                _canChange = false;
+                _message = "Startup preference couldn't be saved and Windows couldn't be restored to its previous startup state. Review Windows sign-in startup settings before retrying.";
+            }
+            return Current;
+        }
+    }
+
+    private StartupSettingsResult Current => new(_launchOnLogin, _canChange, _message);
+
+    private static bool IsOperationFailure(Exception error) => error is IOException or UnauthorizedAccessException
+        or SecurityException or InvalidDataException;
+}

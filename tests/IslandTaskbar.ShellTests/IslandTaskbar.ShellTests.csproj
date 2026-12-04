@@ -14,5 +14,12 @@
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/ISystemClock.cs" Link="ISystemClock.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/ClockService.cs" Link="ClockService.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/ClockViewModel.cs" Link="ClockViewModel.cs" />
+    <Compile Include="../../src/IslandTaskbar/Models/Settings.cs" Link="Settings.cs" />
+    <Compile Include="../../src/IslandTaskbar/Persistence/ISettingsFileStore.cs" Link="ISettingsFileStore.cs" />
+    <Compile Include="../../src/IslandTaskbar/Persistence/SettingsFileService.cs" Link="SettingsFileService.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IStartupRegistration.cs" Link="IStartupRegistration.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/WindowsStartupRegistration.cs" Link="WindowsStartupRegistration.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/SettingsService.cs" Link="SettingsService.cs" />
+    <Compile Include="../../src/IslandTaskbar/ViewModels/SettingsViewModel.cs" Link="SettingsViewModel.cs" />
   </ItemGroup>
 </Project>

@@ -83,6 +83,8 @@ Console.WriteLine($"{checks} shell checks passed.");
 int shellChecks = checks;
 ClockChecks.Run(Check);
 Console.WriteLine($"{checks - shellChecks} clock checks passed; {checks} total checks passed.");
+await StartupSettingsChecks.RunAsync(Check);
+Console.WriteLine($"{checks} shell, clock and settings checks passed.");
 
 sealed class Clock : TimeProvider
 {

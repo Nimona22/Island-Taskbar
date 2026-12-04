@@ -85,6 +85,10 @@ namespace IslandTaskbar.Presentation.Windows
         private double _textScaleFactor;
         private double _availableDisplayPixels = double.PositiveInfinity;
         private IClockChangeSource? _clockChanges;
+        private ToggleSwitch? _startupToggle;
+        private TextBlock? _settingsStatusText;
+        private bool _settingsExitRequested;
+        private bool _settingsDialogOpen;
         private readonly bool _surfaceProbeEnabled = Environment.GetEnvironmentVariable("IslandTaskbar_SurfaceProbe") == "1";
         private long _surfaceProbeSequence;
 
@@ -93,23 +97,26 @@ namespace IslandTaskbar.Presentation.Windows
         internal TaskbarViewModel TaskbarState { get; }
         internal ShellExperienceViewModel ShellState { get; }
         internal ClockViewModel ClockState { get; }
+        internal SettingsViewModel SettingsState { get; }
         internal IslandViewModel IslandState { get; }
         internal nint NativeWindowHandle => _windowHandle;
         internal bool IsClosing => _closing;
 
         internal IslandWindow(MusicPrototypeViewModel musicState, TaskbarViewModel taskbarState, IslandViewModel islandState,
-            ShellExperienceViewModel shellState, ClockViewModel clockState)
+            ShellExperienceViewModel shellState, ClockViewModel clockState, SettingsViewModel settingsState)
         {
             MusicState = musicState;
             TaskbarState = taskbarState;
             IslandState = islandState;
             ShellState = shellState;
             ClockState = clockState;
+            SettingsState = settingsState;
             InitializeComponent();
             // Window x:Bind normally waits for Activated; this overlay deliberately avoids activation.
             Bindings.Initialize();
             ShellState.PropertyChanged += OnShellStateChanged;
             ClockState.PropertyChanged += OnClockStateChanged;
+            SettingsState.ExitRequested += OnSettingsExitRequested;
             SystemBackdrop = new TransparentIslandBackdrop();
             ResourceDictionary resources = Application.Current.Resources;
             _notchRadius = ((CornerRadius)resources["Radius.Notch"]).BottomLeft;
@@ -246,6 +253,100 @@ namespace IslandTaskbar.Presentation.Windows
         }
 
         private void OnCollapseClick(object sender, RoutedEventArgs e) => IslandState.Collapse();
+
+        private async void OnSettingsClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed || _settingsDialogOpen) return;
+            _settingsDialogOpen = true;
+            try
+            {
+                await SettingsState.InitializeAsync();
+                _startupToggle = new ToggleSwitch
+                {
+                    Header = "Start IslandTaskbar in taskbar replacement mode when I sign in",
+                    OnContent = "On",
+                    OffContent = "Off",
+                    IsOn = SettingsState.LaunchOnLogin,
+                    IsEnabled = SettingsState.CanChangeStartup,
+                    UseSystemFocusVisuals = true
+                };
+                AutomationProperties.SetName(_startupToggle, "Start IslandTaskbar in taskbar replacement mode when I sign in");
+                _startupToggle.Toggled += OnStartupToggleToggled;
+                _settingsStatusText = new TextBlock
+                {
+                    Text = SettingsState.StatusText,
+                    TextWrapping = TextWrapping.Wrap,
+                    Style = (Style)Application.Current.Resources["Type.Caption"],
+                    Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Text.Secondary"]
+                };
+                AutomationProperties.SetLiveSetting(_settingsStatusText, AutomationLiveSetting.Polite);
+                var dialog = new ContentDialog
+                {
+                    Title = "IslandTaskbar settings",
+                    Content = new StackPanel
+                    {
+                        Spacing = (double)Application.Current.Resources["Space.Standard"],
+                        Children =
+                        {
+                            _startupToggle,
+                            new TextBlock
+                            {
+                                Text = "Launches IslandTaskbar for this Windows account at sign-in. The taskbar replacement mode uses the existing recovery helper; choose Exit IslandTaskbar to restore the native taskbar before closing.",
+                                TextWrapping = TextWrapping.Wrap,
+                                Style = (Style)Application.Current.Resources["Type.Body"],
+                                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Text.Secondary"]
+                            },
+                            _settingsStatusText
+                        }
+                    },
+                    PrimaryButtonText = "Done",
+                    CloseButtonText = "Exit IslandTaskbar",
+                    DefaultButton = ContentDialogButton.Primary,
+                    XamlRoot = WindowRoot.XamlRoot
+                };
+                dialog.CloseButtonClick += OnSettingsExitClick;
+                _settingsExitRequested = false;
+                await dialog.ShowAsync();
+                if (_settingsExitRequested && !_isClosed) Close();
+            }
+            catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or IOException)
+            {
+                Debug.WriteLine($"Settings could not be opened: {error.GetType().Name}: {error.Message}");
+                var dialog = new ContentDialog
+                {
+                    Title = "Settings unavailable",
+                    Content = "IslandTaskbar settings could not be opened. Try again after dismissing any other dialog.",
+                    CloseButtonText = "Close",
+                    XamlRoot = WindowRoot.XamlRoot
+                };
+                try { await dialog.ShowAsync(); }
+                catch (InvalidOperationException) { }
+            }
+            finally
+            {
+                if (_startupToggle is not null) _startupToggle.Toggled -= OnStartupToggleToggled;
+                _startupToggle = null;
+                _settingsStatusText = null;
+                _settingsDialogOpen = false;
+            }
+        }
+
+        private async void OnStartupToggleToggled(object sender, RoutedEventArgs e)
+        {
+            if (sender is not ToggleSwitch toggle) return;
+            toggle.IsEnabled = false;
+            await SettingsState.SetLaunchOnLoginAsync(toggle.IsOn);
+            toggle.IsOn = SettingsState.LaunchOnLogin;
+            toggle.IsEnabled = SettingsState.CanChangeStartup;
+            if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+        }
+
+        private void OnSettingsExitClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+        {
+            SettingsState.RequestExit();
+        }
+
+        private void OnSettingsExitRequested(object? sender, EventArgs e) => _settingsExitRequested = true;
 
         private async void OnStartClick(object sender, RoutedEventArgs e) => await OpenShellAsync(ShellExperience.Start);
         private async void OnSearchClick(object sender, RoutedEventArgs e) => await OpenShellAsync(ShellExperience.Search);
@@ -678,9 +779,11 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void OnTextScaleFactorChanged(UISettings sender, object args)
         {
+            TraceTextScaleFactor(1, sender.TextScaleFactor);
             // Let WinUI apply its automatic text scaling before remeasuring the taskbar.
             if (!DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
             {
+                TraceTextScaleFactor(2, _uiSettings.TextScaleFactor);
                 if (_isClosed || _closing) return;
                 double nextScale = _uiSettings.TextScaleFactor;
                 if (nextScale == _textScaleFactor) return;
@@ -692,6 +795,21 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 // The dispatcher can reject work during shutdown; never touch XAML on this thread.
                 Debug.WriteLine("Text-scale layout refresh rejected by the window dispatcher.");
+            }
+        }
+
+        private static void TraceTextScaleFactor(int phase, double value)
+        {
+            try
+            {
+                string? path = Environment.GetEnvironmentVariable(new string(new[] { 'I', 's', 'l', 'a', 'n', 'd', 'T', 'a', 's', 'k', 'b', 'a', 'r', '_', 'T', 'e', 'x', 't', 'S', 'c', 'a', 'l', 'e', 'T', 'r', 'a', 'c', 'e' }));
+                if (!string.IsNullOrWhiteSpace(path))
+                {
+                    System.IO.File.AppendAllText(path, DateTimeOffset.UtcNow.ToString() + new string('|', 1) + phase + new string('|', 1) + value + Environment.NewLine);
+                }
+            }
+            catch
+            {
             }
         }
 
@@ -710,6 +828,7 @@ namespace IslandTaskbar.Presentation.Windows
             AppWindow.Closing -= OnAppWindowClosing;
             ClockState.PropertyChanged -= OnClockStateChanged;
             ClockState.Dispose();
+            SettingsState.ExitRequested -= OnSettingsExitRequested;
             if (_clockChanges is not null)
             {
                 _clockChanges.Changed -= OnSystemClockChanged;

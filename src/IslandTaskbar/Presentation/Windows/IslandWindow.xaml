@@ -208,13 +208,19 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <TextBlock Text="Pinned" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Primary}"
                                AutomationProperties.AutomationId="PinnedHeading" />
-                    <Button x:Name="AddApplicationButton" Grid.Column="1" Style="{StaticResource PrototypeIconButton}" Padding="6,2"
-                            Content="Add application…" AutomationProperties.AutomationId="AddApplication"
-                            AutomationProperties.Name="Add application" ToolTipService.ToolTip="Add application" Click="OnAddApplicationClick">
-                        <Button.ContextFlyout><MenuFlyout Opening="OnContextFlyoutOpening" Closed="OnContextFlyoutClosed">
-                            <MenuFlyoutItem Text="Reload pins" Click="OnReloadPinsClick" />
-                        </MenuFlyout></Button.ContextFlyout>
-                    </Button>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.Micro}">
+                        <Button x:Name="SettingsButton" Style="{StaticResource PrototypeIconButton}" Padding="6,2"
+                                Content="Settings" AutomationProperties.AutomationId="IslandTaskbarSettings"
+                                AutomationProperties.Name="IslandTaskbar settings" ToolTipService.ToolTip="Settings"
+                                Click="OnSettingsClick" />
+                        <Button x:Name="AddApplicationButton" Style="{StaticResource PrototypeIconButton}" Padding="6,2"
+                                Content="Add application…" AutomationProperties.AutomationId="AddApplication"
+                                AutomationProperties.Name="Add application" ToolTipService.ToolTip="Add application" Click="OnAddApplicationClick">
+                            <Button.ContextFlyout><MenuFlyout Opening="OnContextFlyoutOpening" Closed="OnContextFlyoutClosed">
+                                <MenuFlyoutItem Text="Reload pins" Click="OnReloadPinsClick" />
+                            </MenuFlyout></Button.ContextFlyout>
+                        </Button>
+                    </StackPanel>
                 </Grid>
                 <ListView x:Name="PinnedAppsListView" Grid.Row="2" Grid.ColumnSpan="2" Background="Transparent"
                           SelectionMode="None" IsTabStop="False" ItemsSource="{x:Bind TaskbarState.Pins}"

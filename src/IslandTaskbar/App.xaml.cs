@@ -107,7 +107,8 @@ namespace IslandTaskbar
                 {
                     if (!dispatcher.TryEnqueue(() => callback()))
                         Debug.WriteLine("Clock refresh rejected by the shutting-down UI dispatcher.");
-                }));
+                }),
+                new SettingsViewModel(new SettingsService(new SettingsFileService(), new WindowsStartupRegistration())));
             _mainWindow.Closed += OnMainWindowClosed;
             _mainWindow.SurfaceLayoutChanged += OnSurfaceLayoutChanged;
 
