@@ -32,6 +32,18 @@ internal static class StartupSettingsChecks
                 reloaded.CanWrite && reloaded.Settings.LaunchOnLogin && reloaded.Revision == revision,
                 "startup preference persists in a versioned settings file and reloads");
 
+            string conflictRoot = Path.Combine(root, "conflict");
+            var conflictStore = new SettingsFileService(conflictRoot);
+            string oldRevision = conflictStore.Save(false, null);
+            string externalDocument = "{\"schemaVersion\":1,\"startup\":{\"launchOnLogin\":true}}";
+            await File.WriteAllTextAsync(Path.Combine(conflictRoot, "settings.json"), externalDocument,
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            bool conflictRejected = false;
+            try { conflictStore.Save(false, oldRevision); }
+            catch (IOException) { conflictRejected = true; }
+            check(conflictRejected && await File.ReadAllTextAsync(Path.Combine(conflictRoot, "settings.json")) == externalDocument,
+                "stale preference revisions cannot overwrite a newer settings file");
+
             string settingsPath = Path.Combine(root, "settings.json");
             string invalid = "{\"schemaVersion\":99,\"startup\":{\"launchOnLogin\":true}}";
             await File.WriteAllTextAsync(settingsPath, invalid, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
