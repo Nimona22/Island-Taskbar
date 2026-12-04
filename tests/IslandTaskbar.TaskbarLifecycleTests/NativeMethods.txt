@@ -1,0 +1,8 @@
+SetWindowSubclass
+RemoveWindowSubclass
+DefSubclassProc
+WM_NCDESTROY
+WM_DISPLAYCHANGE
+WM_DPICHANGED
+WM_SETTINGCHANGE
+SendMessageTimeout

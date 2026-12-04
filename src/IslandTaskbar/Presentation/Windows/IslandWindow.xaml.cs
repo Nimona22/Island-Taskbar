@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Diagnostics;
-using System.IO;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -12,7 +11,6 @@ using Microsoft.UI.Composition;
 using DispatcherQueuePriority = Microsoft.UI.Dispatching.DispatcherQueuePriority;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Hosting;
@@ -208,6 +206,17 @@ namespace IslandTaskbar.Presentation.Windows
 
         internal void SetAvailableDisplayHeight(double pixels) => _availableDisplayPixels = pixels;
 
+        internal void RefreshDisplayLayout(double pixels)
+        {
+            if (_isClosed || _closing) return;
+            _availableDisplayPixels = pixels;
+            _lastLayout = null;
+            _surfaceLayoutDirty = true;
+            _taskbarMeasureDirty = true;
+            InvalidateTaskbarMeasure(TaskbarContent);
+            WindowRoot.InvalidateMeasure();
+        }
+
         internal void ObserveClockChanges(IClockChangeSource source)
         {
             ArgumentNullException.ThrowIfNull(source);
@@ -281,7 +290,7 @@ namespace IslandTaskbar.Presentation.Windows
                     Style = (Style)Application.Current.Resources["Type.Caption"],
                     Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Text.Secondary"]
                 };
-                AutomationProperties.SetLiveSetting(_settingsStatusText, AutomationLiveSetting.Polite);
+                AutomationProperties.SetLiveSetting(_settingsStatusText, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
                 var dialog = new ContentDialog
                 {
                     Title = "IslandTaskbar settings",
@@ -311,7 +320,7 @@ namespace IslandTaskbar.Presentation.Windows
                 await dialog.ShowAsync();
                 if (_settingsExitRequested && !_isClosed) Close();
             }
-            catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or IOException)
+            catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or System.IO.IOException)
             {
                 Debug.WriteLine($"Settings could not be opened: {error.GetType().Name}: {error.Message}");
                 var dialog = new ContentDialog
@@ -730,13 +739,15 @@ namespace IslandTaskbar.Presentation.Windows
             var layout = new IslandSurfaceLayoutEventArgs(position.X, position.Y,
                 IslandSurface.ActualWidth, IslandSurface.ActualHeight, currentRadius,
                 IslandSurface.XamlRoot.RasterizationScale, 0, _surfaceOutline,
-                _expandedMode == IslandMode.Taskbar ? Math.Max(IslandSurface.ActualHeight, _expandedHeight) : null);
+                _expandedMode == IslandMode.Taskbar ? Math.Max(IslandSurface.ActualHeight, _expandedHeight) : null,
+                WindowRoot.ActualWidth);
             if (_lastLayout is not null && layout.Left == _lastLayout.Left && layout.Top == _lastLayout.Top
                 && layout.Width == _lastLayout.Width && layout.Height == _lastLayout.Height
                 && layout.UpperCornerRadius == _lastLayout.UpperCornerRadius
                 && layout.LowerCornerRadius == _lastLayout.LowerCornerRadius
                 && layout.RasterizationScale == _lastLayout.RasterizationScale
                 && layout.HostHeight == _lastLayout.HostHeight
+                && layout.MeasuredHostWidth == _lastLayout.MeasuredHostWidth
                 && ReferenceEquals(layout.Outline, _lastLayout.Outline))
             {
                 return;
@@ -781,11 +792,9 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void OnTextScaleFactorChanged(UISettings sender, object args)
         {
-            TraceTextScaleFactor(1, sender.TextScaleFactor);
             // Let WinUI apply its automatic text scaling before remeasuring the taskbar.
             if (!DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
             {
-                TraceTextScaleFactor(2, _uiSettings.TextScaleFactor);
                 if (_isClosed || _closing) return;
                 double nextScale = _uiSettings.TextScaleFactor;
                 if (nextScale == _textScaleFactor) return;
@@ -797,21 +806,6 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 // The dispatcher can reject work during shutdown; never touch XAML on this thread.
                 Debug.WriteLine("Text-scale layout refresh rejected by the window dispatcher.");
-            }
-        }
-
-        private static void TraceTextScaleFactor(int phase, double value)
-        {
-            try
-            {
-                string? path = Environment.GetEnvironmentVariable(new string(new[] { 'I', 's', 'l', 'a', 'n', 'd', 'T', 'a', 's', 'k', 'b', 'a', 'r', '_', 'T', 'e', 'x', 't', 'S', 'c', 'a', 'l', 'e', 'T', 'r', 'a', 'c', 'e' }));
-                if (!string.IsNullOrWhiteSpace(path))
-                {
-                    System.IO.File.AppendAllText(path, DateTimeOffset.UtcNow.ToString() + new string('|', 1) + phase + new string('|', 1) + value + Environment.NewLine);
-                }
-            }
-            catch
-            {
             }
         }
 

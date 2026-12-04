@@ -6,6 +6,12 @@ using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 
+if (args.Contains("--display-only", StringComparer.Ordinal))
+{
+    DisplayNotificationChecks.Run();
+    return;
+}
+
 if (args.Length == 5 && args[0] == "--emergency-worker")
 {
     await EmergencyRecoveryChecks.WorkerAsync(args);

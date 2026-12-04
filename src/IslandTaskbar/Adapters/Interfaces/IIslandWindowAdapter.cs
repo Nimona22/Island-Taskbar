@@ -7,6 +7,7 @@ namespace IslandTaskbar.Adapters.Interfaces
     /// </summary>
     internal interface IIslandWindowAdapter : IDisposable
     {
+        double RasterizationScale { get; }
         /// <summary>
         /// Removes the frame and configures a fixed, topmost overlay.
         /// </summary>

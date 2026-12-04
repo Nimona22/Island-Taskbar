@@ -37,6 +37,17 @@ namespace IslandTaskbar.Adapters.Implementations
         private AppWindow AppWindow => _appWindow
             ?? throw new ObjectDisposedException(nameof(WindowsAppSdkIslandWindowAdapter));
 
+        public double RasterizationScale
+        {
+            get
+            {
+                _ = AppWindow;
+                uint dpi = PInvoke.GetDpiForWindow((HWND)_windowHandle);
+                if (dpi == 0) throw NativeFailure("Read island DPI");
+                return dpi / 96.0;
+            }
+        }
+
         public void ConfigureOverlay()
         {
             if (AppWindow.Presenter is not OverlappedPresenter presenter)

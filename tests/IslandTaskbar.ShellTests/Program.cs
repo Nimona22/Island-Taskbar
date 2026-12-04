@@ -81,8 +81,11 @@ foreach (uint inserted in new uint[] { 0, 1, 2, 3 })
 Console.WriteLine($"{checks} shell checks passed.");
 
 int shellChecks = checks;
+DisplayChecks.Run(Check);
+Console.WriteLine($"{checks - shellChecks} display checks passed.");
+int beforeClock = checks;
 ClockChecks.Run(Check);
-Console.WriteLine($"{checks - shellChecks} clock checks passed; {checks} total checks passed.");
+Console.WriteLine($"{checks - beforeClock} clock checks passed; {checks} total checks passed.");
 await StartupSettingsChecks.RunAsync(Check);
 Console.WriteLine($"{checks} shell, clock and settings checks passed.");
 

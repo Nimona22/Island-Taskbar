@@ -14,7 +14,8 @@ namespace IslandTaskbar.Controllers
         private bool _isInitialized;
         private bool _isDisposed;
         private double _hostScale = 1;
-        private int _hostHeight = (int)IslandPrototypeGeometry.HostHeight;
+        private double _requestedHostHeight = IslandPrototypeGeometry.HostHeight;
+        private (int X, int Y, int Width, int Height)? _hostBounds;
 
         internal IslandWindowController(IIslandWindowAdapter windowAdapter, IDisplayService displayService)
         {
@@ -32,22 +33,28 @@ namespace IslandTaskbar.Controllers
                 throw new InvalidOperationException("The island window has already been initialized.");
             }
 
-            var displayBounds = _displayService.GetPrimaryDisplayBounds();
-            if (displayBounds.Width <= 0 || displayBounds.Height <= 0)
-            {
-                throw new InvalidOperationException("The primary display has no usable screen bounds.");
-            }
-
-            int width = Math.Min((int)IslandPrototypeGeometry.HostWidth, displayBounds.Width);
-            int height = Math.Min((int)IslandPrototypeGeometry.HostHeight, displayBounds.Height);
-            // Integer pixel placement rounds a half-pixel center toward the display's left edge.
-            int x = displayBounds.X + (displayBounds.Width - width) / 2;
-            int y = displayBounds.Y;
-
             _windowAdapter.ConfigureOverlay();
-            _windowAdapter.MoveAndResize(x, y, width, height);
+            RefreshDisplay();
             _windowAdapter.ShowWithoutActivation();
             _isInitialized = true;
+        }
+
+        public void RefreshDisplay()
+        {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            var display = _displayService.GetPrimaryDisplayBounds();
+            double scale = _windowAdapter.RasterizationScale;
+            if (display.Width <= 0 || display.Height <= 0 || !double.IsFinite(scale) || scale <= 0)
+                throw new InvalidOperationException("The primary display has no usable bounds or DPI.");
+            int width = Math.Min(checked((int)Math.Ceiling(IslandPrototypeGeometry.HostWidth * scale)), display.Width);
+            int height = Math.Min(checked((int)Math.Ceiling(_requestedHostHeight * scale)), display.Height);
+            var bounds = (display.X + (display.Width - width) / 2, display.Y, width, height);
+            if (_hostBounds != bounds)
+            {
+                _windowAdapter.MoveAndResize(bounds.Item1, bounds.Item2, width, height);
+                _hostBounds = bounds;
+            }
+            _hostScale = scale;
         }
 
         public void Dispose()
@@ -71,27 +78,24 @@ namespace IslandTaskbar.Controllers
                 || !double.IsFinite(layout.LowerCornerRadius) || layout.LowerCornerRadius < 0
                 || !double.IsFinite(layout.UpperCornerRadius) || layout.UpperCornerRadius < 0
                 || layout.HostHeight is { } requestedHostHeight && (!double.IsFinite(requestedHostHeight) || requestedHostHeight < layout.Height)
+                || layout.MeasuredHostWidth is { } measuredHostWidth && (!double.IsFinite(measuredHostWidth) || measuredHostWidth <= 0)
                 || layout.Width <= 0 || layout.Height <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(layout), "The surface layout must be finite and positive.");
             }
 
-            // Convert the actual WinUI geometry once at the adapter boundary, not with a second UI scale.
+            // US-014: reject an old DPI measurement before it can resize the current host.
+            var previous = _hostBounds;
+            double previousScale = _hostScale;
+            RefreshDisplay();
+            if (layout.RasterizationScale != _hostScale) return;
             double scale = layout.RasterizationScale;
-            var displayBounds = _displayService.GetPrimaryDisplayBounds();
-            int requestedHeight = Math.Min(checked((int)Math.Ceiling((layout.HostHeight ?? IslandPrototypeGeometry.HostHeight) * scale)), displayBounds.Height);
-            if (scale != _hostScale || requestedHeight != _hostHeight)
-            {
-                bool widthChanged = scale != _hostScale;
-                int hostWidth = Math.Min(checked((int)Math.Ceiling(IslandPrototypeGeometry.HostWidth * scale)), displayBounds.Width);
-                int hostHeight = Math.Min(requestedHeight, displayBounds.Height);
-                _hostScale = scale;
-                _hostHeight = hostHeight;
-                _windowAdapter.MoveAndResize(displayBounds.X + (displayBounds.Width - hostWidth) / 2,
-                    displayBounds.Y, hostWidth, hostHeight);
-                // A changed width needs a new centered measurement. Height-only growth keeps the same origin.
-                if (widthChanged) return;
-            }
+            // Width changes invalidate centered client coordinates. Wait for a current XAML measurement.
+            if (layout.MeasuredHostWidth is { } measuredWidth
+                && Math.Abs(measuredWidth * scale - _hostBounds!.Value.Width) > 1) return;
+            if (layout.MeasuredHostWidth is null && (previous?.Width != _hostBounds?.Width || previousScale != scale)) return;
+            _requestedHostHeight = layout.HostHeight ?? IslandPrototypeGeometry.HostHeight;
+            RefreshDisplay();
             int left = checked((int)Math.Round(layout.Left * scale));
             int top = checked((int)Math.Round(layout.Top * scale));
             int right = checked((int)Math.Round((layout.Left + layout.Width) * scale));

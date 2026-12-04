@@ -10,7 +10,7 @@ namespace IslandTaskbar.Models
     {
         internal IslandSurfaceLayoutEventArgs(double left, double top, double width, double height,
             double lowerCornerRadius, double rasterizationScale, double upperCornerRadius = 0,
-            IReadOnlyList<IslandSurfacePoint>? outline = null, double? hostHeight = null)
+            IReadOnlyList<IslandSurfacePoint>? outline = null, double? hostHeight = null, double? measuredHostWidth = null)
         {
             Left = left;
             Top = top;
@@ -21,6 +21,7 @@ namespace IslandTaskbar.Models
             RasterizationScale = rasterizationScale;
             Outline = outline;
             HostHeight = hostHeight;
+            MeasuredHostWidth = measuredHostWidth;
         }
 
         internal double Left { get; }
@@ -32,5 +33,6 @@ namespace IslandTaskbar.Models
         internal double RasterizationScale { get; }
         internal IReadOnlyList<IslandSurfacePoint>? Outline { get; }
         internal double? HostHeight { get; }
+        internal double? MeasuredHostWidth { get; }
     }
 }

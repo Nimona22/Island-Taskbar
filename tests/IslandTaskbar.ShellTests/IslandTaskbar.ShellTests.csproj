@@ -6,6 +6,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../../src/IslandTaskbar/Styles/Tokens.xaml" Link="DisplayTokens.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../src/IslandTaskbar/Services/DisplayRefreshCoordinator.cs" Link="DisplayRefreshCoordinator.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IDisplayChangeSource.cs" Link="IDisplayChangeSource.cs" />
+    <Compile Include="../../src/IslandTaskbar/Controllers/*.cs" Link="Controllers/%(Filename)%(Extension)" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IIslandWindowAdapter.cs" Link="IIslandWindowAdapter.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IDisplayService.cs" Link="IDisplayService.cs" />
+    <Compile Include="../../src/IslandTaskbar/Models/Island*.cs" Link="Models/%(Filename)%(Extension)" />
+    <Compile Include="../../src/IslandTaskbar/Models/TaskbarRowSizing.cs" Link="TaskbarRowSizing.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/ShellShortcut.cs" Link="ShellShortcut.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/ShellExperience*.cs" Link="Models/%(Filename)%(Extension)" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IShellExperienceLauncher.cs" Link="IShellExperienceLauncher.cs" />

@@ -9,6 +9,10 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/Win32DisplayChangeSource.cs" Link="Win32DisplayChangeSource.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IDisplayChangeSource.cs" Link="IDisplayChangeSource.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/DisplayRefreshCoordinator.cs" Link="DisplayRefreshCoordinator.cs" />
+    <AdditionalFiles Include="NativeMethods.txt" />
     <Compile Include="../../src/IslandTaskbar/Models/TaskbarVisibilityState.cs" Link="TaskbarVisibilityState.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/ITaskbar*.cs" Link="Interfaces/%(Filename)%(Extension)" />
     <Compile Include="../../src/IslandTaskbar/Services/TaskbarLifecycleService.cs" Link="TaskbarLifecycleService.cs" />

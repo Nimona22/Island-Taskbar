@@ -12,6 +12,7 @@ namespace IslandTaskbar.Controllers
         /// Configures and shows the window at the primary display's top-center.
         /// </summary>
         void Initialize();
+        void RefreshDisplay();
 
         /// <summary>
         /// Updates the prototype window's visible and input region from the measured surface layout.

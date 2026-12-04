@@ -25,6 +25,7 @@ namespace IslandTaskbar
     {
         private IslandWindow? _mainWindow;
         private IIslandWindowController? _windowController;
+        private DisplayRefreshCoordinator? _displayRefresh;
         private TaskbarLifecycleService? _taskbarLifecycle;
         private bool _shuttingDown;
         private IWindowSystem? _taskbarWindowEvents;
@@ -121,10 +122,33 @@ namespace IslandTaskbar
                 _nativeIslandWindow = new WindowsAppSdkIslandWindowAdapter(_mainWindow);
                 _windowController = new IslandWindowController(_nativeIslandWindow, display);
                 _windowController.Initialize();
+                (int X, int Y, int Width, int Height, double Scale)? lastDisplay = null;
+                _displayRefresh = new DisplayRefreshCoordinator(
+                    new Win32DisplayChangeSource(_mainWindow.NativeWindowHandle),
+                    callback => dispatcher.TryEnqueue(DispatcherQueuePriority.Low, () => callback()), () =>
+                    {
+                        if (_shuttingDown || _mainWindow is null) return;
+                        try
+                        {
+                            var bounds = display.GetPrimaryDisplayBounds();
+                            var current = (bounds.X, bounds.Y, bounds.Width, bounds.Height, _nativeIslandWindow!.RasterizationScale);
+                            if (lastDisplay == current) return;
+                            _windowController?.RefreshDisplay();
+                            _mainWindow.RefreshDisplayLayout(bounds.Height);
+                            lastDisplay = current;
+                        }
+                        catch (Exception failure)
+                        {
+                            Debug.WriteLine($"Display adaptation failed: {failure}");
+                            _mainWindow.Close(); // Existing close path restores native taskbar ownership.
+                        }
+                    });
             }
             catch
             {
                 _mainWindow.Closed -= OnMainWindowClosed;
+                _displayRefresh?.Dispose();
+                _displayRefresh = null;
                 _mainWindow.SurfaceLayoutChanged -= OnSurfaceLayoutChanged;
                 _windowController?.Dispose();
                 _windowController = null;
@@ -216,6 +240,8 @@ namespace IslandTaskbar
         {
             if (_shuttingDown) return;
             _shuttingDown = true;
+            _displayRefresh?.Dispose();
+            _displayRefresh = null;
             _taskbarLifetime.Cancel();
             if (_mainWindow is not null)
             {
