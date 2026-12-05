@@ -202,7 +202,7 @@ namespace IslandTaskbar.Presentation.Windows
             PinnedAppsListView.ContainerContentChanging += OnContainerContentChanging;
             RunningWindowsListView.ContainerContentChanging += OnContainerContentChanging;
             ApplyProgress(0);
-            var contrastSource = new WindowsHighContrastSource();
+            var contrastSource = new WindowsHighContrastSource(_windowHandle);
             var appearance = new IslandAppearance(this, IdleSurface, contrastSource,
                 new WindowsIslandBackdropEffects(_windowHandle),
                 callback =>

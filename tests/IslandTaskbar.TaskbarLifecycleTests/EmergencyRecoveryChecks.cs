@@ -42,7 +42,7 @@ internal static class EmergencyRecoveryChecks
         foreach (string mode in modes.Where(mode => modeFilter is null || mode == modeFilter))
         {
             using var host = new SurrogateWindowHost(true, false);
-            string prefix = Path.Combine(evidence, mode);
+            string prefix = Path.Combine(evidence, $"{mode}-{Guid.NewGuid():N}");
             var start = new ProcessStartInfo(Environment.ProcessPath!)
             {
                 UseShellExecute = false, CreateNoWindow = true,

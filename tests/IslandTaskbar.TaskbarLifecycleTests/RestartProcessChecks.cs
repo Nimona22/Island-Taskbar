@@ -31,7 +31,7 @@ internal static class RestartProcessChecks
             using var original = new SurrogateWindowHost(true, false);
             using var replacement = new SurrogateWindowHost(true, false);
             nint[] newHandles = partial ? [replacement.Handles[0], original.Handles[1]] : replacement.Handles;
-            string prefix = Path.Combine(evidence, partial ? "restart-partial" : "restart-full");
+            string prefix = Path.Combine(evidence, $"{(partial ? "restart-partial" : "restart-full")}-{Guid.NewGuid():N}");
             var start = new ProcessStartInfo(Environment.ProcessPath!)
             {
                 UseShellExecute = false, CreateNoWindow = true,
