@@ -10,6 +10,7 @@
     <Grid x:Name="WindowRoot" LayoutUpdated="OnSurfaceLayoutUpdated" KeyDown="OnPrototypeKeyDown">
         <Grid.Resources>
             <Style x:Key="PrototypeIconButton" TargetType="Button">
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
                 <Setter Property="MinWidth" Value="0" />
                 <Setter Property="MinHeight" Value="0" />
                 <Setter Property="Background" Value="Transparent" />
@@ -107,7 +108,7 @@
                     <TextBlock x:Name="MusicStatus" Text="Demo"
                                AutomationProperties.AutomationId="MusicPrototypeStatus"
                                AutomationProperties.Name="{x:Bind MusicState.StatusText, Mode=OneWay}"
-                               ToolTipService.ToolTip="Illustrative waveform and artwork; no audio playback"
+                               ToolTipService.ToolTip="Illustrative waveform and artwork; live media controls"
                                Style="{StaticResource Type.Caption}"
                                Foreground="{StaticResource Music.Text.Secondary}"
                                HorizontalAlignment="Center" VerticalAlignment="Bottom" />

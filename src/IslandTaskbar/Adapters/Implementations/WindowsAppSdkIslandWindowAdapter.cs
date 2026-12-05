@@ -22,10 +22,12 @@ namespace IslandTaskbar.Adapters.Implementations
         // Borrowed from WinUI: disposal releases this reference, not the underlying window.
         private AppWindow? _appWindow;
         private nint _windowHandle;
+        private readonly bool _enableBackdropEffects;
 
-        internal WindowsAppSdkIslandWindowAdapter(Window window)
+        internal WindowsAppSdkIslandWindowAdapter(Window window, bool enableBackdropEffects = true)
         {
             ArgumentNullException.ThrowIfNull(window);
+            _enableBackdropEffects = enableBackdropEffects;
             _appWindow = window.AppWindow;
             _windowHandle = WinRT.Interop.WindowNative.GetWindowHandle(window);
             if (_windowHandle == 0)
@@ -65,32 +67,17 @@ namespace IslandTaskbar.Adapters.Implementations
             // It insets the client surface. Remove it and recalculate the client bounds
             // so the measured XAML surface starts at the actual window's top edge.
             HWND hwnd = (HWND)_windowHandle;
-            nint exStyle = PInvoke.GetWindowLongPtr(hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
-            PInvoke.SetWindowLongPtr(hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, exStyle | (nint)WINDOW_EX_STYLE.WS_EX_LAYERED);
+            UpdateWindowStyle(hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, (nint)WINDOW_EX_STYLE.WS_EX_LAYERED, 0);
 
-            Windows.Win32.UI.Controls.MARGINS margins = new()
+            try
             {
-                cxLeftWidth = -1,
-                cxRightWidth = -1,
-                cyTopHeight = -1,
-                cyBottomHeight = -1
-            };
-            PInvoke.DwmExtendFrameIntoClientArea(hwnd, &margins);
-
-            nint style = PInvoke.GetWindowLongPtr(hwnd, WINDOW_LONG_PTR_INDEX.GWL_STYLE);
-            if (style == 0)
-            {
-                throw NativeFailure("GetWindowLongPtr");
+                new WindowsIslandBackdropEffects(_windowHandle).SetEnabled(
+                    _enableBackdropEffects && !new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast);
             }
+            catch (Exception error) { Debug.WriteLine($"Initial frame backdrop configuration failed: {error}"); }
 
-            if ((style & (nint)WINDOW_STYLE.WS_DLGFRAME) != 0)
+            if (UpdateWindowStyle(hwnd, WINDOW_LONG_PTR_INDEX.GWL_STYLE, 0, (nint)WINDOW_STYLE.WS_DLGFRAME))
             {
-                if (PInvoke.SetWindowLongPtr(hwnd, WINDOW_LONG_PTR_INDEX.GWL_STYLE,
-                    style & ~(nint)WINDOW_STYLE.WS_DLGFRAME) == 0)
-                {
-                    throw NativeFailure("SetWindowLongPtr");
-                }
-
                 if (!PInvoke.SetWindowPos(hwnd, default, 0, 0, 0, 0,
                     SET_WINDOW_POS_FLAGS.SWP_FRAMECHANGED | SET_WINDOW_POS_FLAGS.SWP_NOMOVE
                     | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOZORDER
@@ -285,6 +272,21 @@ namespace IslandTaskbar.Adapters.Implementations
             {
                 DeleteOwnedRegion(region);
             }
+        }
+
+        private static bool UpdateWindowStyle(HWND hwnd, WINDOW_LONG_PTR_INDEX index, nint add, nint remove)
+        {
+            Marshal.SetLastPInvokeError(0);
+            nint style = PInvoke.GetWindowLongPtr(hwnd, index);
+            if (style == 0 && Marshal.GetLastPInvokeError() != 0)
+                throw NativeFailure("GetWindowLongPtr");
+            nint updated = (style | add) & ~remove;
+            if (updated == style) return false;
+            Marshal.SetLastPInvokeError(0);
+            nint result = PInvoke.SetWindowLongPtr(hwnd, index, updated);
+            if (result == 0 && Marshal.GetLastPInvokeError() != 0)
+                throw NativeFailure("SetWindowLongPtr");
+            return true;
         }
 
         private static Win32Exception NativeFailure(string operation)

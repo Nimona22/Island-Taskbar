@@ -81,8 +81,11 @@ foreach (uint inserted in new uint[] { 0, 1, 2, 3 })
 Console.WriteLine($"{checks} shell checks passed.");
 
 int shellChecks = checks;
+HighContrastChecks.Run(Check);
+Console.WriteLine($"{checks - shellChecks} high contrast checks passed.");
+int beforeDisplay = checks;
 DisplayChecks.Run(Check);
-Console.WriteLine($"{checks - shellChecks} display checks passed.");
+Console.WriteLine($"{checks - beforeDisplay} display checks passed.");
 int beforeClock = checks;
 ClockChecks.Run(Check);
 Console.WriteLine($"{checks - beforeClock} clock checks passed; {checks} total checks passed.");

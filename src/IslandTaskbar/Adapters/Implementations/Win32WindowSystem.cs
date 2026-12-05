@@ -138,63 +138,57 @@ namespace IslandTaskbar.Adapters.Implementations
             }
             finally { state.Free(); }
 
-            // Executable icon fallback uses shell APIs on this background thread.
-            int comResult = PInvoke.CoInitializeEx(null, COINIT.COINIT_MULTITHREADED).Value;
-            try
+            HWND foreground = PInvoke.GetForegroundWindow();
+            uint foregroundProcess = 0;
+            PInvoke.GetWindowThreadProcessId(foreground, &foregroundProcess);
+            var windows = new List<RunningWindow>();
+            foreach (HWND hwnd in context.Handles)
             {
-                HWND foreground = PInvoke.GetForegroundWindow();
-                uint foregroundProcess = 0;
-                PInvoke.GetWindowThreadProcessId(foreground, &foregroundProcess);
-                var windows = new List<RunningWindow>();
-                foreach (HWND hwnd in context.Handles)
+                token.ThrowIfCancellationRequested();
+                var candidate = ReadCandidate(hwnd);
+                if (candidate is null || !WindowEligibility.IsEligible(candidate, _ownProcessId)) continue;
+                RunningWindowId id = Identity(candidate);
+                string processName = "Application";
+                string? executable = null;
+                try
                 {
-                    token.ThrowIfCancellationRequested();
-                    var candidate = ReadCandidate(hwnd);
-                    if (candidate is null || !WindowEligibility.IsEligible(candidate, _ownProcessId)) continue;
-                    RunningWindowId id = Identity(candidate);
-                    string processName = "Application";
-                    string? executable = null;
-                    try
-                    {
-                        using var process = Process.GetProcessById((int)id.ProcessId);
-                        processName = process.ProcessName;
-                        try { executable = process.MainModule?.FileName; }
-                        catch (Win32Exception failure) { Debug.WriteLine($"Read process image {id.ProcessId}: {failure.NativeErrorCode}"); }
-                    }
-                    catch (Exception failure) when (failure is ArgumentException or InvalidOperationException or Win32Exception)
-                    { Debug.WriteLine($"Read process {id.ProcessId}: {failure.Message}"); }
+                    using var process = Process.GetProcessById((int)id.ProcessId);
+                    processName = process.ProcessName;
+                    try { executable = process.MainModule?.FileName; }
+                    catch (Win32Exception failure) { Debug.WriteLine($"Read process image {id.ProcessId}: {failure.NativeErrorCode}"); }
+                }
+                catch (Exception failure) when (failure is ArgumentException or InvalidOperationException or Win32Exception)
+                { Debug.WriteLine($"Read process {id.ProcessId}: {failure.Message}"); }
 
-                    WindowIcon? icon;
-                    bool cached;
-                    lock (_gate) cached = _icons.TryGetValue(id, out icon);
-                    if (!cached) icon = ReadIcon(hwnd);
-                    // A shell result may complete before this pass stores its null fallback.
-                    // Consult its cache on later snapshots without requerying the window icon.
-                    if (icon is null && executable is not null) icon = _executableIcons.Get(executable);
-                    if (!cached || icon is not null)
-                    {
-                        lock (_gate)
-                            if (!_disposed && _identities.TryGetValue((nint)hwnd, out var current) && current == id) _icons[id] = icon;
-                    }
-                    if (!PInvoke.IsWindow(hwnd) || !IsTracked(id)) continue;
-                    windows.Add(new RunningWindow(id, candidate.Title, processName, executable,
-                        candidate.IsMinimized, hwnd == foreground, icon));
-                }
-                lock (_gate)
+                WindowIcon? icon;
+                bool cached;
+                lock (_gate) cached = _icons.TryGetValue(id, out icon);
+                if (!cached) icon = ReadIcon(hwnd);
+                // A shell result may complete before this pass stores its null fallback.
+                // Consult its cache on later snapshots without requerying the window icon.
+                if (icon is null && executable is not null) icon = _executableIcons.Get(executable);
+                if (!cached || icon is not null)
                 {
-                    if (_disposed) return Array.Empty<RunningWindow>();
-                    var live = windows.Select(window => window.Id.Handle).ToHashSet();
-                    foreach (nint removed in _identities.Keys.Where(handle => !live.Contains(handle)).ToArray())
-                    { _icons.Remove(_identities[removed]); _identities.Remove(removed); }
-                    nint active = windows.FirstOrDefault(window => window.IsActive)?.Id.Handle ?? 0;
-                    // Focusing our overlay retains the last eligible application indicator.
-                    if (active == 0 && foregroundProcess == _ownProcessId && live.Contains(_lastForeground))
-                        active = _lastForeground;
-                    _lastForeground = active;
-                    return windows.Select(window => window with { IsActive = window.Id.Handle == active }).ToArray();
+                    lock (_gate)
+                        if (!_disposed && _identities.TryGetValue((nint)hwnd, out var current) && current == id) _icons[id] = icon;
                 }
+                if (!PInvoke.IsWindow(hwnd) || !IsTracked(id)) continue;
+                windows.Add(new RunningWindow(id, candidate.Title, processName, executable,
+                    candidate.IsMinimized, hwnd == foreground, icon));
             }
-            finally { if (comResult >= 0) PInvoke.CoUninitialize(); }
+            lock (_gate)
+            {
+                if (_disposed) return Array.Empty<RunningWindow>();
+                var live = windows.Select(window => window.Id.Handle).ToHashSet();
+                foreach (nint removed in _identities.Keys.Where(handle => !live.Contains(handle)).ToArray())
+                { _icons.Remove(_identities[removed]); _identities.Remove(removed); }
+                nint active = windows.FirstOrDefault(window => window.IsActive)?.Id.Handle ?? 0;
+                // Focusing our overlay retains the last eligible application indicator.
+                if (active == 0 && foregroundProcess == _ownProcessId && live.Contains(_lastForeground))
+                    active = _lastForeground;
+                _lastForeground = active;
+                return windows.Select(window => window with { IsActive = window.Id.Handle == active }).ToArray();
+            }
         }
 
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]

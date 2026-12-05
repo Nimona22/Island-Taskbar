@@ -8,6 +8,27 @@ namespace IslandTaskbar.Models
     /// <summary>Shared sampled outline for the selected top-attached notch, without native handles.</summary>
     internal static class IslandSurfaceOutline
     {
+        /// <summary>Even-odd polygon hit test, including points on the sampled boundary.</summary>
+        internal static bool Contains(IReadOnlyList<IslandSurfacePoint> outline, double x, double y)
+        {
+            if (outline.Count < 3) return false;
+            bool inside = false;
+            IslandSurfacePoint previous = outline[outline.Count - 1];
+            foreach (IslandSurfacePoint current in outline)
+            {
+                double cross = (x - previous.X) * (current.Y - previous.Y)
+                    - (y - previous.Y) * (current.X - previous.X);
+                if (cross == 0 && x >= Math.Min(previous.X, current.X) && x <= Math.Max(previous.X, current.X)
+                    && y >= Math.Min(previous.Y, current.Y) && y <= Math.Max(previous.Y, current.Y))
+                    return true;
+                if ((previous.Y > y) != (current.Y > y)
+                    && x < previous.X + (y - previous.Y) * (current.X - previous.X) / (current.Y - previous.Y))
+                    inside = !inside;
+                previous = current;
+            }
+            return inside;
+        }
+
         internal static IReadOnlyList<IslandSurfacePoint> Create(double width, double height,
             double shoulder, double lowerRadius)
         {

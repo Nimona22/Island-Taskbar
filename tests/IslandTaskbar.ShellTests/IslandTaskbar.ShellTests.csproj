@@ -6,6 +6,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/IslandTaskbar/Models/ContrastPalette.cs" Link="ContrastPalette.cs" />
+    <Compile Include="../../src/IslandTaskbar/Presentation/Backdrops/BackdropLifetime.cs" Link="BackdropLifetime.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/HighContrastCoordinator.cs" Link="HighContrastCoordinator.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IHighContrastSource.cs" Link="IHighContrastSource.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IIslandAppearance.cs" Link="IIslandAppearance.cs" />
     <None Include="../../src/IslandTaskbar/Styles/Tokens.xaml" Link="DisplayTokens.xaml" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../src/IslandTaskbar/Services/DisplayRefreshCoordinator.cs" Link="DisplayRefreshCoordinator.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IDisplayChangeSource.cs" Link="IDisplayChangeSource.cs" />

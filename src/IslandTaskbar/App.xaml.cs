@@ -119,7 +119,7 @@ namespace IslandTaskbar
                 // Manual construction keeps prototype behavior behind the existing adapter boundary.
                 var display = new WindowsAppSdkDisplayService();
                 _mainWindow.SetAvailableDisplayHeight(display.GetPrimaryDisplayBounds().Height);
-                _nativeIslandWindow = new WindowsAppSdkIslandWindowAdapter(_mainWindow);
+                _nativeIslandWindow = new WindowsAppSdkIslandWindowAdapter(_mainWindow, !_mainWindow.UsesOpaqueAppearance);
                 _windowController = new IslandWindowController(_nativeIslandWindow, display);
                 _windowController.Initialize();
                 (int X, int Y, int Width, int Height, double Scale)? lastDisplay = null;

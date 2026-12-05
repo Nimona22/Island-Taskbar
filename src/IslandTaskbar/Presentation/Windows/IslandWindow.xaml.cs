@@ -22,6 +22,8 @@ using Windows.UI.ViewManagement;
 using Windows.System;
 using IslandTaskbar.Models;
 using IslandTaskbar.Adapters.Interfaces;
+using IslandTaskbar.Adapters.Implementations;
+using IslandTaskbar.Services;
 using IslandTaskbar.ViewModels;
 using IslandTaskbar.Presentation.Backdrops;
 using Windows.Win32;
@@ -41,7 +43,6 @@ namespace IslandTaskbar.Presentation.Windows
         private readonly Stopwatch _transitionClock = new();
         private readonly List<UIElement> _waveBars = new();
         private readonly List<(Visual Visual, string Property)> _compositionLoops = new();
-        private readonly List<ScalarKeyFrameAnimation> _waveAnimations = new();
         private readonly List<CompositionObject> _animationResources = new();
         private bool _motionPrepared;
         private bool? _musicMotionActive;
@@ -91,6 +92,8 @@ namespace IslandTaskbar.Presentation.Windows
         private bool _settingsDialogOpen;
         private readonly bool _surfaceProbeEnabled = Environment.GetEnvironmentVariable("IslandTaskbar_SurfaceProbe") == "1";
         private long _surfaceProbeSequence;
+        private HighContrastCoordinator? _appearanceCoordinator;
+        private bool _useOpaqueAppearance;
 
         internal event EventHandler<IslandSurfaceLayoutEventArgs>? SurfaceLayoutChanged;
         internal MusicPrototypeViewModel MusicState { get; }
@@ -101,6 +104,7 @@ namespace IslandTaskbar.Presentation.Windows
         internal IslandViewModel IslandState { get; }
         internal nint NativeWindowHandle => _windowHandle;
         internal bool IsClosing => _closing;
+        internal bool UsesOpaqueAppearance => _useOpaqueAppearance;
 
         internal IslandWindow(MusicPrototypeViewModel musicState, TaskbarViewModel taskbarState, IslandViewModel islandState,
             ShellExperienceViewModel shellState, ClockViewModel clockState, SettingsViewModel settingsState)
@@ -117,7 +121,6 @@ namespace IslandTaskbar.Presentation.Windows
             ShellState.PropertyChanged += OnShellStateChanged;
             ClockState.PropertyChanged += OnClockStateChanged;
             SettingsState.ExitRequested += OnSettingsExitRequested;
-            SystemBackdrop = new TransparentIslandBackdrop();
             ResourceDictionary resources = Application.Current.Resources;
             _notchRadius = ((CornerRadius)resources["Radius.Notch"]).BottomLeft;
             _expandedRadius = ((CornerRadius)resources["Radius.Island"]).BottomLeft;
@@ -199,6 +202,34 @@ namespace IslandTaskbar.Presentation.Windows
             PinnedAppsListView.ContainerContentChanging += OnContainerContentChanging;
             RunningWindowsListView.ContainerContentChanging += OnContainerContentChanging;
             ApplyProgress(0);
+            var contrastSource = new WindowsHighContrastSource();
+            var appearance = new IslandAppearance(this, IdleSurface, contrastSource,
+                new WindowsIslandBackdropEffects(_windowHandle),
+                callback =>
+                {
+                    if (!DispatcherQueue.TryEnqueue(() => callback()))
+                        Debug.WriteLine("Backdrop fallback rejected by the shutting-down dispatcher.");
+                }, error => _appearanceCoordinator?.BackdropFailed(error), SetOpaqueAppearance);
+            _appearanceCoordinator = new HighContrastCoordinator(contrastSource, appearance,
+                callback => DispatcherQueue.TryEnqueue(() => callback()),
+                error => Trace.TraceError($"Island appearance failure: {error}"));
+            _appearanceCoordinator.Start();
+        }
+
+        private void SetOpaqueAppearance(bool enabled)
+        {
+            _useOpaqueAppearance = enabled;
+            if (enabled)
+            {
+                bool completeKeyboardExpansion = _isTransitioning && _isExpanded
+                    && (_expandedMode != IslandMode.Taskbar || _openedByKeyboard)
+                    && (IslandToggle.FocusState != FocusState.Unfocused || _expandedMode == IslandMode.Taskbar);
+                _isTransitioning = false;
+                _transitionClock.Stop();
+                ApplyProgress(_isExpanded ? 1 : 0);
+                if (completeKeyboardExpansion) FocusExpandedContent();
+            }
+            UpdateVisualTimer();
         }
 
         internal Task InitializeMediaAsync(CancellationToken cancellationToken) => MusicState.InitializeAsync(cancellationToken);
@@ -478,7 +509,7 @@ namespace IslandTaskbar.Presentation.Windows
                 IslandToggle.Focus(FocusState.Programmatic);
             }
 
-            if (!_uiSettings.AnimationsEnabled)
+            if (_useOpaqueAppearance || !_uiSettings.AnimationsEnabled)
             {
                 _isTransitioning = false;
                 ApplyProgress(_isExpanded ? 1 : 0);
@@ -556,13 +587,13 @@ namespace IslandTaskbar.Presentation.Windows
                 var visual = ElementCompositionPreview.GetElementVisual(bar);
                 visual.CenterPoint = new Vector3((float)bar.Width / 2, (float)bar.Height / 2, 0);
                 float scale = (float)MusicState.GetIllustrativeScale(index, 0);
-                _waveAnimations.Add(StartLoop(visual, "Scale.Y", scale * .55f, scale, 1.2, true));
+                StartLoop(visual, "Scale.Y", scale * .55f, scale, 1.2, true);
             }
             _motionPrepared = true;
             _musicMotionActive = null;
         }
 
-        private ScalarKeyFrameAnimation StartLoop(Visual visual, string property, float from, float to,
+        private void StartLoop(Visual visual, string property, float from, float to,
             double seconds, bool alternate)
         {
             var animation = visual.Compositor.CreateScalarKeyFrameAnimation();
@@ -576,11 +607,10 @@ namespace IslandTaskbar.Presentation.Windows
             _compositionLoops.Add((visual, property));
             _animationResources.Add(animation);
             _animationResources.Add(easing);
-            return animation;
         }
 
         private bool ShouldAnimateMusic => _isExpanded && IslandState.Mode == IslandMode.Music && MusicState.IsPlaying
-            && _isWindowVisible && _isInViewport && _uiSettings.AnimationsEnabled;
+            && _isWindowVisible && _isInViewport && !_useOpaqueAppearance && _uiSettings.AnimationsEnabled;
 
         private void OnPrototypeVisibilityChanged(object sender, WindowVisibilityChangedEventArgs e)
         {
@@ -821,6 +851,8 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnPrototypeClosed(object sender, WindowEventArgs args)
         {
             _isClosed = true;
+            _appearanceCoordinator?.Dispose();
+            _appearanceCoordinator = null;
             AppWindow.Closing -= OnAppWindowClosing;
             ClockState.PropertyChanged -= OnClockStateChanged;
             ClockState.Dispose();
@@ -1150,8 +1182,11 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 double x = pt.X / _lastLayout.RasterizationScale;
                 double y = pt.Y / _lastLayout.RasterizationScale;
-                nowInside = x >= _lastLayout.Left && x <= _lastLayout.Left + _lastLayout.Width
-                    && y >= _lastLayout.Top && y <= _lastLayout.Top + _lastLayout.Height;
+                nowInside = _lastLayout.Outline is { Count: >= 3 } outline
+                    ? IslandSurfaceOutline.Contains(outline, x - _lastLayout.Left, y - _lastLayout.Top)
+                    : _lastLayout.Outline is null
+                        && x >= _lastLayout.Left && x <= _lastLayout.Left + _lastLayout.Width
+                        && y >= _lastLayout.Top && y <= _lastLayout.Top + _lastLayout.Height;
             }
             if (nowInside != _isPointerInside)
             {
