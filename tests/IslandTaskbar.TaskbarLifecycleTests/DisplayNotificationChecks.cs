@@ -40,9 +40,33 @@ static class DisplayNotificationChecks
                 Send(PInvoke.WM_DISPLAYCHANGE);
                 if (queue.Count != 0 || refreshes != 3) throw new Exception("Disposed source still delivers notifications.");
                 Console.WriteLine("PASS: native display source detaches on dispose");
+                foreach (bool disposeFirst in new[] { true, false })
+                {
+                    using var first = new Win32DisplayChangeSource(handle);
+                    using var second = new Win32DisplayChangeSource(handle);
+                    int firstChanges = 0, secondChanges = 0;
+                    first.Changed += (_, _) => firstChanges++;
+                    second.Changed += (_, _) => secondChanges++;
+                    Send(PInvoke.WM_SETTINGCHANGE);
+                    if (firstChanges != 1 || secondChanges != 1)
+                        throw new Exception("Observers sharing one HWND must both receive settings notifications.");
+                    Console.WriteLine("PASS: two display observers coexist on one surrogate HWND");
+                    if (disposeFirst) first.Dispose(); else second.Dispose();
+                    Send(PInvoke.WM_SETTINGCHANGE);
+                    if (firstChanges != (disposeFirst ? 1 : 2) || secondChanges != (disposeFirst ? 2 : 1))
+                        throw new Exception("Detaching one observer must preserve the other observer.");
+                    Console.WriteLine("PASS: either display observer can detach without removing its peer");
+                    if (disposeFirst) second.Dispose(); else first.Dispose();
+                    Send(PInvoke.WM_SETTINGCHANGE);
+                    if (firstChanges != (disposeFirst ? 1 : 2) || secondChanges != (disposeFirst ? 2 : 1))
+                        throw new Exception("Disposed observers must not receive further notifications.");
+                    Console.WriteLine("PASS: both display observers detach independently and idempotently");
+                }
                 var destroyed = new Win32DisplayChangeSource(handle);
+                var destroyedPeer = new Win32DisplayChangeSource(handle);
                 window.Dispose();
                 destroyed.Dispose();
+                destroyedPeer.Dispose();
                 Console.WriteLine("PASS: native display source releases on HWND destruction");
             }
             catch (Exception error) { failure = error; }

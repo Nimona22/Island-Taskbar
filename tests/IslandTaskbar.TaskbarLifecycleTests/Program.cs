@@ -122,6 +122,7 @@ if (args.Contains("--capture-race-only", StringComparer.Ordinal))
 
 string evidence = Path.GetFullPath(args.FirstOrDefault() ?? ".diagnostics/R1-TaskbarLifecycle");
 Directory.CreateDirectory(evidence);
+DisplayNotificationChecks.Run();
 await LifecycleChecks.RunAsync();
 await RestartChecks.RunAsync();
 await LeaseGuardChecks.RunAsync();

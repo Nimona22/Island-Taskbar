@@ -12,7 +12,7 @@ namespace IslandTaskbar.Adapters.Implementations
     /// <summary>Observes the owned HWND; never changes the display, Windows preferences or window ordering.</summary>
     internal sealed unsafe class Win32DisplayChangeSource : IDisplayChangeSource
     {
-        private static readonly nuint SubclassIdentity = 0x49544450; // ITDP: private to this display observer.
+        private readonly nuint _subclassIdentity;
         private readonly int _ownerThread = Environment.CurrentManagedThreadId;
         private HWND _window;
         private GCHandle _self;
@@ -22,7 +22,10 @@ namespace IslandTaskbar.Adapters.Implementations
             if (windowHandle == 0) throw new ArgumentException("A live window is required.", nameof(windowHandle));
             _window = (HWND)windowHandle;
             _self = GCHandle.Alloc(this);
-            if (!PInvoke.SetWindowSubclass(_window, &OnWindowMessage, SubclassIdentity, (nuint)GCHandle.ToIntPtr(_self)))
+            // The callback/ID pair must be unique per observer, even when observers share an HWND.
+            // The live GCHandle is unique until this observer detaches and releases it.
+            _subclassIdentity = (nuint)GCHandle.ToIntPtr(_self);
+            if (!PInvoke.SetWindowSubclass(_window, &OnWindowMessage, _subclassIdentity, _subclassIdentity))
             {
                 _self.Free();
                 _window = default;
@@ -37,7 +40,7 @@ namespace IslandTaskbar.Adapters.Implementations
             if (_window == default) return;
             if (Environment.CurrentManagedThreadId != _ownerThread)
                 throw new InvalidOperationException("Display notifications must be detached on the window thread.");
-            if (!PInvoke.RemoveWindowSubclass(_window, &OnWindowMessage, SubclassIdentity))
+            if (!PInvoke.RemoveWindowSubclass(_window, &OnWindowMessage, _subclassIdentity))
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not detach Windows display notifications.");
             Release();
         }
