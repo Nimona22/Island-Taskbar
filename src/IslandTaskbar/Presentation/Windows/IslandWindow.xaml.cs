@@ -82,6 +82,7 @@ namespace IslandTaskbar.Presentation.Windows
         private bool _closing;
         private bool _measuringTaskbar;
         private bool _taskbarMeasureDirty = true;
+        private readonly Dictionary<ListView, (TextBlock Title, FrameworkElement? Sample)> _rowMeasurementProbes = new();
         private bool _yieldingToShell;
         private double _textScaleFactor;
         private double _availableDisplayPixels = double.PositiveInfinity;
@@ -1002,18 +1003,23 @@ namespace IslandTaskbar.Presentation.Windows
             return Math.Max(IslandPrototypeGeometry.NotchHeight, Math.Min(available, TaskbarContent.DesiredSize.Height));
         }
 
-        private static double MeasureItemRow(ListView list, int titleLines)
+        private double MeasureItemRow(ListView list, int titleLines)
         {
             ResourceDictionary resources = Application.Current.Resources;
             double itemWidth = (double)resources["Taskbar.Item.Extent"];
-            var titleProbe = new TextBlock
+            if (!_rowMeasurementProbes.TryGetValue(list, out var probes))
             {
-                Style = (Style)resources["Type.Caption"],
-                Text = titleLines == 2 ? "Ag\nAg" : "Ag",
-                TextWrapping = TextWrapping.Wrap,
-                MaxLines = titleLines,
-                XamlRoot = list.XamlRoot,
-            };
+                // US-028: temporary WinUI probes survive GC. Bound
+                // their lifetime/count to this window's two lists instead of every measure.
+                probes = (new TextBlock { TextWrapping = TextWrapping.Wrap }, null);
+                _rowMeasurementProbes.Add(list, probes);
+            }
+            var titleProbe = probes.Title;
+            titleProbe.Style = (Style)resources["Type.Caption"];
+            titleProbe.Text = titleLines == 2 ? "Ag\nAg" : "Ag";
+            titleProbe.MaxLines = titleLines;
+            titleProbe.XamlRoot = list.XamlRoot;
+            titleProbe.InvalidateMeasure();
             titleProbe.Measure(new Size((double)resources["Taskbar.Title.Width"], double.PositiveInfinity));
             var measuredHeights = new List<double>();
 
@@ -1047,10 +1053,19 @@ namespace IslandTaskbar.Presentation.Windows
                     if (child is ListViewItem item) MeasureItem(item);
                 }
             }
-            if (measuredHeights.Count == 0 && list.ItemTemplate.LoadContent() is FrameworkElement sample)
+            if (measuredHeights.Count == 0)
             {
-                sample.XamlRoot = list.XamlRoot;
-                MeasureItem(sample);
+                if (probes.Sample is null && list.ItemTemplate.LoadContent() is FrameworkElement created)
+                {
+                    probes.Sample = created;
+                    _rowMeasurementProbes[list] = probes;
+                }
+                if (probes.Sample is FrameworkElement sample)
+                {
+                    sample.XamlRoot = list.XamlRoot;
+                    InvalidateTaskbarMeasure(sample);
+                    MeasureItem(sample);
+                }
             }
 
             // D-013: keep the nominal row compact while allowing scaled text to define a taller row.
