@@ -89,6 +89,7 @@ internal sealed class SettingsService
 
         try
         {
+            // D-006 / OD-012: omitted first-run value preserves the committed acknowledgement.
             _revision = _store.Save(enabled, _revision);
             _launchOnLogin = enabled;
             _message = "Startup preference saved.";

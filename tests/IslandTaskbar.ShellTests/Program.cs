@@ -90,6 +90,7 @@ int beforeClock = checks;
 ClockChecks.Run(Check);
 Console.WriteLine($"{checks - beforeClock} clock checks passed; {checks} total checks passed.");
 await StartupSettingsChecks.RunAsync(Check);
+await FirstRunChecks.RunAsync(Check);
 Console.WriteLine($"{checks} shell, clock and settings checks passed.");
 
 sealed class Clock : TimeProvider

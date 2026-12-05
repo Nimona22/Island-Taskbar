@@ -1,0 +1,211 @@
+﻿{
+    "Configuration":  "Release",
+    "Timestamp":  "2026-12-05T17:40:42.3948373+03:00",
+    "Tests":  {
+                  "BeforePins host contains native region":  true,
+                  "BeforePins XAML height and native clipping synchronized":  true,
+                  "BeforePins width and top attachment preserved":  true,
+                  "M4 initial idle geometry and top attachment":  true,
+                  "M4 idle notch is 88x26 DIP before physical expansion":  true,
+                  "M4 no pagination controls in final taskbar":  true,
+                  "M4 pointer reentry cancels pending automatic dismissal":  true,
+                  "M4 pointer leave automatically dismisses at final content height":  true,
+                  "M4 outside-click receiver is directly below island and above test windows":  true,
+                  "M4 outside click dismisses and reaches the underlying app":  true,
+                  "M4 collapse restores focus to idle notch":  true,
+                  "M4 keyboard expansion focuses Windows Start":  true,
+                  "M4 Tab reaches Windows Search":  true,
+                  "M4 Tab reaches IslandTaskbar Settings after Search":  true,
+                  "M4 Tab reaches Add application after Start and Search":  true,
+                  "M4 Tab reaches an accessible pinned launcher":  true,
+                  "M4 pin Home focuses first durable pin":  true,
+                  "M4 pin Right focuses next durable pin":  true,
+                  "M4 pin End realizes last pin through overflow":  true,
+                  "M4 window Right focuses the next exact-window entry":  true,
+                  "M4 window End realizes an accessible overflow window":  true,
+                  "M4 window Home returns to the first exact-window entry":  true,
+                  "M4 focused window exposes an individual accessible title":  true,
+                  "M4 Escape collapses and restores idle focus":  true,
+                  "Final owned native picker opens":  true,
+                  "Picker dismissal guard survives pointer leave and timeout":  true,
+                  "Picker cancellation closes without changing pins":  true,
+                  "Add action reenabled after picker cancellation":  true,
+                  "Browser playback does not replace Taskbar Mode":  true,
+                  "Music Mode opens from a real Chrome GSMTC session":  true,
+                  "M4 custom artwork motion playing=True":  true,
+                  "M4 illustrative waveform motion playing=True":  true,
+                  "Island Pause reaches real browser media action":  true,
+                  "M4 custom artwork motion playing=False":  true,
+                  "M4 illustrative waveform motion playing=False":  true,
+                  "Island Play resumes real browser playback":  true,
+                  "Island Next reaches real browser media action":  true,
+                  "Island Previous reaches real browser media action":  true,
+                  "Music collapse returns to 88x26 DIP notch":  true,
+                  "Clean final shutdown exit code zero":  true,
+                  "M4 native taskbar remains available with unchanged handle and visibility":  true,
+                  "M4 native taskbar saved settings remain unchanged":  true
+              },
+    "Screenshots":  [
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\remaining.Release\\m4-idle-after-dismissal.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\remaining.Release\\final-music-playing.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\remaining.Release\\m4-playing-0-artwork.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\remaining.Release\\m4-playing-0-wave.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\remaining.Release\\m4-playing-1-artwork.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\remaining.Release\\m4-playing-1-wave.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\remaining.Release\\m4-paused-0-artwork.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\remaining.Release\\m4-paused-0-wave.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\remaining.Release\\m4-paused-1-artwork.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\remaining.Release\\m4-paused-1-wave.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\remaining.Release\\final-music-controls.png"
+                    ],
+    "Notes":  [
+
+              ],
+    "NativeTaskbarBefore":  {
+                                "Handle":  65856,
+                                "Offscreen":  false,
+                                "Bounds":  "0,1078,1920,73"
+                            },
+    "M4NativeBefore":  {
+                           "Handle":  65856,
+                           "Visible":  true,
+                           "Offscreen":  false,
+                           "Bounds":  "0,1078,1920,73",
+                           "SavedSettings":  "30-00-00-00-FE-FF-FF-FF-03-00-00-00-03-00-00-00-4E-00-00-00-49-00-00-00-00-00-00-00-EF-03-00-00-80-07-00-00-38-04-00-00-78-00-00-00-01-00-00-00"
+                       },
+    "ChromeLaunch":  {
+                         "name":  "chrome",
+                         "pid":  20396,
+                         "profile":  "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\Phase51.chrome.Profile.1796481643066"
+                     },
+    "BeforePins":  {
+                       "Window":  {
+                                      "Left":  672,
+                                      "Top":  0,
+                                      "Right":  1247,
+                                      "Bottom":  333
+                                  },
+                       "Region":  {
+                                      "Left":  29,
+                                      "Top":  0,
+                                      "Right":  546,
+                                      "Bottom":  333
+                                  },
+                       "Width":  517,
+                       "Height":  333,
+                       "WinWidth":  575,
+                       "WinHeight":  333,
+                       "Dpi":  120
+                   },
+    "BeforePinsOuterBounds":  {
+                                  "Source":  "TaskbarScrollViewer",
+                                  "Bounds":  "697,0,525,333",
+                                  "NativeTop":  0,
+                                  "NativeBottom":  333,
+                                  "DisplayTop":  0
+                              },
+    "M4IdleVerified":  true,
+    "OutsideClickZOrderBefore":  {
+                                     "IslandHandle":  6425360,
+                                     "IslandForeground":  6425360,
+                                     "IslandForegroundPid":  7144,
+                                     "ReceiverHandle":  1838238,
+                                     "PointOwner":  1838238,
+                                     "PointOwnerPid":  18952,
+                                     "Point":  "RefineProbe+Point"
+                                 },
+    "KeyboardFocusedName":  "Antigravity IDE: Island - Antigravity IDE",
+    "MusicGeometry":  {
+                          "Window":  {
+                                         "Left":  672,
+                                         "Top":  0,
+                                         "Right":  1247,
+                                         "Bottom":  250
+                                     },
+                          "Region":  {
+                                         "Left":  92,
+                                         "Top":  0,
+                                         "Right":  484,
+                                         "Bottom":  85
+                                     },
+                          "Width":  392,
+                          "Height":  85,
+                          "WinWidth":  575,
+                          "WinHeight":  250,
+                          "Dpi":  120
+                      },
+    "Motionplaying":  {
+                          "ArtworkBefore":  "A212A21A9B8A666BAAB75E1F8CD198ED6A46C01CE1527499AC8B98871FB03447",
+                          "ArtworkAfter":  "341834D425A46F1F41C576A52B67DFCDD77F5A27498959D78589B7070F718354",
+                          "WaveBefore":  "55E128F816918CB758FD1E743CD7F89C16787946E8E9FC63059A4F66C06C8047",
+                          "WaveAfter":  "4B9330A858DB8964C0F356E64EC30F25F14FAA69E7CDF0723FAF56AD27864ECE"
+                      },
+    "MediaBefore":  {
+                        "paused":  false,
+                        "time":  2.602928,
+                        "track":  0,
+                        "counts":  {
+                                       "play":  0,
+                                       "pause":  0,
+                                       "previous":  0,
+                                       "next":  0
+                                   },
+                        "volume":  0.04,
+                        "ended":  false,
+                        "ready":  4,
+                        "network":  1,
+                        "mediaState":  "playing"
+                    },
+    "MediaPaused":  {
+                        "paused":  true,
+                        "time":  2.653833,
+                        "track":  0,
+                        "counts":  {
+                                       "play":  0,
+                                       "pause":  1,
+                                       "previous":  0,
+                                       "next":  0
+                                   },
+                        "volume":  0.04,
+                        "ended":  false,
+                        "ready":  4,
+                        "network":  1,
+                        "mediaState":  "paused"
+                    },
+    "ResumeButtonName":  "Play media",
+    "Motionpaused":  {
+                         "ArtworkBefore":  "EE3C9C9D3B8E9C165F3CC34A7EDCE7236CE0FBCD299E692D1DE6A6F4A52338DE",
+                         "ArtworkAfter":  "EE3C9C9D3B8E9C165F3CC34A7EDCE7236CE0FBCD299E692D1DE6A6F4A52338DE",
+                         "WaveBefore":  "1BAD993622630C07CF9390D89247F01AAEA745285131DC54113FC53137897D06",
+                         "WaveAfter":  "1BAD993622630C07CF9390D89247F01AAEA745285131DC54113FC53137897D06"
+                     },
+    "MediaResumed":  {
+                         "paused":  false,
+                         "time":  3.072038,
+                         "track":  0,
+                         "counts":  {
+                                        "play":  1,
+                                        "pause":  1,
+                                        "previous":  0,
+                                        "next":  0
+                                    },
+                         "volume":  0.04,
+                         "ended":  false,
+                         "ready":  4,
+                         "network":  1,
+                         "mediaState":  "playing"
+                     },
+    "NativeTaskbarAfter":  {
+                               "Handle":  65856,
+                               "Offscreen":  false,
+                               "Bounds":  "0,1078,1920,73"
+                           },
+    "M4NativeAfter":  {
+                          "Handle":  65856,
+                          "Visible":  true,
+                          "Offscreen":  false,
+                          "Bounds":  "0,1078,1920,73",
+                          "SavedSettings":  "30-00-00-00-FE-FF-FF-FF-03-00-00-00-03-00-00-00-4E-00-00-00-49-00-00-00-00-00-00-00-EF-03-00-00-80-07-00-00-38-04-00-00-78-00-00-00-01-00-00-00"
+                      },
+    "OriginalPinsRestored":  true
+}

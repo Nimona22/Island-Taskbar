@@ -7,7 +7,7 @@ using IslandTaskbar.Models;
 
 namespace IslandTaskbar.Persistence;
 
-/// <summary>Versioned, atomic per-user persistence for the implemented US-013 startup preference.</summary>
+/// <summary>Versioned, atomic per-user persistence for the US-013 startup and US-000 completion preferences (D-006 / OD-012).</summary>
 internal sealed class SettingsFileService : ISettingsFileStore
 {
     private const int CurrentSchemaVersion = 1;
@@ -34,11 +34,11 @@ internal sealed class SettingsFileService : ISettingsFileStore
         catch (Exception error) when (IsStorageFailure(error))
         {
             return new(Settings.Defaults, false,
-                "Saved settings could not be read safely. Repair or remove settings.json before changing startup behavior.", null);
+                "Saved settings could not be read safely. Repair or remove settings.json before changing preferences.", null);
         }
     }
 
-    public string Save(bool launchOnLogin, string? expectedRevision)
+    public string Save(bool launchOnLogin, string? expectedRevision, bool? firstRunCompleted = null)
     {
         string? directory = Path.GetDirectoryName(_path);
         if (string.IsNullOrEmpty(directory)) throw new InvalidOperationException("The settings path has no parent directory.");
@@ -46,13 +46,13 @@ internal sealed class SettingsFileService : ISettingsFileStore
 
         using var lease = new FileStream(_lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         byte[]? current = File.Exists(_path) ? File.ReadAllBytes(_path) : null;
-        if (current is not null) _ = Parse(current); // Never replace corrupt, unsupported, or unknown user data.
+        Settings existing = current is null ? Settings.Defaults : Parse(current); // Never replace corrupt, unsupported, or unknown user data.
         string? currentRevision = current is null ? null : RevisionOf(current);
         if (!string.Equals(currentRevision, expectedRevision, StringComparison.Ordinal))
-            throw new IOException("Settings changed elsewhere. Reopen Settings before changing startup behavior.");
+            throw new IOException("Settings changed elsewhere. Reopen Settings before changing preferences.");
 
         byte[] next = JsonSerializer.SerializeToUtf8Bytes(new SettingsDocument(CurrentSchemaVersion,
-            new StartupDocument(launchOnLogin)), new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+            new StartupDocument(launchOnLogin), new FirstRunDocument(firstRunCompleted ?? existing.FirstRunCompleted)), new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
         string temporary = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -77,21 +77,32 @@ internal sealed class SettingsFileService : ISettingsFileStore
     {
         using JsonDocument document = JsonDocument.Parse(bytes);
         JsonElement root = document.RootElement;
-        ValidateProperties(root, "schemaVersion", "startup");
+        ValidateProperties(root, new[] { "schemaVersion", "startup", "firstRun" }, requireAll: false);
+        if (!root.TryGetProperty("schemaVersion", out _) || !root.TryGetProperty("startup", out _))
+            throw new InvalidDataException("Settings are missing a required property.");
         JsonElement version = root.GetProperty("schemaVersion");
         if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int schemaVersion) ||
             schemaVersion != CurrentSchemaVersion)
             throw new InvalidDataException("The settings schema version is unsupported.");
 
         JsonElement startup = root.GetProperty("startup");
-        ValidateProperties(startup, "launchOnLogin");
+        ValidateProperties(startup, new[] { "launchOnLogin" }, requireAll: true);
         JsonElement launch = startup.GetProperty("launchOnLogin");
         if (launch.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
             throw new InvalidDataException("The login startup setting must be a Boolean.");
-        return new(schemaVersion, launch.GetBoolean());
+        bool completed = false;
+        if (root.TryGetProperty("firstRun", out JsonElement firstRun))
+        {
+            ValidateProperties(firstRun, new[] { "completed" }, requireAll: true);
+            JsonElement value = firstRun.GetProperty("completed");
+            if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                throw new InvalidDataException("First-run completion must be a Boolean.");
+            completed = value.GetBoolean();
+        }
+        return new(schemaVersion, launch.GetBoolean(), completed);
     }
 
-    private static void ValidateProperties(JsonElement element, params string[] allowed)
+    private static void ValidateProperties(JsonElement element, string[] allowed, bool requireAll)
     {
         if (element.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Settings must be a JSON object.");
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -101,7 +112,7 @@ internal sealed class SettingsFileService : ISettingsFileStore
             if (Array.IndexOf(allowed, property.Name) < 0)
                 throw new InvalidDataException("Settings contain an unsupported property.");
         }
-        if (seen.Count != allowed.Length) throw new InvalidDataException("Settings are missing a required property.");
+        if (requireAll && seen.Count != allowed.Length) throw new InvalidDataException("Settings are missing a required property.");
     }
 
     private static string RevisionOf(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
@@ -109,6 +120,7 @@ internal sealed class SettingsFileService : ISettingsFileStore
     private static bool IsStorageFailure(Exception error) => error is IOException or UnauthorizedAccessException
         or JsonException or InvalidDataException or System.Security.SecurityException;
 
-    private sealed record SettingsDocument(int SchemaVersion, StartupDocument Startup);
+    private sealed record SettingsDocument(int SchemaVersion, StartupDocument Startup, FirstRunDocument FirstRun);
+    private sealed record FirstRunDocument(bool Completed);
     private sealed record StartupDocument(bool LaunchOnLogin);
 }

@@ -20,7 +20,7 @@ internal static class StartupSettingsChecks
 
             var files = new SettingsFileService(root);
             var missing = files.Load();
-            check(missing.CanWrite && !missing.Settings.LaunchOnLogin && missing.Revision is null &&
+            check(missing.CanWrite && !missing.Settings.LaunchOnLogin && !missing.Settings.FirstRunCompleted && missing.Revision is null &&
                 !File.Exists(Path.Combine(root, "settings.json")),
                 "missing settings load safe defaults without creating a file");
 
@@ -131,7 +131,7 @@ internal static class StartupSettingsChecks
     {
         internal int SaveAttempts { get; private set; }
         public SettingsLoadResult Load() => inner.Load();
-        public string Save(bool launchOnLogin, string? expectedRevision)
+        public string Save(bool launchOnLogin, string? expectedRevision, bool? firstRunCompleted = null)
         {
             SaveAttempts++;
             throw new IOException("Injected settings persistence failure.");

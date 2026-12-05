@@ -1,0 +1,56 @@
+[
+    {
+        "Suite":  "Phase41.Tests",
+        "ExitCode":  0,
+        "Summary":  "PASS: 16 media selection/command/lifetime checks",
+        "PassLines":  1
+    },
+    {
+        "Suite":  "Phase41.DismissalTests",
+        "ExitCode":  0,
+        "Summary":  "PASS: 22 dismissal/lifecycle regression checks",
+        "PassLines":  1
+    },
+    {
+        "Suite":  "Phase51.Tests",
+        "ExitCode":  0,
+        "Summary":  "PASS: 48 total running-window/service/mode/icon checks",
+        "PassLines":  2
+    },
+    {
+        "Suite":  "Phase52.ContractTests",
+        "ExitCode":  0,
+        "Summary":  "PASS: 27 outline hit-test checks; 39 total contract checks",
+        "PassLines":  2
+    },
+    {
+        "Suite":  "Phase52.PersistenceTests",
+        "ExitCode":  0,
+        "Summary":  "PASS: 24 M1 scenarios / 128 checks",
+        "PassLines":  25
+    },
+    {
+        "Suite":  "Phase52.AdapterTests",
+        "ExitCode":  0,
+        "Summary":  "Passed: 58 M2 checks (safe, automated; native launch/dialog actions: False).",
+        "PassLines":  59
+    },
+    {
+        "Suite":  "Phase52.IntegrationTests",
+        "ExitCode":  0,
+        "Summary":  "PASS: 21 M3 integration checks",
+        "PassLines":  22
+    },
+    {
+        "Suite":  "IslandTaskbar.TaskbarLifecycleTests",
+        "ExitCode":  0,
+        "Summary":  "PASS: native taskbar visibility and AppBar flags remain unchanged across all surrogate checks, including stale capture and blocked-pump recovery.",
+        "PassLines":  170
+    },
+    {
+        "Suite":  "IslandTaskbar.ShellTests",
+        "ExitCode":  0,
+        "Summary":  "178 shell, clock and settings checks passed.",
+        "PassLines":  178
+    }
+]

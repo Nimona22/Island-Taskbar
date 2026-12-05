@@ -1,0 +1,178 @@
+﻿{
+    "Configuration":  "Release",
+    "Timestamp":  "2026-12-05T17:36:29.2020243+03:00",
+    "Tests":  {
+                  "M4 foreground is island before TaskbarOpenMusic":  true,
+                  "M4 point belongs to island process before TaskbarOpenMusic":  true,
+                  "M4 physical Music button opens real browser session":  false
+              },
+    "Screenshots":  [
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\media-routing.Release\\failure.png"
+                    ],
+    "Notes":  [
+
+              ],
+    "M4NativeBefore":  {
+                           "Handle":  65856,
+                           "Visible":  true,
+                           "Offscreen":  false,
+                           "Bounds":  "0,1078,1920,73",
+                           "SavedSettings":  "30-00-00-00-FE-FF-FF-FF-03-00-00-00-03-00-00-00-4E-00-00-00-49-00-00-00-00-00-00-00-EF-03-00-00-80-07-00-00-38-04-00-00-78-00-00-00-01-00-00-00"
+                       },
+    "ChromeLaunch":  {
+                         "name":  "chrome",
+                         "pid":  12968,
+                         "profile":  "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\Phase51.chrome.Profile.1796481389939"
+                     },
+    "Inputs":  [
+                   {
+                       "Requested":  "TaskbarOpenMusic",
+                       "Name":  "Open Music Mode",
+                       "Bounds":  "1137,99,30,34",
+                       "PointId":  "",
+                       "PointName":  "",
+                       "WindowHandle":  107743724,
+                       "PointOwner":  1510688,
+                       "Foreground":  107743724,
+                       "MediaBefore":  {
+                                           "paused":  false,
+                                           "time":  4.334191,
+                                           "track":  0,
+                                           "counts":  {
+                                                          "play":  0,
+                                                          "pause":  0,
+                                                          "previous":  0,
+                                                          "next":  0
+                                                      },
+                                           "volume":  0.04,
+                                           "ended":  false,
+                                           "ready":  4,
+                                           "network":  1,
+                                           "mediaState":  "playing"
+                                       },
+                       "PointProcessId":  11960
+                   }
+               ],
+    "CleanupProcessId":  11960,
+    "WindowsOnFailure":  {
+                             "Sessions":  [
+                                              {
+                                                  "Id":  "1",
+                                                  "AppId":  "Chrome",
+                                                  "State":  2,
+                                                  "CanPlay":  true,
+                                                  "CanPause":  false,
+                                                  "CanToggle":  true,
+                                                  "CanPrevious":  true,
+                                                  "CanNext":  true,
+                                                  "IsPlaying":  false,
+                                                  "IsUsable":  true
+                                              },
+                                              {
+                                                  "Id":  "2",
+                                                  "AppId":  "Chrome",
+                                                  "State":  1,
+                                                  "CanPlay":  false,
+                                                  "CanPause":  true,
+                                                  "CanToggle":  true,
+                                                  "CanPrevious":  true,
+                                                  "CanNext":  true,
+                                                  "IsPlaying":  true,
+                                                  "IsUsable":  true
+                                              },
+                                              {
+                                                  "Id":  "3",
+                                                  "AppId":  "Chrome",
+                                                  "State":  1,
+                                                  "CanPlay":  false,
+                                                  "CanPause":  true,
+                                                  "CanToggle":  true,
+                                                  "CanPrevious":  true,
+                                                  "CanNext":  true,
+                                                  "IsPlaying":  true,
+                                                  "IsUsable":  true
+                                              }
+                                          ],
+                             "CurrentSessionId":  "3",
+                             "Selected":  {
+                                              "Session":  {
+                                                              "Id":  "3",
+                                                              "AppId":  "Chrome",
+                                                              "State":  1,
+                                                              "CanPlay":  false,
+                                                              "CanPause":  true,
+                                                              "CanToggle":  true,
+                                                              "CanPrevious":  true,
+                                                              "CanNext":  true,
+                                                              "IsPlaying":  true,
+                                                              "IsUsable":  true
+                                                          },
+                                              "UnavailableReason":  null,
+                                              "IsDismissalPending":  false
+                                          },
+                             "UnavailableReason":  null,
+                             "RawWindowsCurrentAppId":  "Chrome",
+                             "RawWindowsCurrentTitle":  "Phase41 test tone 0",
+                             "SelectedTitle":  "Phase41 test tone 0",
+                             "SelectedSessionMatchesWindowsCurrent":  true
+                         },
+    "Failure":  "FAIL: M4 physical Music button opens real browser session",
+    "ErrorDetails":  "at Check, \u003cNo file\u003e: line 14\r\nat \u003cScriptBlock\u003e, C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\Verify-M4MediaRouting.ps1: line 107",
+    "MediaOnFailure":  {
+                           "paused":  false,
+                           "time":  6.642316,
+                           "track":  0,
+                           "counts":  {
+                                          "play":  0,
+                                          "pause":  0,
+                                          "previous":  0,
+                                          "next":  0
+                                      },
+                           "volume":  0.04,
+                           "ended":  false,
+                           "ready":  4,
+                           "network":  1,
+                           "mediaState":  "playing"
+                       },
+    "FailureControls":  [
+                            "||672,0,575,333",
+                            "||672,0,575,333",
+                            "IslandPrototypeToggle|Open running applications|698,0,523,332",
+                            "TaskbarScrollViewer||697,0,525,333",
+                            "WindowsStart|Open Windows Start|720,8,235,50",
+                            "|Start|836,23,30,19",
+                            "WindowsSearch|Open Windows Search|965,8,235,50",
+                            "|Search|1079,23,41,19",
+                            "PinnedHeading|Pinned|723,58,274,24",
+                            "IslandTaskbarSettings|IslandTaskbar settings|997,58,63,24",
+                            "|Settings|997,58,63,24",
+                            "AddApplication|Add application|1065,58,134,24",
+                            "|Add application…|1065,58,134,24",
+                            "PinnedAppsListView|Pinned applications|Empty",
+                            "OpenWindowsHeading|Open windows|723,99,404,18",
+                            "RunningWindowsListView|Running application windows|720,121,407,151",
+                            "|Active, Antigravity IDE: Island - Antigravity IDE|723,124,95,69",
+                            "RunningWindow_F006A_1|Active, Antigravity IDE: Island - Antigravity IDE|723,124,95,69",
+                            "||758,124,25,24",
+                            "|Island - Antigravity IDE|728,152,85,37",
+                            "|chrome: M3 Chrome Alpha reference - Google Chrome|823,124,94,69",
+                            "RunningWindow_CE058C_2|chrome: M3 Chrome Alpha reference - Google Chrome|823,124,94,69",
+                            "||858,124,24,24",
+                            "|M3 Chrome Alpha reference - Google Chrome|828,152,84,37",
+                            "|Minimized, Taskmgr: Task Manager|922,124,95,69",
+                            "RunningWindow_10006E0_3|Minimized, Taskmgr: Task Manager|922,124,95,69",
+                            "||958,124,25,24",
+                            "|Task Manager|927,152,85,37",
+                            "|Minimized, chrome: (1) Barsiisaa Guddisaa - Caccabe Citaan - New Oromo music - 2022 - YouTube - Google Chrome|1023,124,95,69",
+                            "RunningWindow_37CD08DA_4|Minimized, chrome: (1) Barsiisaa Guddisaa - Caccabe Citaan - New Oromo music - 2022 - YouTube - Google Chrome|1023,124,95,69",
+                            "||1058,124,25,24",
+                            "|(1) Barsiisaa Guddisaa - Caccabe Citaan - New Oromo music - 2022 - YouTube - Google Chrome|1028,152,85,37",
+                            "|Minimized, AyuGram: ‎ቀሰም Academy – (1497794)|723,200,95,70",
+                            "RunningWindow_103C4_5|Minimized, AyuGram: ‎ቀሰም Academy – (1497794)|723,200,95,70",
+                            "||758,200,25,25",
+                            "|‎ቀሰም Academy – (1497794)|728,228,85,37",
+                            "TaskbarOpenMusic|Open Music Mode|1137,99,30,34",
+                            "TaskbarCollapse|Return running applications to idle notch|1170,99,30,34",
+                            "TaskbarClock|12/5/2026, 5:36 PM|1135,274,62,46"
+                        ]
+}

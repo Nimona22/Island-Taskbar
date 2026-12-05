@@ -24,6 +24,7 @@ namespace IslandTaskbar
     public partial class App : Application
     {
         private IslandWindow? _mainWindow;
+        private FirstRunWindow? _firstRunWindow;
         private IIslandWindowController? _windowController;
         private DisplayRefreshCoordinator? _displayRefresh;
         private TaskbarLifecycleService? _taskbarLifecycle;
@@ -51,9 +52,30 @@ namespace IslandTaskbar
         {
             try
             {
+                // Safe UI-only verification surface: never creates taskbar ownership or writes settings.
+                if (Environment.GetCommandLineArgs().Contains("--first-run-preview", StringComparer.Ordinal))
+                {
+                    _firstRunWindow = new FirstRunWindow(false, "Preview: settings will not be saved.");
+                    await _firstRunWindow.PromptAsync();
+                    _firstRunWindow = null;
+                    Exit();
+                    return;
+                }
                 // D-012 / assigned R1 delivery: safe preview is the default. Never hide silently on first run.
                 if (Environment.GetCommandLineArgs().Contains("--native-taskbar", StringComparer.Ordinal))
                 {
+                    // D-006 / OD-012: consent must precede even construction of taskbar ownership.
+                    var firstRun = new FirstRunCoordinator(new SettingsFileService(), async (canPersist, warning) =>
+                    {
+                        _firstRunWindow = new FirstRunWindow(canPersist, warning);
+                        return await _firstRunWindow.PromptAsync();
+                    });
+                    if (!await firstRun.ConfirmStartupAsync(requiresNativeTaskbar: true))
+                    {
+                        Environment.ExitCode = 0;
+                        Exit();
+                        return;
+                    }
                     var dispatcher = DispatcherQueue.GetForCurrentThread();
                     _taskbarLifecycle = new TaskbarLifecycleService(new Win32TaskbarVisibilityController(),
                         new TaskbarRecoveryAgent(Path.Combine(AppContext.BaseDirectory, "IslandTaskbar.RecoveryHelper.exe")));
@@ -77,6 +99,8 @@ namespace IslandTaskbar
                     }
                 }
                 await InitializeWindowAsync();
+                _firstRunWindow?.DismissAfterStartup();
+                _firstRunWindow = null;
             }
             catch
             {

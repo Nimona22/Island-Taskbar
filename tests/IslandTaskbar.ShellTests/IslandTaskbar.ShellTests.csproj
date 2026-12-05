@@ -34,5 +34,6 @@
     <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/WindowsStartupRegistration.cs" Link="WindowsStartupRegistration.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/SettingsService.cs" Link="SettingsService.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/SettingsViewModel.cs" Link="SettingsViewModel.cs" />
+      <Compile Include="../../src/IslandTaskbar/Services/FirstRunCoordinator.cs" Link="FirstRunCoordinator.cs" />
   </ItemGroup>
 </Project>

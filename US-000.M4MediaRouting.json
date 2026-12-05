@@ -1,0 +1,337 @@
+﻿{
+    "Configuration":  "Release",
+    "Timestamp":  "2026-12-05T17:40:22.0182886+03:00",
+    "Tests":  {
+                  "M4 foreground is island before TaskbarOpenMusic":  true,
+                  "M4 point belongs to island process before TaskbarOpenMusic":  true,
+                  "M4 physical Music button opens real browser session":  true,
+                  "M4 foreground is island before MusicPrototypePlayPause":  true,
+                  "M4 point belongs to island process before MusicPrototypePlayPause":  true,
+                  "M4 physical Pause reaches Chrome":  true,
+                  "M4 custom artwork motion playing=False":  true,
+                  "M4 illustrative waveform motion playing=False":  true,
+                  "M4 physical Play reaches Chrome":  true,
+                  "M4 foreground is island before MusicPrototypeNext":  true,
+                  "M4 point belongs to island process before MusicPrototypeNext":  true,
+                  "M4 physical Next reaches Chrome":  true,
+                  "M4 foreground is island before MusicPrototypePrevious":  true,
+                  "M4 point belongs to island process before MusicPrototypePrevious":  true,
+                  "M4 physical Previous reaches Chrome":  true,
+                  "M4 foreground is island before IslandPrototypeCollapse":  true,
+                  "M4 point belongs to island process before IslandPrototypeCollapse":  true,
+                  "M4 Music returns to idle notch":  true,
+                  "M4 media run clean shutdown":  true,
+                  "M4 native taskbar remains available and unchanged in visibility":  true,
+                  "M4 native taskbar settings unchanged":  true
+              },
+    "Screenshots":  [
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\media-routing.Release\\m4-music-playing.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\media-routing.Release\\m4-paused-0-artwork.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\media-routing.Release\\m4-paused-0-wave.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\media-routing.Release\\m4-paused-1-artwork.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\media-routing.Release\\m4-paused-1-wave.png",
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\media-routing.Release\\m4-music-paused.png"
+                    ],
+    "Notes":  [
+
+              ],
+    "M4NativeBefore":  {
+                           "Handle":  65856,
+                           "Visible":  true,
+                           "Offscreen":  false,
+                           "Bounds":  "0,1078,1920,73",
+                           "SavedSettings":  "30-00-00-00-FE-FF-FF-FF-03-00-00-00-03-00-00-00-4E-00-00-00-49-00-00-00-00-00-00-00-EF-03-00-00-80-07-00-00-38-04-00-00-78-00-00-00-01-00-00-00"
+                       },
+    "ChromeLaunch":  {
+                         "name":  "chrome",
+                         "pid":  3824,
+                         "profile":  "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\Phase52.M4.Verification\\Phase51.chrome.Profile.1796481622885"
+                     },
+    "Inputs":  [
+                   {
+                       "Requested":  "TaskbarOpenMusic",
+                       "Name":  "Open Music Mode",
+                       "Bounds":  "1137,99,30,34",
+                       "PointId":  "",
+                       "PointName":  "",
+                       "WindowHandle":  6163512,
+                       "PointOwner":  5311626,
+                       "Foreground":  6163512,
+                       "MediaBefore":  {
+                                           "paused":  false,
+                                           "time":  4.674442,
+                                           "track":  0,
+                                           "counts":  {
+                                                          "play":  0,
+                                                          "pause":  0,
+                                                          "previous":  0,
+                                                          "next":  0
+                                                      },
+                                           "volume":  0.04,
+                                           "ended":  false,
+                                           "ready":  4,
+                                           "network":  1,
+                                           "mediaState":  "playing"
+                                       },
+                       "PointProcessId":  20088
+                   },
+                   {
+                       "Requested":  "MusicPrototypePlayPause",
+                       "Name":  "Pause media",
+                       "Bounds":  "963,23,40,40",
+                       "PointId":  "",
+                       "PointName":  "",
+                       "WindowHandle":  6163512,
+                       "PointOwner":  5311626,
+                       "Foreground":  6163512,
+                       "MediaBefore":  {
+                                           "paused":  false,
+                                           "time":  8.774102,
+                                           "track":  0,
+                                           "counts":  {
+                                                          "play":  0,
+                                                          "pause":  0,
+                                                          "previous":  0,
+                                                          "next":  0
+                                                      },
+                                           "volume":  0.04,
+                                           "ended":  false,
+                                           "ready":  4,
+                                           "network":  1,
+                                           "mediaState":  "playing"
+                                       },
+                       "PointProcessId":  20088
+                   },
+                   {
+                       "Requested":  "MusicPrototypePlayPause",
+                       "Name":  "Play media",
+                       "Bounds":  "963,23,40,40",
+                       "PointId":  "",
+                       "PointName":  "",
+                       "WindowHandle":  6163512,
+                       "PointOwner":  5311626,
+                       "Foreground":  6163512,
+                       "MediaBefore":  {
+                                           "paused":  true,
+                                           "time":  8.965192,
+                                           "track":  0,
+                                           "counts":  {
+                                                          "play":  0,
+                                                          "pause":  1,
+                                                          "previous":  0,
+                                                          "next":  0
+                                                      },
+                                           "volume":  0.04,
+                                           "ended":  false,
+                                           "ready":  4,
+                                           "network":  1,
+                                           "mediaState":  "paused"
+                                       },
+                       "PointProcessId":  20088
+                   },
+                   {
+                       "Requested":  "MusicPrototypeNext",
+                       "Name":  "Next track",
+                       "Bounds":  "1008,26,30,35",
+                       "PointId":  "",
+                       "PointName":  "",
+                       "WindowHandle":  6163512,
+                       "PointOwner":  5311626,
+                       "Foreground":  6163512,
+                       "MediaBefore":  {
+                                           "paused":  false,
+                                           "time":  9.64445,
+                                           "track":  0,
+                                           "counts":  {
+                                                          "play":  1,
+                                                          "pause":  1,
+                                                          "previous":  0,
+                                                          "next":  0
+                                                      },
+                                           "volume":  0.04,
+                                           "ended":  false,
+                                           "ready":  4,
+                                           "network":  1,
+                                           "mediaState":  "playing"
+                                       },
+                       "PointProcessId":  20088
+                   },
+                   {
+                       "Requested":  "MusicPrototypePrevious",
+                       "Name":  "Previous track",
+                       "Bounds":  "927,26,30,35",
+                       "PointId":  "",
+                       "PointName":  "",
+                       "WindowHandle":  6163512,
+                       "PointOwner":  5311626,
+                       "Foreground":  6163512,
+                       "MediaBefore":  {
+                                           "paused":  false,
+                                           "time":  0.388902,
+                                           "track":  1,
+                                           "counts":  {
+                                                          "play":  1,
+                                                          "pause":  1,
+                                                          "previous":  0,
+                                                          "next":  1
+                                                      },
+                                           "volume":  0.04,
+                                           "ended":  false,
+                                           "ready":  4,
+                                           "network":  1,
+                                           "mediaState":  "playing"
+                                       },
+                       "PointProcessId":  20088
+                   },
+                   {
+                       "Requested":  "IslandPrototypeCollapse",
+                       "Name":  "Return music to idle notch",
+                       "Bounds":  "1048,28,30,30",
+                       "PointId":  "",
+                       "PointName":  "",
+                       "WindowHandle":  6163512,
+                       "PointOwner":  5311626,
+                       "Foreground":  6163512,
+                       "MediaBefore":  {
+                                           "paused":  false,
+                                           "time":  0.390497,
+                                           "track":  0,
+                                           "counts":  {
+                                                          "play":  1,
+                                                          "pause":  1,
+                                                          "previous":  1,
+                                                          "next":  1
+                                                      },
+                                           "volume":  0.04,
+                                           "ended":  false,
+                                           "ready":  4,
+                                           "network":  1,
+                                           "mediaState":  "playing"
+                                       },
+                       "PointProcessId":  20088
+                   }
+               ],
+    "WindowsBeforePause":  {
+                               "Sessions":  [
+                                                {
+                                                    "Id":  "1",
+                                                    "AppId":  "Chrome",
+                                                    "State":  2,
+                                                    "CanPlay":  true,
+                                                    "CanPause":  false,
+                                                    "CanToggle":  true,
+                                                    "CanPrevious":  true,
+                                                    "CanNext":  true,
+                                                    "IsPlaying":  false,
+                                                    "IsUsable":  true
+                                                },
+                                                {
+                                                    "Id":  "2",
+                                                    "AppId":  "Chrome",
+                                                    "State":  1,
+                                                    "CanPlay":  false,
+                                                    "CanPause":  true,
+                                                    "CanToggle":  true,
+                                                    "CanPrevious":  true,
+                                                    "CanNext":  true,
+                                                    "IsPlaying":  true,
+                                                    "IsUsable":  true
+                                                },
+                                                {
+                                                    "Id":  "3",
+                                                    "AppId":  "Chrome",
+                                                    "State":  1,
+                                                    "CanPlay":  false,
+                                                    "CanPause":  true,
+                                                    "CanToggle":  true,
+                                                    "CanPrevious":  true,
+                                                    "CanNext":  true,
+                                                    "IsPlaying":  true,
+                                                    "IsUsable":  true
+                                                }
+                                            ],
+                               "CurrentSessionId":  "3",
+                               "Selected":  {
+                                                "Session":  {
+                                                                "Id":  "3",
+                                                                "AppId":  "Chrome",
+                                                                "State":  1,
+                                                                "CanPlay":  false,
+                                                                "CanPause":  true,
+                                                                "CanToggle":  true,
+                                                                "CanPrevious":  true,
+                                                                "CanNext":  true,
+                                                                "IsPlaying":  true,
+                                                                "IsUsable":  true
+                                                            },
+                                                "UnavailableReason":  null,
+                                                "IsDismissalPending":  false
+                                            },
+                               "UnavailableReason":  null,
+                               "RawWindowsCurrentAppId":  "Chrome",
+                               "RawWindowsCurrentTitle":  "Phase41 test tone 0",
+                               "SelectedTitle":  "Phase41 test tone 0",
+                               "SelectedSessionMatchesWindowsCurrent":  true
+                           },
+    "Paused":  {
+                   "paused":  true,
+                   "time":  8.965192,
+                   "track":  0,
+                   "counts":  {
+                                  "play":  0,
+                                  "pause":  1,
+                                  "previous":  0,
+                                  "next":  0
+                              },
+                   "volume":  0.04,
+                   "ended":  false,
+                   "ready":  4,
+                   "network":  1,
+                   "mediaState":  "paused"
+               },
+    "Motionpaused":  {
+                         "ArtworkBefore":  "303F4047BD3D2AAA85BAAFC34E60076B5CC38A32BFBF85986B7057FC2C236E97",
+                         "ArtworkAfter":  "303F4047BD3D2AAA85BAAFC34E60076B5CC38A32BFBF85986B7057FC2C236E97",
+                         "WaveBefore":  "02A6463BE098411E096F80F38DC1F17B6C14D52BF8F7221D05AADBB6F68A97F6",
+                         "WaveAfter":  "02A6463BE098411E096F80F38DC1F17B6C14D52BF8F7221D05AADBB6F68A97F6"
+                     },
+    "Resumed":  {
+                    "paused":  false,
+                    "time":  9.344934,
+                    "track":  0,
+                    "counts":  {
+                                   "play":  1,
+                                   "pause":  1,
+                                   "previous":  0,
+                                   "next":  0
+                               },
+                    "volume":  0.04,
+                    "ended":  false,
+                    "ready":  4,
+                    "network":  1,
+                    "mediaState":  "playing"
+                },
+    "FinalMedia":  {
+                       "paused":  false,
+                       "time":  0.209263,
+                       "track":  0,
+                       "counts":  {
+                                      "play":  1,
+                                      "pause":  1,
+                                      "previous":  1,
+                                      "next":  1
+                                  },
+                       "volume":  0.04,
+                       "ended":  false,
+                       "ready":  4,
+                       "network":  1,
+                       "mediaState":  "playing"
+                   },
+    "M4NativeAfter":  {
+                          "Handle":  65856,
+                          "Visible":  true,
+                          "Offscreen":  false,
+                          "Bounds":  "0,1078,1920,73",
+                          "SavedSettings":  "30-00-00-00-FE-FF-FF-FF-03-00-00-00-03-00-00-00-4E-00-00-00-49-00-00-00-00-00-00-00-EF-03-00-00-80-07-00-00-38-04-00-00-78-00-00-00-01-00-00-00"
+                      }
+}

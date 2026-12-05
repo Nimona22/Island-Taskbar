@@ -1,7 +1,7 @@
 namespace IslandTaskbar.Models;
 
-/// <summary>Persisted, implemented user preferences. Schema v1 intentionally contains only login startup.</summary>
-internal sealed record Settings(int SchemaVersion, bool LaunchOnLogin)
+/// <summary>Persisted, implemented user preferences. Schema v1 includes login startup and optional first-run completion (D-006 / OD-012).</summary>
+internal sealed record Settings(int SchemaVersion, bool LaunchOnLogin, bool FirstRunCompleted = false)
 {
     internal static Settings Defaults => new(1, false);
 }

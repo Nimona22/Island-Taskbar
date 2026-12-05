@@ -1,0 +1,36 @@
+{
+    "Tests":  {
+                  "Cancel prompt has named Continue":  true,
+                  "Cancel read-only warning visible":  true,
+                  "Cancel exits zero":  true,
+                  "Continue prompt has named Continue":  true,
+                  "Continue read-only warning visible":  true,
+                  "Continue exits zero":  true,
+                  "Escape prompt has named Continue":  true,
+                  "Escape read-only warning visible":  true,
+                  "Escape exits zero":  true,
+                  "Close prompt has named Continue":  true,
+                  "Close read-only warning visible":  true,
+                  "Close exits zero":  true,
+                  "prompt preview preserves real settings bytes":  true,
+                  "prompt preview leaves native taskbar state unchanged":  true,
+                  "zero stray IslandTaskbar processes":  true
+              },
+    "Screenshots":  [
+                        "C:\\Users\\Nimox\\OneDrive\\Documents\\Island\\US-000.Verification\\FirstRun.png"
+                    ],
+    "Before":  {
+                   "Handle":  65856,
+                   "Visible":  true,
+                   "Offscreen":  false,
+                   "Bounds":  "0,1078,1920,73",
+                   "SavedSettings":  "30-00-00-00-FE-FF-FF-FF-03-00-00-00-03-00-00-00-4E-00-00-00-49-00-00-00-00-00-00-00-EF-03-00-00-80-07-00-00-38-04-00-00-78-00-00-00-01-00-00-00"
+               },
+    "After":  {
+                  "Handle":  65856,
+                  "Visible":  true,
+                  "Offscreen":  false,
+                  "Bounds":  "0,1078,1920,73",
+                  "SavedSettings":  "30-00-00-00-FE-FF-FF-FF-03-00-00-00-03-00-00-00-4E-00-00-00-49-00-00-00-00-00-00-00-EF-03-00-00-80-07-00-00-38-04-00-00-78-00-00-00-01-00-00-00"
+              }
+}

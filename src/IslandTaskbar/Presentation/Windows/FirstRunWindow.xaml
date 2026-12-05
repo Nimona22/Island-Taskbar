@@ -1,0 +1,42 @@
+<Window
+    x:Class="IslandTaskbar.Presentation.Windows.FirstRunWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Welcome to IslandTaskbar">
+    <!-- D-006: normal resizable window; all content scrolls at increased text scale. -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                  AutomationProperties.AutomationId="FirstRunScrollViewer" AutomationProperties.Name="Welcome to IslandTaskbar">
+        <StackPanel x:Name="Root" Padding="24" Spacing="16"
+                    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+            <StackPanel.KeyboardAccelerators>
+                <KeyboardAccelerator Key="Escape" Invoked="OnCancelAccelerator" />
+            </StackPanel.KeyboardAccelerators>
+            <TextBlock Text="Welcome to IslandTaskbar" Style="{ThemeResource TitleTextBlockStyle}" TextWrapping="Wrap"
+                       AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock Text="IslandTaskbar replaces the Windows taskbar with a compact island interface at the top edge of your screen. While IslandTaskbar is active, it hides the native Windows taskbar."
+                       TextWrapping="Wrap" />
+            <TextBlock Text="How to exit and restore the Windows taskbar" Style="{ThemeResource SubtitleTextBlockStyle}"
+                       TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Text="Open Settings, then choose Exit IslandTaskbar; press Alt+F4 while IslandTaskbar has focus; or close its window. Exiting restores the native Windows taskbar. If IslandTaskbar stops unexpectedly, its recovery helper restores the taskbar."
+                       TextWrapping="Wrap" />
+            <TextBlock Text="Choose Cancel or close this window to leave without changing the Windows taskbar. Start IslandTaskbar confirms you understand these changes."
+                       TextWrapping="Wrap" />
+            <Border x:Name="WarningBanner" Visibility="Collapsed" Padding="12"
+                    Background="{ThemeResource Surface.ElevatedFallback}"
+                    BorderBrush="{ThemeResource State.Warning}" BorderThickness="1"
+                    CornerRadius="{ThemeResource Radius.Card}">
+                <TextBlock x:Name="Warning" TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="FirstRunReadOnlyWarning" AutomationProperties.Name="Settings are read-only"
+                           AutomationProperties.LiveSetting="Polite" />
+            </Border>
+            <Button x:Name="ContinueButton" Click="OnContinue" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    AutomationProperties.AutomationId="FirstRunContinueButton" AutomationProperties.Name="Start IslandTaskbar">
+                <TextBlock Text="Start IslandTaskbar" TextWrapping="Wrap" />
+            </Button>
+            <Button x:Name="CancelButton" Click="OnCancel" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    AutomationProperties.AutomationId="FirstRunCancelButton" AutomationProperties.Name="Cancel">
+                <TextBlock Text="Cancel" TextWrapping="Wrap" />
+            </Button>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

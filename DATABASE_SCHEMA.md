@@ -65,25 +65,31 @@ These files are local application configuration. They are not a database, and th
 
 > Settings/recovery remain starting points. The Phase 5.2 pins format in §4.1 is frozen at version 1 by D-014 and the approved architecture contract. No additional settings file is authorized; the Task2 independent-emergency-recovery assignment separately authorizes only the encrypted journal in section 4.2. The pins lock/temp artifacts below remain coordination/commit artifacts, not additional settings.
 
-### `settings.json`
+### `settings.json` (D-006 / OD-012, authorized schema version 1)
+
+Runtime path: `%LOCALAPPDATA%\IslandTaskbar\settings.json`. No new settings file.
+
 ```json
 {
   "schemaVersion": 1,
-  "startup": {
-    "launchOnLogin": false,
-    "minimizeOnClose": false
-  },
-  "appearance": {
-    "theme": "dark",
-    "accentColor": null
-  },
-  "taskbar": {
-    "hideNativeOnLaunch": true,
-    "restoreNativeOnExit": true
-  }
+  "startup": { "launchOnLogin": false },
+  "firstRun": { "completed": false }
 }
 ```
 
+`schemaVersion` (integer 1) and `startup.launchOnLogin` (Boolean) remain required.
+`firstRun` is optional for backwards compatibility; omission defaults `completed`
+to false. When present, it contains exactly one Boolean `completed` property.
+Missing files load defaults without creating a file. Unknown or duplicate properties,
+invalid types, corrupt JSON and unsupported versions remain read-only and are never
+overwritten. Saving either preference preserves the other under an exclusive `.lock`
+lease and SHA-256 revision check; a unique `.tmp` is written and flushed to disk,
+then moved atomically over the destination. Temp/lock files are coordination artifacts.
+
+D-006 gates replacement startup only: acknowledgement precedes native-taskbar
+ownership; Cancel/Close does not save. Preview never prompts or saves first-run state.
+Read-only settings show a warning and allow session-only acknowledgement. A failed
+save preserves existing bytes and causes acknowledgement to recur next launch.
 ### `pins.json`
 ```json
 {
