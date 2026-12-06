@@ -442,13 +442,19 @@ All are **M**, class **H**, and **Blocked** until Section 6.1 rule 3 is met. Pro
 
 | Target | Source |
 |---|---|
-| Idle CPU under 1% | `PRD.md` §12; `SCOPE.md` §0, §3; `ARCHITECTURE.md` §9; US-028 |
-| Idle memory under 150MB | same |
+| Idle CPU under 1% of total logical-processor capacity, averaged over the observation window | `PRD.md` §12; `SCOPE.md` §0, §3; `ARCHITECTURE.md` §9; US-028; metric interpretation confirmed by the user through C1 on 2026-12-06 |
+| Idle total process working set under 150 MB | same; total working set interpretation confirmed by the user through C1 on 2026-12-06 |
 | Animations smooth at 60fps; no dropped frames during expand/collapse | `PRD.md` §12; `ARCHITECTURE.md` §9 |
 | UI interactions feel immediate, with no visible lag; desktop remains responsive | `PRD.md` §12; `ARCHITECTURE.md` §9; US-028 |
 | No continuous unnecessary polling; bounded sampling; reduced monitoring when idle or closed | `ARCHITECTURE.md` §9; US-025; US-028 |
 
 No target is documented for **startup time**, **background monitoring overhead beyond idle**, or **resource cleanup**. Measure and report them with no pass/fail.
+
+**Metric definitions (user direction, 2026-12-06):** PRF-04 compares the full-window CPU average with **1% of total logical-processor capacity**: `100 × Δprocess CPU seconds / (Δmonotonic wall seconds × logical processor count)`. Also report the one-core-normalized figure without that division as a diagnostic, plus sampled peaks on both bases. Weight interval CPU percentages by actual elapsed time; sampled peaks are not the average criterion or continuous maxima.
+
+PRF-02 compares **total process working set** (resident private plus shared pages, including resident code and mapped files) with **150 MB**. Report **private working set** (resident private pages) and **private committed bytes** separately; neither replaces total working set. Keep main-process, helper and combined app-process scopes explicit; a sum of process working sets may double-count shared pages. Preview results with no helper do not establish takeover/helper performance. Retain raw byte values. Existing R1 evidence uses decimal **MB = 1,000,000 bytes**; **MiB = 1,048,576 bytes** is a distinct optional display unit. Compare with **150,000,000 bytes**, not 150 MiB; no target has been relaxed.
+
+Report memory minimum, arithmetic sample mean and sampled peak. These describe the observed data; this clarification does **not** select mean versus peak as the normative acceptance statistic or decide normative aggregation across processes. Those process-scope/aggregation and temporal-statistic decisions remain open under TOD-04. If every observed sample exceeds 150 MB, the observed overrun is established regardless of the unresolved mean-versus-peak choice.
 
 ### 7.2 Measurement conditions
 
@@ -464,9 +470,9 @@ No target is documented for **startup time**, **background monitoring overhead b
 | ID | Evaluate | Procedure | Expected |
 |---|---|---|---|
 | PRF-01 | **Startup time** | Cold start (after reboot) and warm start. Record the time from process launch to the notch being visible and interactive; also to "native taskbar hidden" for H runs. Repeat for first run and later runs. | Report only. No target. Start and end events are not approved (TOD-04). |
-| PRF-02 | **Idle memory** | Record working set, private working set, and private bytes while idle. Include all IslandTaskbar processes (any recovery helper) and also the main process alone. | Under 150MB. ⚑ Which metric and which process scope the target refers to is not defined (TOD-04). Report all and state which was compared. |
+| PRF-02 | **Idle memory** | Record total working set, private working set and private committed bytes while idle, initially and after ordinary use. Report minimum, arithmetic mean and sampled peak for the main process, any helper and combined app-process scope separately, with the shared-page caveat in 7.1. State the idle/window definition and process mode. | Total process working set **<150 MB (150,000,000 bytes)**. Private metrics are separate diagnostics, never substitutes. Acceptance statistic and normative process aggregation remain open (TOD-04); all-sample overrun establishes an observed failure without choosing mean versus peak. Unmeasured helper/takeover scope cannot be marked Passed. |
 | PRF-03 | **Memory growth** | Record before and after repeated expand/collapse, window open/close churn, and pin changes. | Report only. Flag steadily increasing memory or handle count as a suspected leak. |
-| PRF-04 | **Idle CPU** | Measure average CPU over the observation window. Record both percent of one core and percent of total CPU. | Under 1%. ⚑ The basis of "1%" is not defined (TOD-04). Report both and state which was compared. |
+| PRF-04 | **Idle CPU** | Measure the elapsed-time-weighted average over the full observation window using the formula in 7.1. Record logical processor count, main/helper process scope, percent of total capacity, diagnostic percent of one core, and sampled peaks on both bases. | Average **<1% of total logical-processor capacity**. One-core-normalized CPU and interval peaks are reported separately, not substituted for this average. |
 | PRF-05 | **CPU during interaction** | Measure during expand/collapse, window switching, and app launch. | Report only |
 | PRF-06 | **UI responsiveness** | Interact while a CPU-heavy process runs; with 12+ windows; with a slow or failing app launch. Observe whether the UI thread ever stops responding. | Interactions feel immediate; the island never blocks the desktop (`ARCHITECTURE.md` §9) |
 | PRF-07 | **Animation smoothness** | Repeat expand/collapse at each scale and resolution in 4.7, and over playing video. Count dropped frames using the approved method. | No dropped frames at 60fps. **Blocked** until the method is approved (OD-003) and motion work exists (OD-001; `SCOPE.md` §0). |
@@ -662,7 +668,7 @@ Required evidence, all on the target machine (Section 3.1):
 | Start and Search open from the island | WIN-45 to WIN-47 |
 | Clock and date visible and accurate | WIN-50 to WIN-52 |
 | Correct at 1080p and 1440p at 100% and 125% | UI-35 to UI-43 in cells G. The full matrix, including 150%, 175%, and 200%, is required by D-008 (X-01). |
-| Idle CPU under 1%, idle memory under 150MB | PRF-02, PRF-04 with metric definitions stated (TOD-04) |
+| Idle CPU under 1% of total logical-processor capacity; idle total process working set under 150 MB | PRF-02, PRF-04 using 7.1 definitions; unresolved memory acceptance statistic, process aggregation/scope, observation method and process-mode coverage remain explicit (TOD-04) |
 | No console errors or unhandled exceptions in normal daily use | Log and Event Viewer review over a documented usage session. The meaning of "console errors" and the session length are undefined (TOD-05). |
 
 In addition, all of the following must be true:
@@ -738,7 +744,7 @@ These are **not** in `DECISIONS.md` yet. The Chief Engineer should adopt or reje
 | TOD-01 | Is an approved "no-hide" configuration available for UI and integration testing (relating to `taskbar.hideNativeOnLaunch`)? Without one, full-application UI tests are H. |
 | TOD-02 | What approved method simulates an application crash for SAF-03 without adding unapproved production test hooks? |
 | TOD-03 | Pass tolerances: notch centering, flush edge, hit-region match, contrast, recovery time, accuracy of system metrics and the speed meter against a reference. |
-| TOD-04 | Performance definitions: idle definition and window, CPU percentage basis, memory metric and process scope, frame-pacing method, startup start and end events, soak duration, and thresholds for startup, cleanup, and monitoring overhead. Extends OD-003. |
+| TOD-04 | Partially resolved by user direction on 2026-12-06: CPU uses total logical-processor capacity; memory uses total process working set, with separate private metrics (7.1). Still open: memory acceptance statistic (mean versus peak) and normative process aggregation/scope; standard idle definition and observation window; acceptance coverage across process modes/helpers; frame-pacing method; startup start/end events; soak duration; and thresholds for startup, cleanup and monitoring overhead. Extends OD-003; metric clarification does not approve tools or unmeasured coverage. |
 | TOD-05 | What "normal daily use" means (session definition) and what "console errors" means in a WinUI desktop application (`SCOPE.md` §3, last item). |
 | TOD-06 | Expected behavior for every ⚑ item: second launch; launch when already running; first-run decline or close; focus after collapse and Escape; first-click behavior on outside-click; elevated windows; secure desktop and exclusive full-screen; multiple media sessions; newer `schemaVersion`; speed-meter scope, aggregation, and units. |
 | TOD-07 | DPI and resolution matrix: which cells are mandatory for acceptance; whether 175% and orientation are included. |
@@ -755,7 +761,7 @@ Findings from this inspection (**X-** identifiers are local to this document; **
 | # | Finding | Handling in this document |
 |---|---|---|
 | X-01 | **175% scaling** is not named in any existing document. `SCOPE.md` §3 gates 100% and 125%; `DESIGN_SYSTEM.md` §5 names 100%, 125%, 150%, and 200%; D-008 states a 100% through 200% range. The matrix here includes 175% per this task's instruction. | 4.7 matrix; TOD-07. Same underlying issue as C-03. |
-| X-02 | US-028 says performance targets are defined in `TESTING.md`, but no approved document defines thresholds beyond those in 7.1, and the metric definitions are missing. | 7.1 lists only documented targets; TOD-04. |
+| X-02 | US-028 requires targets in `TESTING.md`. CPU normalization and the memory metric are now defined by user direction on 2026-12-06; memory acceptance statistic/process aggregation, further thresholds and measurement/coverage decisions remain open. | 7.1 and PRF-02/04 define the selected metrics without changing targets; remaining TOD-04 and OD-003 limitations still apply. Existing preview evidence and unmet/unmeasured criteria are reported in `docs/R1-performance-engineering.md`. |
 | X-03 | **SPIKE-001/002 recovery sequencing** (C-06): D-010 versus `ARCHITECTURE.md` §11. | Recorded as an open dependency in 6.4. Not resolved. |
 | X-04 | **No recovery plan exists** (C-14), so D-012 blocks every H test, including the spikes. | 6.1 rule 3; all H tests Blocked. |
 | X-05 | `DATABASE_SCHEMA.md` §4 includes `taskbar.restoreNativeOnExit` and `hideNativeOnLaunch`. If user-configurable, `restoreNativeOnExit: false` would conflict with US-003 (normal shutdown restores the native taskbar), and hiding disabled would conflict with US-002. US-013 mentions basic "visibility control" and "exit/recovery behavior". | TOD-10. Any test of such a setting is H. |
@@ -777,6 +783,7 @@ Documents referenced in this file that do not yet exist: `TASKS.md`, `CHANGELOG.
 
 | Date | Change |
 |---|---|
+| 2026-12-06 | Applied user-directed PRF-02 total-working-set and PRF-04 total-capacity CPU definitions; retained separate diagnostics, decimal units, process-scope reporting and remaining approval/coverage gaps. No new test execution or release acceptance is claimed. |
 | 2026-11-19 | Initial creation. No test results are recorded in this document. |
 
 ---
