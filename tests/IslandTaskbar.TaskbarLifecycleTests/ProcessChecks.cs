@@ -10,6 +10,28 @@ using Windows.Win32.UI.WindowsAndMessaging;
 
 internal static class ProcessChecks
 {
+    internal static HashSet<int> HelperPids()
+    {
+        var ids = new HashSet<int>();
+        foreach (var process in Process.GetProcessesByName("IslandTaskbar.RecoveryHelper"))
+            using (process) ids.Add(process.Id);
+        return ids;
+    }
+
+    internal static Process CaptureHelper(HashSet<int> before)
+    {
+        int id = HelperPids().Except(before).Single();
+        var process = Process.GetProcessById(id);
+        _ = process.Handle; // Retain the process object so exit status survives PID retirement.
+        return process;
+    }
+
+    internal static async Task CheckHelperExitAsync(Process helper, string scenario)
+    {
+        await helper.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+        if (helper.ExitCode != 0) throw new Exception($"FAIL: {scenario}: HelperExitCode == 0 (actual {helper.ExitCode}).");
+        Console.WriteLine($"PASS: {scenario}: HelperExitCode == 0.");
+    }
     internal static async Task WorkerAsync(string[] args)
     {
         string mode = args[1], prefix = args[2], helper = args[3];
@@ -129,11 +151,15 @@ internal static class ProcessChecks
         {
             using var host = new SurrogateWindowHost(visible, !visible);
             var native = new Win32TaskbarVisibilityController(host.Handles, autoHide);
+            var helpersBefore = HelperPids();
             await using var owner = new TaskbarLifecycleService(native, new TaskbarRecoveryAgent(helper));
             Check((await owner.AcquireAsync()).Succeeded && owner.OwnsVisibility && !host.Visible(0) && !host.Visible(1),
                 $"real HWND takeover hides mixed original states; surrogate auto-hide flags={autoHide}");
+            using var recoveryHelper = CaptureHelper(helpersBefore);
             Check((await owner.RestoreAsync()).Succeeded && host.Visible(0) == visible && host.Visible(1) == !visible,
                 "real HWND normal restoration exactly matches both original visibility states");
+            await CheckHelperExitAsync(recoveryHelper, $"normal restore, auto-hide={autoHide}, visible={visible}");
+            checks++;
             Check((await owner.RestoreAsync()).Succeeded, "real HWND repeated restoration is safe");
         }
         using (var host = new SurrogateWindowHost(true, false))
@@ -187,6 +213,7 @@ internal static class ProcessChecks
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
             foreach (string item in new[] { "--worker", mode, prefix, helper, "1" }.Concat(host.Handles.Select(item => ((long)item).ToString())))
                 start.ArgumentList.Add(item);
+            var helpersBefore = HelperPids();
             using var main = Process.Start(start) ?? throw new InvalidOperationException("Surrogate main process failed to start.");
             var output = main.StandardOutput.ReadToEndAsync();
             var errors = main.StandardError.ReadToEndAsync();
@@ -195,12 +222,15 @@ internal static class ProcessChecks
                 string ready = prefix + (mode == "owned" ? ".owned" : ".partial");
                 await WaitAsync(() => File.Exists(ready) || main.HasExited);
                 if (main.HasExited) throw new Exception("Surrogate main exited before its crash point: " + await errors);
+                using var recoveryHelper = CaptureHelper(helpersBefore);
                 Check(mode == "restore-partial" ? host.Visible(0) && !host.Visible(1) : !host.Visible(0),
                     mode + ": observed actual intermediate native window state before forced termination");
                 main.Kill(); // The exact process created above. Its independently spawned recovery helper remains alive.
                 await main.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
                 await WaitAsync(() => host.Visible(0) && host.Visible(1));
                 Check(host.Visible(0) && host.Visible(1), mode + ": independent helper restored both windows after force-kill");
+                await CheckHelperExitAsync(recoveryHelper, mode);
+                checks++;
                 await File.WriteAllTextAsync(prefix + ".result.txt", $"MainPid={main.Id}\nExitCode={main.ExitCode}\nBothOriginalWindowsVisible=true\n");
             }
             finally
@@ -232,11 +262,13 @@ internal static class ProcessChecks
         var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true };
         foreach (string value in new[] { "--worker", "queued-hide", prefix, helper, "1" }.Concat(host.Handles.Select(item => ((long)item).ToString())))
             start.ArgumentList.Add(value);
+        var helpersBefore = HelperPids();
         using var main = Process.Start(start) ?? throw new IOException("Queued-hide child did not start.");
         try
         {
             await WaitAsync(() => File.Exists(prefix + ".partial") || main.HasExited);
             if (main.HasExited) throw new IOException("Queued-hide child exited before sending native input.");
+            using var recoveryHelper = CaptureHelper(helpersBefore);
             var snapshot = JsonSerializer.Deserialize<TaskbarVisibilityState>(await File.ReadAllTextAsync(prefix + ".snapshot.json"))!;
             bool pendingAtKill = host.Visible(0);
             main.Kill();
@@ -249,6 +281,7 @@ internal static class ProcessChecks
             if (!host.Visible(0) || !host.Visible(1))
                 throw new Exception($"FAIL: queued native hide survived main termination after recovery finished. PendingAtKill={pendingAtKill}, HelperReleasedBeforePump={releasedBeforePump}.");
             Console.WriteLine($"PASS: termination while the surrogate message pump is blocked restores final original state (HideStillPendingAtKill={pendingAtKill}, HelperReleasedBeforePump={releasedBeforePump}).");
+            await CheckHelperExitAsync(recoveryHelper, "queued-hide");
         }
         finally
         {

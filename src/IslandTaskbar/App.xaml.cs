@@ -133,7 +133,8 @@ namespace IslandTaskbar
                     if (!dispatcher.TryEnqueue(() => callback()))
                         Debug.WriteLine("Clock refresh rejected by the shutting-down UI dispatcher.");
                 }),
-                new SettingsViewModel(new SettingsService(new SettingsFileService(), new WindowsStartupRegistration())));
+                new SettingsViewModel(new SettingsService(new SettingsFileService(), new WindowsStartupRegistration())),
+                RestoreNativeTaskbarAsync);
             _mainWindow.Closed += OnMainWindowClosed;
             _mainWindow.SurfaceLayoutChanged += OnSurfaceLayoutChanged;
 
@@ -177,6 +178,8 @@ namespace IslandTaskbar
                 _windowController?.Dispose();
                 _windowController = null;
                 _nativeIslandWindow = null;
+                // US-003: this setup-failure path has detached the Closed fallback.
+                await RestoreNativeTaskbarAsync();
                 _mainWindow.Close();
                 _mainWindow = null;
                 throw;
@@ -260,7 +263,7 @@ namespace IslandTaskbar
             finally { Interlocked.Exchange(ref _validatingTaskbar, 0); }
         }
 
-        private async void OnMainWindowClosed(object sender, WindowEventArgs args)
+        private void OnMainWindowClosed(object sender, WindowEventArgs args)
         {
             if (_shuttingDown) return;
             _shuttingDown = true;
@@ -275,12 +278,16 @@ namespace IslandTaskbar
                 _windowController = null;
                 _nativeIslandWindow = null;
                 _mainWindow = null;
-                await RestoreNativeTaskbarAsync();
+                // D-010 / US-003: direct Close() paths must not return to WinUI with restoration pending.
+                // Cancel dispatcher-bound validation and detach UI timers before blocking on background work.
+                StopTaskbarMonitoring();
+                if (_taskbarLifecycle is not null)
+                    Task.Run(RestoreNativeTaskbarAsync).GetAwaiter().GetResult();
                 Exit();
             }
         }
 
-        private async Task RestoreNativeTaskbarAsync()
+        private void StopTaskbarMonitoring()
         {
             _taskbarLifetime.Cancel();
             if (_taskbarWatch is not null)
@@ -294,11 +301,16 @@ namespace IslandTaskbar
                 _taskbarWindowEvents.WindowsChanged -= OnNativeWindowsChanged;
                 _taskbarWindowEvents = null;
             }
+        }
+
+        private async Task RestoreNativeTaskbarAsync()
+        {
+            StopTaskbarMonitoring();
             var lifecycle = _taskbarLifecycle;
             if (lifecycle is null) return;
-            var result = await lifecycle.RestoreAsync();
+            var result = await lifecycle.RestoreAsync().ConfigureAwait(false);
             // On failure, pipe closure starts independent recovery before a modal report can block shutdown.
-            await lifecycle.DisposeAsync();
+            await lifecycle.DisposeAsync().ConfigureAwait(false);
             _taskbarLifecycle = null;
             if (!result.Succeeded)
             {

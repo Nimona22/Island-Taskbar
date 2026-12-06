@@ -50,6 +50,7 @@ internal static class RestartProcessChecks
                 Check(!original.Visible(0) && !original.Visible(1), "real surrogate windows hide before replacement");
                 await File.WriteAllTextAsync(prefix + ".replace", "replace the discovered taskbar window set");
                 await UntilAsync(() => File.Exists(prefix + ".replacement-owned"), child);
+                using var recoveryHelper = ProcessChecks.CaptureHelper(helpersBefore);
                 Check(original.Visible(0) && !replacement.Visible(0) && !original.Visible(1),
                     "replacement retires original visibility and hides fresh windows only with a new ready helper");
                 child.Kill(); // Only the PID created by this test; never Explorer, the user application or a process tree.
@@ -58,6 +59,7 @@ internal static class RestartProcessChecks
                 Check(original.Visible(0) && !original.Visible(1) && replacement.Visible(0) && !replacement.Visible(1),
                     "fresh helper independently restores exact replacement visibility after the reacquired owner is killed");
                 await UntilAsync(() => HelperPids().Except(helpersBefore).Count() == 0);
+                await ProcessChecks.CheckHelperExitAsync(recoveryHelper, partial ? "restart-partial" : "restart-full");
                 await File.WriteAllTextAsync(prefix + ".result.json", JsonSerializer.Serialize(new
                 {
                     PartialReplacement = partial, WorkerPid = child.Id, ExitCode = child.ExitCode,

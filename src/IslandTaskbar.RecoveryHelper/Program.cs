@@ -47,6 +47,7 @@ if (args.Length == 1 && args[0] == "--emergency-show-native")
 if (args.Length != 4 || args[0] != "--watch" ||
     !int.TryParse(args[2], out int pid) || !long.TryParse(args[3], out long started)) return 2;
 
+bool restorationSucceeded = false;
 try
 {
     using var main = Process.GetProcessById(pid);
@@ -92,10 +93,13 @@ try
         var result = native.Restore(state, true);
         if (result.Succeeded)
         {
-            if (pipe.IsConnected)
+            restorationSucceeded = true;
+            if (!recovering && pipe.IsConnected)
             {
                 try { await writer.WriteLineAsync("RESTORED"); }
                 catch (IOException) { /* Parent ended; the independent restoration is already complete. */ }
+                catch (ObjectDisposedException) { /* Parent teardown cannot undo verified restoration. */ }
+                catch (OperationCanceledException) { /* No acknowledgement is needed after verified restoration. */ }
             }
             return 0;
         }
@@ -109,5 +113,12 @@ try
         // Only after a genuine restoration failure. Keep the helper active until recovery can be verified.
         if (recovering) await Task.Delay(250);
     }
+}
+catch (Exception error) when (restorationSucceeded && error is IOException or ObjectDisposedException or OperationCanceledException)
+{
+    // US-003 / D-010: stream disposal can flush a disconnected pipe after return 0.
+    // Only tolerate transport teardown after native.Restore has verified success.
+    Console.Error.WriteLine("Recovery completed; parent transport closed during cleanup: " + error.Message);
+    return 0;
 }
 catch (Exception error) { Console.Error.WriteLine("Recovery helper failed: " + error.Message); return 1; }

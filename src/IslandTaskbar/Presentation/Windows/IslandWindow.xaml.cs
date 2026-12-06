@@ -80,6 +80,7 @@ namespace IslandTaskbar.Presentation.Windows
         private bool _openedByKeyboard;
         private bool _allowClose;
         private bool _closing;
+        private readonly Func<Task> _prepareShutdownAsync;
         private bool _measuringTaskbar;
         private bool _taskbarMeasureDirty = true;
         private readonly Dictionary<ListView, (TextBlock Title, FrameworkElement? Sample)> _rowMeasurementProbes = new();
@@ -108,8 +109,10 @@ namespace IslandTaskbar.Presentation.Windows
         internal bool UsesOpaqueAppearance => _useOpaqueAppearance;
 
         internal IslandWindow(MusicPrototypeViewModel musicState, TaskbarViewModel taskbarState, IslandViewModel islandState,
-            ShellExperienceViewModel shellState, ClockViewModel clockState, SettingsViewModel settingsState)
+            ShellExperienceViewModel shellState, ClockViewModel clockState, SettingsViewModel settingsState,
+            Func<Task> prepareShutdownAsync)
         {
+            _prepareShutdownAsync = prepareShutdownAsync;
             MusicState = musicState;
             TaskbarState = taskbarState;
             IslandState = islandState;
@@ -276,9 +279,22 @@ namespace IslandTaskbar.Presentation.Windows
         {
             if (_allowClose) return;
             args.Cancel = true;
+            await CloseAfterCleanupAsync();
+        }
+
+        private async Task CloseAfterCleanupAsync()
+        {
             if (_closing) return;
             _closing = true;
-            try { await ShellState.DisposeAsync(); await TaskbarState.DisposeAsync(); }
+            try
+            {
+                try { await ShellState.DisposeAsync(); }
+                finally
+                {
+                    try { await TaskbarState.DisposeAsync(); }
+                    finally { await _prepareShutdownAsync(); }
+                }
+            }
             finally { _allowClose = true; Close(); }
         }
 
@@ -350,7 +366,7 @@ namespace IslandTaskbar.Presentation.Windows
                 dialog.CloseButtonClick += OnSettingsExitClick;
                 _settingsExitRequested = false;
                 await dialog.ShowAsync();
-                if (_settingsExitRequested && !_isClosed) Close();
+                if (_settingsExitRequested && !_isClosed) await CloseAfterCleanupAsync();
             }
             catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or System.IO.IOException)
             {
