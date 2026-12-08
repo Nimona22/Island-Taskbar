@@ -690,25 +690,9 @@ namespace IslandTaskbar.Presentation.Windows
                 IslandPrototypeGeometry.ShoulderInset * progress, Lerp(_notchRadius, _expandedRadius, progress)) : null;
             if (_surfaceOutline is not null)
             {
-                var fillFigure = new PathFigure { StartPoint = new Point(_surfaceOutline[0].X, _surfaceOutline[0].Y), IsClosed = true };
-                for (int index = 1; index < _surfaceOutline.Count; index++)
-                {
-                    fillFigure.Segments.Add(new LineSegment { Point = new Point(_surfaceOutline[index].X, _surfaceOutline[index].Y) });
-                }
-                var fillGeometry = new PathGeometry { FillRule = FillRule.Nonzero };
-                fillGeometry.Figures.Add(fillFigure);
-                MusicSurface.Data = fillGeometry;
-
+                UpdateSurfaceGeometry(MusicSurface, _surfaceOutline, 0, true);
                 // Trace shoulders, sides, and bottom while omitting the top y=0 edge so the notch stays flush.
-                var rimFigure = new PathFigure { StartPoint = new Point(_surfaceOutline[1].X, _surfaceOutline[1].Y), IsClosed = false };
-                for (int index = 2; index < _surfaceOutline.Count; index++)
-                {
-                    rimFigure.Segments.Add(new LineSegment { Point = new Point(_surfaceOutline[index].X, _surfaceOutline[index].Y) });
-                }
-                rimFigure.Segments.Add(new LineSegment { Point = new Point(_surfaceOutline[0].X, _surfaceOutline[0].Y) });
-                var rimGeometry = new PathGeometry();
-                rimGeometry.Figures.Add(rimFigure);
-                MusicSurfaceRim.Data = rimGeometry;
+                UpdateSurfaceGeometry(MusicSurfaceRim, _surfaceOutline, 1, false);
             }
             // Fade the whole idle button, including any pointer-over wash retained after the click.
             IslandToggle.Opacity = 1 - Math.Min(1, progress * 3);
@@ -720,6 +704,33 @@ namespace IslandTaskbar.Presentation.Windows
             TaskbarScrollViewer.Visibility = TaskbarContent.Visibility;
             // Layout animation is deliberate: layout and native hit testing must use the same geometry.
             // LayoutUpdated reports after width, height, position and radii have all been applied.
+        }
+
+        private static void UpdateSurfaceGeometry(Microsoft.UI.Xaml.Shapes.Path surface,
+            IReadOnlyList<IslandSurfacePoint> outline, int firstPoint, bool isClosed)
+        {
+            // US-028: retain the native geometry graph across animation frames instead of
+            // allocating another figure and its LineSegments for each sampled outline.
+            if (surface.Data is not PathGeometry geometry)
+            {
+                geometry = new PathGeometry { FillRule = FillRule.Nonzero };
+                geometry.Figures.Add(new PathFigure { IsClosed = isClosed });
+                surface.Data = geometry;
+            }
+            PathFigure figure = geometry.Figures[0];
+            figure.StartPoint = new Point(outline[firstPoint].X, outline[firstPoint].Y);
+            int segmentCount = outline.Count - 1;
+            for (int index = 0; index < segmentCount; index++)
+            {
+                IslandSurfacePoint point = outline[(firstPoint + index + 1) % outline.Count];
+                var endpoint = new Point(point.X, point.Y);
+                if (index == figure.Segments.Count)
+                    figure.Segments.Add(new LineSegment { Point = endpoint });
+                else
+                    ((LineSegment)figure.Segments[index]).Point = endpoint;
+            }
+            while (figure.Segments.Count > segmentCount)
+                figure.Segments.RemoveAt(figure.Segments.Count - 1);
         }
 
         private static double Lerp(double from, double to, double progress) => from + (to - from) * progress;
