@@ -1,8 +1,8 @@
 # Product Scope
 
-**Working product name:** IslandTaskbar  
-**Document status:** Draft v0.2  
-**Last updated:** 2026-11-19  
+**Working product name:** IslandTaskbar
+**Document status:** Draft v0.2
+**Last updated:** 2026-11-19
 **Depends on:** `PRD.md`
 
 > This document defines what the product will cover, what belongs in the first release, what is deferred, and what is explicitly excluded. It assumes a clean project start; no previous prototype or generated code is part of the scope.
@@ -276,6 +276,6 @@ Changes to the MVP boundary must be reflected in this document and in `PRD.md` a
 
 ---
 
-**Document owner:** Product Owner  
-**Engineering partner:** Chief Engineer  
+**Document owner:** Product Owner
+**Engineering partner:** Chief Engineer
 **Next planned document:** `USER_STORIES.md`
