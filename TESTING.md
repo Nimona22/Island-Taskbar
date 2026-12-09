@@ -440,6 +440,8 @@ All are **M**, class **H**, and **Blocked** until Section 6.1 rule 3 is met. Pro
 
 ### 7.1 Documented targets
 
+**Release 1 closeout override (D-017, 2026-12-09):** For `SCOPE.md` §3 and PRF-02/04 acceptance, apply D-017: idle CPU <1% of total logical-processor capacity (0.026% max-free phase average observed), steady-idle `WorkingSet64` <150 MB (133.14 MB), and post-expand `PrivateWorkingSet` / `PrivateMemorySize64` each <150 MB (42.55 / 51.24 MB). Retain post-expand total `WorkingSet64` of 154.51 MB and the accepted shared `MEM_IMAGE` + `MEM_MAPPED` floor of 118.14 MB (76%). This supersedes the all-phase total-working-set-only gate and unresolved acceptance wording below for Release 1 only. Historical reports keep their original outcomes; no `GC.Collect` or working-set trimming is permitted.
+
 | Target | Source |
 |---|---|
 | Idle CPU under 1% of total logical-processor capacity, averaged over the observation window | `PRD.md` §12; `SCOPE.md` §0, §3; `ARCHITECTURE.md` §9; US-028; metric interpretation confirmed by the user through C1 on 2026-12-06 |
@@ -737,14 +739,14 @@ D-010 (recovery before hiding) and D-012 (taskbar-hiding safety) govern Section 
 
 ### 11.3 New testing decisions proposed for DECISIONS.md
 
-These are **not** in `DECISIONS.md` yet. The Chief Engineer should adopt or reject them. IDs are local until adopted.
+Except for the Release 1 TOD-04 gating adopted by D-017, these remain proposals for the Chief Engineer to adopt or reject. IDs are local until adopted.
 
 | ID | Question |
 |---|---|
 | TOD-01 | Is an approved "no-hide" configuration available for UI and integration testing (relating to `taskbar.hideNativeOnLaunch`)? Without one, full-application UI tests are H. |
 | TOD-02 | What approved method simulates an application crash for SAF-03 without adding unapproved production test hooks? |
 | TOD-03 | Pass tolerances: notch centering, flush edge, hit-region match, contrast, recovery time, accuracy of system metrics and the speed meter against a reference. |
-| TOD-04 | Partially resolved by user direction on 2026-12-06: CPU uses total logical-processor capacity; memory uses total process working set, with separate private metrics (7.1). Still open: memory acceptance statistic (mean versus peak) and normative process aggregation/scope; standard idle definition and observation window; acceptance coverage across process modes/helpers; frame-pacing method; startup start/end events; soak duration; and thresholds for startup, cleanup and monitoring overhead. Extends OD-003; metric clarification does not approve tools or unmeasured coverage. |
+| TOD-04 | Adopted for Release 1 CPU/memory gating by D-017 (2026-12-09): idle CPU <1% of total logical-processor capacity (0.026% max-free observed); steady-idle `WorkingSet64` <150 MB (133.14 MB); post-expand `PrivateWorkingSet` / `PrivateMemorySize64` each <150 MB (42.55 / 51.24 MB). Post-expand `WorkingSet64` 154.51 MB is retained with the accepted WinUI 3 / DirectX / .NET 10 shared `MEM_IMAGE` + `MEM_MAPPED` floor (118.14 MB, 76%); no `GC.Collect` or working-set trimming hacks. Remaining Release 2+ work: general memory statistic/aggregation and process/helper coverage, standard idle definition/observation window, frame-pacing method, startup start/end events, soak duration, and thresholds for startup, cleanup and monitoring overhead. Extends OD-003; no new tools or unmeasured coverage are approved. |
 | TOD-05 | What "normal daily use" means (session definition) and what "console errors" means in a WinUI desktop application (`SCOPE.md` §3, last item). |
 | TOD-06 | Expected behavior for every ⚑ item: second launch; launch when already running; first-run decline or close; focus after collapse and Escape; first-click behavior on outside-click; elevated windows; secure desktop and exclusive full-screen; multiple media sessions; newer `schemaVersion`; speed-meter scope, aggregation, and units. |
 | TOD-07 | DPI and resolution matrix: which cells are mandatory for acceptance; whether 175% and orientation are included. |
