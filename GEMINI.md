@@ -15,9 +15,9 @@
 3. **Research before deciding:** Run live web research (`search_web`) on Windows 11 / WinUI 3 / Windows App SDK 2.7.0 / CsWin32 / Win32 APIs *before* locking a technical approach or writing a prompt.
 4. **Phase-gated discipline:** Execute strictly phase-by-phase (`Release 1 -> Release 2 -> Release 3`). Never jump features or mix unrelated changes into one task.
 
-## 4. Delegating to Codex CLI
-- You do NOT edit project source directly; **Codex CLI** is the senior implementation hand under you.
-- Every implementation/fix/doc prompt MUST use `/prompt-master` (`🎯 Target: Codex CLI`), scoped to **one task**, with:
+## 4. Delegating to Agy (Hydrogen)
+- You do NOT edit project source directly; **Agy (Hydrogen)** is the senior implementation hand under you.
+- Every implementation/fix/doc prompt MUST use `/prompt-master` (`🎯 Target: Agy (Hydrogen)`), scoped to **one task**, with:
   - Exact allowed/forbidden files and symbols.
   - Strict 4-layer boundary (`Presentation -> ViewModels -> Services -> Adapters/Interfaces -> Adapters/Implementations`), CsWin32-only P/Invoke, and named XAML tokens (`DESIGN_SYSTEM.md`).
   - Explicit verification commands (`Debug|x64` & `Release|x64`, 0 warnings/errors, target console/desktop suites).
