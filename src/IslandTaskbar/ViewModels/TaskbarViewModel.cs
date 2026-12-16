@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
@@ -52,7 +54,16 @@ namespace IslandTaskbar.ViewModels
         private async Task InitializeCoreAsync(CancellationToken cancellationToken)
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-            await Task.WhenAll(_windows.InitializeAsync(linked.Token), _pins.InitializeAsync(linked.Token));
+            Task windowsInit = _windows.InitializeAsync(linked.Token);
+            Task pinsInit;
+            try { pinsInit = _pins.InitializeAsync(linked.Token); }
+            catch (Exception failure)
+            {
+                try { linked.Cancel(); }
+                catch (AggregateException) { }
+                pinsInit = Task.FromException(failure);
+            }
+            await Task.WhenAll(windowsInit, pinsInit);
             if (!_disposed) { ReconcileWindows(); ReconcilePins(); }
         }
 
@@ -269,26 +280,46 @@ namespace IslandTaskbar.ViewModels
             if (_disposal is not null) return new(_disposal);
             _disposed = true;
             _windows.Changed -= OnWindowsChanged; _pins.Changed -= OnPinsChanged;
-            _lifetime.Cancel();
-            _disposal = DisposeServicesAsync();
+            Exception? cancelFailure = null;
+            try { _lifetime.Cancel(); }
+            catch (Exception failure) { cancelFailure = failure; }
+            _disposal = DisposeServicesAsync(cancelFailure);
             return new(_disposal);
         }
 
-        private async Task DisposeServicesAsync()
+        private async Task DisposeServicesAsync(Exception? cancelFailure)
         {
+            List<Exception>? failures = null;
+            void Record(Exception failure) => (failures ??= new()).Add(failure);
+            if (cancelFailure is not null) Record(cancelFailure);
+
             if (_initialization is not null)
             {
                 try { await _initialization; }
                 catch (OperationCanceledException) { }
+                catch (Exception failure) { Record(failure); }
             }
-            if (_commandDrained is not null) await _commandDrained.Task;
-            if (_launchesDrained is not null) await _launchesDrained.Task;
-            try { await _applications.DisposeAsync(); }
-            finally
+            if (_commandDrained is not null)
             {
-                try { await _pins.DisposeAsync(); }
-                finally { _windows.Dispose(); _lifetime.Dispose(); }
+                try { await _commandDrained.Task; }
+                catch (Exception failure) { Record(failure); }
             }
+            if (_launchesDrained is not null)
+            {
+                try { await _launchesDrained.Task; }
+                catch (Exception failure) { Record(failure); }
+            }
+            try { await _applications.DisposeAsync(); }
+            catch (Exception failure) { Record(failure); }
+            try { await _pins.DisposeAsync(); }
+            catch (Exception failure) { Record(failure); }
+            try { _windows.Dispose(); }
+            catch (Exception failure) { Record(failure); }
+            try { _lifetime.Dispose(); }
+            catch (Exception failure) { Record(failure); }
+
+            if (failures is { Count: 1 }) ExceptionDispatchInfo.Capture(failures[0]).Throw();
+            if (failures is { Count: > 1 }) throw new AggregateException(failures);
         }
     }
 }

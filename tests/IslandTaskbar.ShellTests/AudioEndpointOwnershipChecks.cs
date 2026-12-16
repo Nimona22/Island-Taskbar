@@ -105,9 +105,9 @@ internal static class AudioEndpointOwnershipChecks
         check(activeCandidate.Releases == 1 && activePublications == 0 && !active.TryUse(activeCandidate, () => { }),
             "disposal during active binding releases candidate without publication or late callbacks");
 
-        // Synchronous initial bind and re-entrant post-publish disposal without deadlock
+        // Synchronous initial bind and cross-thread post-publish lock freedom + disposal without deadlock
         var syncOwned = new List<Endpoint>();
-        bool afterPublishSawCurrent = false;
+        bool afterPublishSawCurrentCrossThread = false;
         AudioEndpointOwner<Endpoint>? syncOwner = null;
         syncOwner = new AudioEndpointOwner<Endpoint>(() =>
         {
@@ -117,13 +117,23 @@ internal static class AudioEndpointOwnershipChecks
             return candidate;
         }, queue.Enqueue, _ => { }, () =>
         {
-            syncOwner!.UseCurrent(ep => afterPublishSawCurrent = ReferenceEquals(ep, syncOwned[1]));
-            syncOwner.Dispose();
+            var crossThreadLockProbe = Task.Run(() =>
+            {
+                bool sawCurrent = false;
+                syncOwner!.UseCurrent(ep => sawCurrent = ReferenceEquals(ep, syncOwned[1]));
+                return sawCurrent;
+            });
+            if (!crossThreadLockProbe.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new Exception("afterPublish cross-thread lock acquisition timed out");
+            }
+            afterPublishSawCurrentCrossThread = crossThreadLockProbe.GetAwaiter().GetResult();
+            syncOwner!.Dispose();
         });
         syncOwner.RequestSynchronously();
         check(syncOwned.Count == 2 && syncOwned[0].Releases == 1 && syncOwned[1].Releases == 1 &&
-            afterPublishSawCurrent && queue.Count == 0,
-            "synchronous request drains superseded candidate inline and runs afterPublish outside the lock");
+            afterPublishSawCurrentCrossThread && queue.Count == 0,
+            "synchronous request drains superseded candidate inline and runs afterPublish outside the owner lock");
 
         // Unexpected bind exception without a newer request does not retry and releases worker gate
         int faultAttempts = 0;
@@ -396,8 +406,10 @@ internal static class AudioEndpointOwnershipChecks
         // 5b. Scheduler throws after async worker has already claimed execution: running worker stays valid
         using var claimedBindEntered = new ManualResetEventSlim();
         using var claimedBindResume = new ManualResetEventSlim();
-        var claimedEndpoint = new Endpoint();
+        var claimedFirst = new Endpoint();
+        var claimedSecond = new Endpoint();
         var claimedPublished = new List<Endpoint?>();
+        int claimedScheduleCalls = 0;
         int claimedBinds = 0;
         int claimedActive = 0;
         int claimedMaxConcurrency = 0;
@@ -416,9 +428,9 @@ internal static class AudioEndpointOwnershipChecks
                 {
                     claimedBindEntered.Set();
                     if (!claimedBindResume.Wait(TimeSpan.FromSeconds(10))) throw new Exception("barrier timeout");
-                    return claimedEndpoint;
+                    return claimedFirst;
                 }
-                return new Endpoint();
+                return claimedSecond;
             }
             finally
             {
@@ -426,24 +438,45 @@ internal static class AudioEndpointOwnershipChecks
             }
         }, work =>
         {
-            claimedWorkerTask = Task.Run(work);
-            if (!claimedBindEntered.Wait(TimeSpan.FromSeconds(10))) throw new Exception("barrier timeout");
-            throw new InvalidOperationException("scheduler threw after worker claimed execution");
+            if (Interlocked.Increment(ref claimedScheduleCalls) == 1)
+            {
+                claimedWorkerTask = Task.Run(work);
+                if (!claimedBindEntered.Wait(TimeSpan.FromSeconds(10))) throw new Exception("barrier timeout");
+                throw new InvalidOperationException("scheduler threw after worker claimed execution");
+            }
+            _ = Task.Run(work);
         }, claimedPublished.Add);
 
         bool postClaimScheduleThrew = false;
-        try { claimedOwner.Request(); }
-        catch (InvalidOperationException) { postClaimScheduleThrew = true; }
-        claimedBindResume.Set();
+        try
+        {
+            try { claimedOwner.Request(); }
+            catch (InvalidOperationException) { postClaimScheduleThrew = true; }
+
+            // Issue a second Request() while the claimed worker is still blocked in _bind:
+            // without the _claimedWorker != token guard, this would re-invoke the scheduler and overlap binds.
+            claimedOwner.Request();
+            check(postClaimScheduleThrew && Volatile.Read(ref claimedScheduleCalls) == 1 &&
+                Volatile.Read(ref claimedMaxConcurrency) == 1,
+                "second Request while post-claim worker is blocked coalesces without re-invoking scheduler");
+        }
+        finally { claimedBindResume.Set(); }
+
         claimedWorkerTask!.GetAwaiter().GetResult();
         Endpoint? claimedCurrent = null;
         claimedOwner.UseCurrent(ep => claimedCurrent = ep);
-        check(postClaimScheduleThrew && claimedBinds == 1 && claimedMaxConcurrency == 1 &&
-            claimedPublished.Count == 1 && ReferenceEquals(claimedPublished[0], claimedEndpoint) &&
-            ReferenceEquals(claimedCurrent, claimedEndpoint) && claimedEndpoint.Releases == 0,
-            "scheduler exception after worker claimed execution does not invalidate running worker");
+        bool claimedSecondAccepted = false;
+        check(claimedBinds == 2 && claimedMaxConcurrency == 1 && claimedScheduleCalls == 1 &&
+            claimedFirst.Releases == 1 && claimedSecond.Releases == 0 &&
+            claimedPublished.Count == 1 && ReferenceEquals(claimedPublished[0], claimedSecond) &&
+            ReferenceEquals(claimedCurrent, claimedSecond) &&
+            !claimedOwner.TryUse(claimedFirst, () => { }) &&
+            claimedOwner.TryUse(claimedSecond, () => claimedSecondAccepted = true) &&
+            claimedSecondAccepted,
+            "scheduler exception after worker claimed execution keeps worker serialized, discards superseded candidate, and publishes second generation");
         claimedOwner.Dispose();
-        check(claimedEndpoint.Releases == 1, "post-claim endpoint released once on disposal");
+        check(claimedFirst.Releases == 1 && claimedSecond.Releases == 1,
+            "post-claim endpoints released exactly once on disposal");
 
         // 6. Scheduler enqueues Drain and throws before delegate enters; later request schedules a second worker
         using var validWorkerEntered = new ManualResetEventSlim();
@@ -596,6 +629,295 @@ internal static class AudioEndpointOwnershipChecks
             disposeFaultPublished.Count == 1 && beforeDisposeFault.Releases == 1 &&
             !usedAfterDisposeFault && !disposeFaultOwner.TryUse(beforeDisposeFault, () => { }),
             "disposal during faulting bind with pending request schedules no recovery bind and releases owned endpoint once");
+
+        // 8. Handoff scheduler failure: bind throws with pending newer request and finally-handoff scheduler also throws
+        using var handoffFaultEntered = new ManualResetEventSlim();
+        using var handoffFaultResume = new ManualResetEventSlim();
+        var handoffQueue = new ConcurrentQueue<Action>();
+        var handoffInitial = new Endpoint();
+        var handoffRecovered = new Endpoint();
+        var handoffPublished = new List<Endpoint?>();
+        int handoffScheduleCalls = 0;
+        int handoffBinds = 0;
+        using var handoffOwner = new AudioEndpointOwner<Endpoint>(() =>
+        {
+            int attempt = Interlocked.Increment(ref handoffBinds);
+            if (attempt == 1) return handoffInitial;
+            if (attempt == 2)
+            {
+                handoffFaultEntered.Set();
+                if (!handoffFaultResume.Wait(TimeSpan.FromSeconds(10))) throw new Exception("barrier timeout");
+                throw new InvalidOperationException("bind fault before handoff schedule failure");
+            }
+            return handoffRecovered;
+        }, work =>
+        {
+            int call = Interlocked.Increment(ref handoffScheduleCalls);
+            if (call == 3) throw new InvalidOperationException("handoff scheduler rejected replacement worker");
+            handoffQueue.Enqueue(work);
+        }, handoffPublished.Add);
+
+        handoffOwner.Request();
+        check(handoffQueue.TryDequeue(out var handoffFirstWork), "initial bind queued before handoff scheduler fault");
+        handoffFirstWork!();
+        check(handoffPublished.Count == 1 && ReferenceEquals(handoffPublished[0], handoffInitial) &&
+            handoffInitial.Releases == 0,
+            "initial endpoint published before handoff scheduler fault");
+
+        handoffOwner.Request();
+        check(handoffQueue.TryDequeue(out var handoffSecondWork), "faulting bind queued before handoff scheduler fault");
+        var handoffFaultTask = Task.Run(handoffSecondWork!);
+        try
+        {
+            check(handoffFaultEntered.Wait(TimeSpan.FromSeconds(10)), "faulting bind reaches barrier before handoff schedule failure");
+            handoffOwner.Request();
+            check(handoffQueue.IsEmpty && Volatile.Read(ref handoffScheduleCalls) == 2,
+                "newer request coalesces onto active faulting bind before handoff");
+        }
+        finally { handoffFaultResume.Set(); }
+
+        string? handoffExceptionMessage = null;
+        try { handoffFaultTask.GetAwaiter().GetResult(); }
+        catch (InvalidOperationException ex) { handoffExceptionMessage = ex.Message; }
+        check(handoffExceptionMessage == "handoff scheduler rejected replacement worker" &&
+            Volatile.Read(ref handoffScheduleCalls) == 3 &&
+            handoffQueue.IsEmpty && handoffInitial.Releases == 1,
+            "handoff scheduler exception propagates and clears active worker gate without leaking retired endpoint");
+
+        handoffOwner.Request();
+        bool handoffRecoveryQueued = handoffQueue.TryDequeue(out var handoffRecoveryWork);
+        check(Volatile.Read(ref handoffScheduleCalls) == 4 &&
+            handoffRecoveryQueued && handoffQueue.IsEmpty,
+            "owner recovers after finally-handoff scheduler failure and schedules later request");
+        handoffRecoveryWork!();
+        Endpoint? handoffCurrent = null;
+        handoffOwner.UseCurrent(ep => handoffCurrent = ep);
+        bool handoffRecoveredAccepted = false;
+        check(handoffBinds == 3 &&
+            handoffPublished.Count == 2 && ReferenceEquals(handoffPublished[1], handoffRecovered) &&
+            ReferenceEquals(handoffCurrent, handoffRecovered) &&
+            !handoffOwner.TryUse(handoffInitial, () => { }) &&
+            handoffOwner.TryUse(handoffRecovered, () => handoffRecoveredAccepted = true) &&
+            handoffRecoveredAccepted && handoffRecovered.Releases == 0,
+            "later request after handoff scheduler failure binds and publishes cleanly");
+        handoffOwner.Dispose();
+        check(handoffInitial.Releases == 1 && handoffRecovered.Releases == 1,
+            "handoff scheduler failure endpoints released exactly once on disposal");
+
+        // 9a. Inline scheduler + faulting bind without pending request
+        int inlineNoPendingBinds = 0;
+        int inlineNoPendingSchedules = 0;
+        var inlineNoPendingRecovered = new Endpoint();
+        var inlineNoPendingPublished = new List<Endpoint?>();
+        using var inlineNoPendingOwner = new AudioEndpointOwner<Endpoint>(() =>
+        {
+            if (++inlineNoPendingBinds == 1) throw new InvalidOperationException("inline faulting bind without pending request");
+            return inlineNoPendingRecovered;
+        }, work =>
+        {
+            inlineNoPendingSchedules++;
+            work();
+        }, inlineNoPendingPublished.Add);
+
+        bool inlineNoPendingThrew = false;
+        try { inlineNoPendingOwner.Request(); }
+        catch (InvalidOperationException) { inlineNoPendingThrew = true; }
+        check(inlineNoPendingThrew && inlineNoPendingBinds == 1 && inlineNoPendingSchedules == 1 &&
+            inlineNoPendingPublished.Count == 0,
+            "inline scheduler faulting bind without pending request propagates once without retrying");
+
+        inlineNoPendingOwner.Request();
+        Endpoint? inlineNoPendingCurrent = null;
+        inlineNoPendingOwner.UseCurrent(ep => inlineNoPendingCurrent = ep);
+        bool inlineNoPendingAccepted = false;
+        check(inlineNoPendingBinds == 2 && inlineNoPendingSchedules == 2 &&
+            inlineNoPendingPublished.Count == 1 && ReferenceEquals(inlineNoPendingPublished[0], inlineNoPendingRecovered) &&
+            ReferenceEquals(inlineNoPendingCurrent, inlineNoPendingRecovered) &&
+            inlineNoPendingOwner.TryUse(inlineNoPendingRecovered, () => inlineNoPendingAccepted = true) &&
+            inlineNoPendingAccepted && inlineNoPendingRecovered.Releases == 0,
+            "subsequent inline request succeeds after inline faulting bind without pending request");
+        inlineNoPendingOwner.Dispose();
+        check(inlineNoPendingRecovered.Releases == 1,
+            "inline faulting bind without pending request releases recovered endpoint once");
+
+        // 9b. Inline scheduler + faulting bind with newer request arriving during failing bind
+        using var inlinePendingEntered = new ManualResetEventSlim();
+        using var inlinePendingResume = new ManualResetEventSlim();
+        int inlinePendingBinds = 0;
+        int inlinePendingSchedules = 0;
+        var inlinePendingRecovered = new Endpoint();
+        var inlinePendingFollowUp = new Endpoint();
+        var inlinePendingPublished = new List<Endpoint?>();
+        using var inlinePendingOwner = new AudioEndpointOwner<Endpoint>(() =>
+        {
+            int attempt = Interlocked.Increment(ref inlinePendingBinds);
+            if (attempt == 1)
+            {
+                inlinePendingEntered.Set();
+                if (!inlinePendingResume.Wait(TimeSpan.FromSeconds(10))) throw new Exception("barrier timeout");
+                throw new InvalidOperationException("inline faulting bind with pending request");
+            }
+            return attempt == 2 ? inlinePendingRecovered : inlinePendingFollowUp;
+        }, work =>
+        {
+            Interlocked.Increment(ref inlinePendingSchedules);
+            work();
+        }, inlinePendingPublished.Add);
+
+        var inlinePendingTask = Task.Run(() => inlinePendingOwner.Request());
+        try
+        {
+            check(inlinePendingEntered.Wait(TimeSpan.FromSeconds(10)), "inline faulting bind reaches controlled barrier");
+            inlinePendingOwner.Request();
+            check(Volatile.Read(ref inlinePendingSchedules) == 1,
+                "newer request during blocked inline faulting bind coalesces without extra schedule");
+        }
+        finally { inlinePendingResume.Set(); }
+
+        bool inlinePendingThrew = false;
+        try { inlinePendingTask.GetAwaiter().GetResult(); }
+        catch (InvalidOperationException) { inlinePendingThrew = true; }
+        Endpoint? inlinePendingCurrent = null;
+        inlinePendingOwner.UseCurrent(ep => inlinePendingCurrent = ep);
+        bool inlinePendingAccepted = false;
+        check(inlinePendingThrew && inlinePendingBinds == 2 && inlinePendingSchedules == 2 &&
+            inlinePendingPublished.Count == 1 && ReferenceEquals(inlinePendingPublished[0], inlinePendingRecovered) &&
+            ReferenceEquals(inlinePendingCurrent, inlinePendingRecovered) &&
+            inlinePendingOwner.TryUse(inlinePendingRecovered, () => inlinePendingAccepted = true) &&
+            inlinePendingAccepted && inlinePendingRecovered.Releases == 0,
+            "inline faulting bind hands off pending newer request inline and preserves published state after unwinding");
+
+        inlinePendingOwner.Request();
+        Endpoint? inlinePendingAfterCurrent = null;
+        inlinePendingOwner.UseCurrent(ep => inlinePendingAfterCurrent = ep);
+        check(inlinePendingBinds == 3 && inlinePendingSchedules == 3 &&
+            inlinePendingRecovered.Releases == 1 && inlinePendingFollowUp.Releases == 0 &&
+            ReferenceEquals(inlinePendingAfterCurrent, inlinePendingFollowUp),
+            "subsequent request after inline faulting handoff binds cleanly without stuck worker gate");
+        inlinePendingOwner.Dispose();
+        check(inlinePendingRecovered.Releases == 1 && inlinePendingFollowUp.Releases == 1,
+            "inline faulting handoff endpoints released exactly once on disposal");
+
+        // 10. Idle orphan: orphaned delegate invoked after enqueue-then-throw and before any newer request
+        var idleOrphanQueue = new Queue<Action>();
+        bool idleOrphanThrow = true;
+        int idleOrphanBinds = 0;
+        var idleOrphanEndpoint = new Endpoint();
+        var idleOrphanPublished = new List<Endpoint?>();
+        using var idleOrphanOwner = new AudioEndpointOwner<Endpoint>(() =>
+        {
+            idleOrphanBinds++;
+            return idleOrphanEndpoint;
+        }, work =>
+        {
+            idleOrphanQueue.Enqueue(work);
+            if (idleOrphanThrow) throw new InvalidOperationException("enqueued idle orphan then threw");
+        }, idleOrphanPublished.Add);
+
+        bool idleOrphanThrew = false;
+        try { idleOrphanOwner.Request(); }
+        catch (InvalidOperationException) { idleOrphanThrew = true; }
+        check(idleOrphanThrew && idleOrphanQueue.Count == 1, "idle orphan scenario enqueues orphaned delegate then throws");
+
+        // Run orphaned delegate while owner is idle (_activeWorker == 0), before any newer Request().
+        idleOrphanQueue.Dequeue()();
+        check(idleOrphanBinds == 0 && idleOrphanPublished.Count == 0,
+            "orphaned delegate invoked while owner is idle performs zero binds");
+
+        idleOrphanThrow = false;
+        idleOrphanOwner.Request();
+        check(idleOrphanQueue.Count == 1, "subsequent request after idle orphan schedules one valid worker");
+        idleOrphanQueue.Dequeue()();
+        check(idleOrphanBinds == 1 && idleOrphanPublished.Count == 1 &&
+            ReferenceEquals(idleOrphanPublished[0], idleOrphanEndpoint) && idleOrphanEndpoint.Releases == 0,
+            "subsequent valid worker binds and publishes cleanly after idle orphan exited");
+        idleOrphanOwner.Dispose();
+        check(idleOrphanEndpoint.Releases == 1, "idle orphan recovery endpoint released once on disposal");
+
+        // 11. Post-completion duplicate: invoking a duplicate delegate after its valid worker completed
+        var postDupQueue = new Queue<Action>();
+        int postDupBinds = 0;
+        var postDupEndpoint = new Endpoint();
+        var postDupPublished = new List<Endpoint?>();
+        using var postDupOwner = new AudioEndpointOwner<Endpoint>(() =>
+        {
+            postDupBinds++;
+            return postDupEndpoint;
+        }, postDupQueue.Enqueue, postDupPublished.Add);
+
+        postDupOwner.Request();
+        var postDupWork = postDupQueue.Dequeue();
+        postDupWork();
+        check(postDupBinds == 1 && postDupPublished.Count == 1 &&
+            ReferenceEquals(postDupPublished[0], postDupEndpoint) && postDupEndpoint.Releases == 0,
+            "valid worker completes and publishes before post-completion duplicate invocation");
+
+        postDupWork();
+        Endpoint? postDupCurrent = null;
+        postDupOwner.UseCurrent(ep => postDupCurrent = ep);
+        bool postDupAccepted = false;
+        check(postDupBinds == 1 && postDupPublished.Count == 1 &&
+            ReferenceEquals(postDupCurrent, postDupEndpoint) &&
+            postDupOwner.TryUse(postDupEndpoint, () => postDupAccepted = true) &&
+            postDupAccepted && postDupEndpoint.Releases == 0,
+            "post-completion duplicate delegate performs zero additional binds and preserves current endpoint");
+        postDupOwner.Dispose();
+        check(postDupEndpoint.Releases == 1, "post-completion duplicate endpoint released once on disposal");
+
+        // 12. Synchronous request vs pending (unclaimed) async worker
+        var pendingSyncQueue = new Queue<Action>();
+        var pendingSyncEndpoints = new List<Endpoint>();
+        var pendingSyncPublished = new List<Endpoint?>();
+        int pendingSyncBinds = 0;
+        int pendingSyncActive = 0;
+        int pendingSyncMaxConcurrency = 0;
+        int requestedGenerationMarker = 1;
+        int boundGenerationMarker = 0;
+        using var pendingSyncOwner = new AudioEndpointOwner<Endpoint>(() =>
+        {
+            int now = Interlocked.Increment(ref pendingSyncActive);
+            int prevMax;
+            while (now > (prevMax = Volatile.Read(ref pendingSyncMaxConcurrency)))
+            {
+                Interlocked.CompareExchange(ref pendingSyncMaxConcurrency, now, prevMax);
+            }
+            try
+            {
+                Interlocked.Increment(ref pendingSyncBinds);
+                boundGenerationMarker = Volatile.Read(ref requestedGenerationMarker);
+                var candidate = new Endpoint();
+                pendingSyncEndpoints.Add(candidate);
+                return candidate;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref pendingSyncActive);
+            }
+        }, pendingSyncQueue.Enqueue, pendingSyncPublished.Add);
+
+        pendingSyncOwner.Request();
+        check(pendingSyncQueue.Count == 1 && pendingSyncBinds == 0,
+            "async worker is queued without executing before RequestSynchronously");
+
+        Volatile.Write(ref requestedGenerationMarker, 2);
+        pendingSyncOwner.RequestSynchronously();
+        check(pendingSyncBinds == 0 && pendingSyncQueue.Count == 1 && pendingSyncPublished.Count == 0,
+            "RequestSynchronously coalesces onto pending unclaimed async worker without inline bind or extra worker");
+
+        pendingSyncQueue.Dequeue()();
+        Endpoint? pendingSyncCurrent = null;
+        pendingSyncOwner.UseCurrent(ep => pendingSyncCurrent = ep);
+        bool pendingSyncAccepted = false;
+        check(pendingSyncBinds == 1 && pendingSyncMaxConcurrency == 1 && boundGenerationMarker == 2 &&
+            pendingSyncEndpoints.Count == 1 && pendingSyncEndpoints[0].Releases == 0 &&
+            pendingSyncPublished.Count == 1 && ReferenceEquals(pendingSyncPublished[0], pendingSyncEndpoints[0]) &&
+            ReferenceEquals(pendingSyncCurrent, pendingSyncEndpoints[0]) &&
+            pendingSyncOwner.TryUse(pendingSyncEndpoints[0], () => pendingSyncAccepted = true) &&
+            pendingSyncAccepted,
+            "queued async worker binds newest RequestSynchronously generation with zero overlap");
+        pendingSyncOwner.Dispose();
+        check(pendingSyncEndpoints[0].Releases == 1,
+            "pending-worker synchronous collision endpoint released once on disposal");
     }
 
     private sealed class Endpoint : IDisposable
