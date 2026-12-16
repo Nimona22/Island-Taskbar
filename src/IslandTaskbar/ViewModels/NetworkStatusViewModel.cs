@@ -12,15 +12,16 @@ namespace IslandTaskbar.ViewModels
     /// <summary>UI state for the inline US-016 network status button and Windows settings handoff.</summary>
     internal sealed class NetworkStatusViewModel : INotifyPropertyChanged, IDisposable
     {
-        private const string WifiFullGlyph = "";
-        private const string WifiOneBarGlyph = "";
-        private const string WifiTwoBarsGlyph = "";
-        private const string WifiThreeBarsGlyph = "";
-        private const string WifiFourBarsGlyph = "";
-        private const string EthernetGlyph = "";
-        private const string LimitedGlyph = "";
-        private const string OfflineGlyph = "";
-        private const string NetworkGlyph = "";
+        private const string WifiFullGlyph = "\uE870";
+        private const string WifiOneBarGlyph = "\uE86C";
+        private const string WifiTwoBarsGlyph = "\uE86D";
+        private const string WifiThreeBarsGlyph = "\uE86E";
+        private const string WifiFourBarsGlyph = "\uE86F";
+        private const string EthernetGlyph = "\uE839";
+        private const string LimitedGlyph = "\uE7BA";
+        private const string OfflineGlyph = "\uE783";
+        private const string CellularGlyph = "\uE968";
+        private const string NetworkGlyph = "\uE774";
 
         private readonly NetworkStatusService _service;
         private readonly Action<Action> _dispatcher;
@@ -126,7 +127,7 @@ namespace IslandTaskbar.ViewModels
                     _ => OfflineGlyph
                 },
                 NetworkTransportKind.Ethernet => EthernetGlyph,
-                NetworkTransportKind.Cellular => WifiFullGlyph,
+                NetworkTransportKind.Cellular => CellularGlyph,
                 _ => NetworkGlyph
             };
         }

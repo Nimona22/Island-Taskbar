@@ -9,6 +9,7 @@ internal static class AudioChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        AudioEndpointOwnershipChecks.Run(check);
         var adapter = new FakeAudioService(new AudioSnapshot(true, 0.45f, false));
         var service = new AudioService(adapter);
         var queue = new Queue<Action>();

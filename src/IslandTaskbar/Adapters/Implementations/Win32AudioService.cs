@@ -36,26 +36,25 @@ namespace IslandTaskbar.Adapters.Implementations
         private static readonly AudioComWrappers ComWrapper = new();
 
         private readonly object _gate = new();
+        private readonly AudioEndpointOwner<BoundEndpoint> _endpointOwner;
         private IMMDeviceEnumerator* _enumerator;
-        private IAudioEndpointVolume* _endpointVolume;
-        private IAudioEndpointVolumeCallback* _volumeCallbackPtr;
         private IMMNotificationClient* _notificationClientPtr;
-        private AudioComCallback? _callback;
+        private NotificationClientCallback? _notificationCallback;
         private AudioSnapshot _current = AudioSnapshot.Unavailable;
+        private bool _publishChanged;
         private bool _disposed;
 
         public Win32AudioService()
         {
+            _endpointOwner = new AudioEndpointOwner<BoundEndpoint>(
+                BindDefaultEndpoint,
+                static work => ThreadPool.QueueUserWorkItem(static state => ((Action)state!)(), work),
+                OnEndpointPublished,
+                NotifyAfterPublish);
             Initialize();
         }
 
-        public AudioSnapshot Current
-        {
-            get
-            {
-                lock (_gate) return _current;
-            }
-        }
+        public AudioSnapshot Current => Volatile.Read(ref _current);
 
         public event EventHandler? Changed;
 
@@ -124,8 +123,8 @@ namespace IslandTaskbar.Adapters.Implementations
         {
             IMMDeviceEnumerator* enumerator = null;
             nint unknown = 0;
-            IAudioEndpointVolumeCallback* volumeCallback = null;
             IMMNotificationClient* notificationClient = null;
+            NotificationClientCallback? notificationCallback = null;
             try
             {
                 HRESULT hr = MMDeviceEnumerator.CreateInstance(out enumerator);
@@ -135,16 +134,8 @@ namespace IslandTaskbar.Adapters.Implementations
                     return;
                 }
 
-                var callback = new AudioComCallback(this);
-                unknown = ComWrapper.GetOrCreateComInterfaceForObject(callback, CreateComInterfaceFlags.None);
-
-                Guid volIid = typeof(IAudioEndpointVolumeCallback).GUID;
-                if (Marshal.QueryInterface(unknown, in volIid, out nint volPtr) != 0)
-                {
-                    SetUnavailable();
-                    return;
-                }
-                volumeCallback = (IAudioEndpointVolumeCallback*)volPtr;
+                notificationCallback = new NotificationClientCallback(this);
+                unknown = ComWrapper.GetOrCreateComInterfaceForObject(notificationCallback, CreateComInterfaceFlags.None);
 
                 Guid mmIid = typeof(IMMNotificationClient).GUID;
                 if (Marshal.QueryInterface(unknown, in mmIid, out nint mmPtr) != 0)
@@ -163,19 +154,19 @@ namespace IslandTaskbar.Adapters.Implementations
                 {
                     if (_disposed)
                     {
-                        enumerator->UnregisterEndpointNotificationCallback(notificationClient);
+                        try { enumerator->UnregisterEndpointNotificationCallback(notificationClient); }
+                        catch (COMException) { }
+                        notificationCallback.Detach();
                         return;
                     }
                     _enumerator = enumerator;
-                    _volumeCallbackPtr = volumeCallback;
                     _notificationClientPtr = notificationClient;
-                    _callback = callback;
+                    _notificationCallback = notificationCallback;
                     enumerator = null;
-                    volumeCallback = null;
                     notificationClient = null;
                 }
 
-                RebindDefaultEndpoint();
+                _endpointOwner.RequestSynchronously();
             }
             catch (Exception error) when (error is COMException or NotSupportedException or InvalidCastException)
             {
@@ -185,117 +176,130 @@ namespace IslandTaskbar.Adapters.Implementations
             finally
             {
                 if (unknown != 0) Marshal.Release(unknown);
-                if (volumeCallback is not null) volumeCallback->Release();
-                if (notificationClient is not null) notificationClient->Release();
+                if (notificationClient is not null)
+                {
+                    notificationCallback?.Detach();
+                    notificationClient->Release();
+                }
                 if (enumerator is not null) enumerator->Release();
             }
         }
 
-        private void RebindDefaultEndpoint()
+        private BoundEndpoint? BindDefaultEndpoint()
         {
             IMMDeviceEnumerator* enumerator = null;
-            IAudioEndpointVolumeCallback* volumeCallback = null;
-            IAudioEndpointVolume* previousVolume = null;
-
             lock (_gate)
             {
-                if (_disposed || _enumerator is null || _volumeCallbackPtr is null) return;
+                if (_disposed || _enumerator is null) return null;
                 enumerator = _enumerator;
                 enumerator->AddRef();
-                volumeCallback = _volumeCallbackPtr;
-                volumeCallback->AddRef();
-                previousVolume = _endpointVolume;
-                _endpointVolume = null;
-            }
-
-            if (previousVolume is not null)
-            {
-                try { previousVolume->UnregisterControlChangeNotify(volumeCallback); }
-                catch (COMException) { }
-                finally { previousVolume->Release(); }
             }
 
             IMMDevice* device = null;
             IAudioEndpointVolume* nextVolume = null;
-            AudioSnapshot nextSnapshot = AudioSnapshot.Unavailable;
+            nint unknown = 0;
+            IAudioEndpointVolumeCallback* volumeCallbackPtr = null;
+            EndpointVolumeCallback? volumeCallback = null;
+            bool registered = false;
 
             try
             {
                 enumerator->GetDefaultAudioEndpoint(EDataFlow.eRender, ERole.eConsole, &device);
-                if (device is not null)
+                if (device is null) return null;
+
+                Guid iid = typeof(IAudioEndpointVolume).GUID;
+                void* rawVolume = null;
+                device->Activate(&iid, CLSCTX.CLSCTX_INPROC_SERVER, null, &rawVolume);
+                nextVolume = (IAudioEndpointVolume*)rawVolume;
+                if (nextVolume is null) return null;
+
+                volumeCallback = new EndpointVolumeCallback(this);
+                unknown = ComWrapper.GetOrCreateComInterfaceForObject(volumeCallback, CreateComInterfaceFlags.None);
+                Guid volIid = typeof(IAudioEndpointVolumeCallback).GUID;
+                if (Marshal.QueryInterface(unknown, in volIid, out nint volPtr) != 0)
                 {
-                    Guid iid = typeof(IAudioEndpointVolume).GUID;
-                    void* rawVolume = null;
-                    device->Activate(&iid, CLSCTX.CLSCTX_INPROC_SERVER, null, &rawVolume);
-                    nextVolume = (IAudioEndpointVolume*)rawVolume;
-                    if (nextVolume is not null)
-                    {
-                        nextVolume->RegisterControlChangeNotify(volumeCallback);
-                        float level = 0f;
-                        nextVolume->GetMasterVolumeLevelScalar(&level);
-                        BOOL muted = default;
-                        nextVolume->GetMute(&muted);
-                        nextSnapshot = new AudioSnapshot(true, Math.Clamp(level, 0f, 1f), muted != 0);
-                    }
+                    return null;
                 }
+                volumeCallbackPtr = (IAudioEndpointVolumeCallback*)volPtr;
+                Marshal.Release(unknown);
+                unknown = 0;
+
+                nextVolume->RegisterControlChangeNotify(volumeCallbackPtr);
+                registered = true;
+
+                float level = 0f;
+                nextVolume->GetMasterVolumeLevelScalar(&level);
+                BOOL muted = default;
+                nextVolume->GetMute(&muted);
+
+                var snapshot = new AudioSnapshot(true, Math.Clamp(level, 0f, 1f), muted != 0);
+                var bound = new BoundEndpoint(nextVolume, volumeCallbackPtr, volumeCallback, snapshot);
+                volumeCallback.Attach(bound);
+                nextVolume = null;
+                volumeCallbackPtr = null;
+                registered = false;
+                return bound;
             }
             catch (COMException error) when (error.HResult == ErrorNotFoundHResult)
             {
-                nextSnapshot = AudioSnapshot.Unavailable;
+                return null;
             }
             catch (COMException error)
             {
                 Trace.TraceWarning($"Core Audio endpoint bind failed (0x{error.HResult:X8}): {error.Message}");
-                nextSnapshot = AudioSnapshot.Unavailable;
-                if (nextVolume is not null)
-                {
-                    try { nextVolume->UnregisterControlChangeNotify(volumeCallback); }
-                    catch (COMException) { }
-                    nextVolume->Release();
-                    nextVolume = null;
-                }
+                return null;
             }
             finally
             {
+                if (unknown != 0) Marshal.Release(unknown);
+                if (nextVolume is not null)
+                {
+                    if (registered && volumeCallbackPtr is not null)
+                    {
+                        try { nextVolume->UnregisterControlChangeNotify(volumeCallbackPtr); }
+                        catch (COMException) { }
+                    }
+                    nextVolume->Release();
+                }
+                if (volumeCallbackPtr is not null)
+                {
+                    volumeCallback?.Detach();
+                    volumeCallbackPtr->Release();
+                }
                 if (device is not null) device->Release();
                 enumerator->Release();
             }
+        }
 
-            bool changed = false;
-            lock (_gate)
+        private void OnEndpointPublished(BoundEndpoint? endpoint)
+        {
+            AudioSnapshot next = endpoint?.InitialSnapshot ?? AudioSnapshot.Unavailable;
+            if (Volatile.Read(ref _current) != next)
             {
-                if (_disposed)
-                {
-                    if (nextVolume is not null)
-                    {
-                        try { nextVolume->UnregisterControlChangeNotify(volumeCallback); }
-                        catch (COMException) { }
-                        nextVolume->Release();
-                    }
-                    volumeCallback->Release();
-                    return;
-                }
-
-                _endpointVolume = nextVolume;
-                if (_current != nextSnapshot)
-                {
-                    _current = nextSnapshot;
-                    changed = true;
-                }
+                Volatile.Write(ref _current, next);
+                _publishChanged = true;
             }
+            else
+            {
+                _publishChanged = false;
+            }
+        }
 
-            volumeCallback->Release();
-            if (changed) Changed?.Invoke(this, EventArgs.Empty);
+        private void NotifyAfterPublish()
+        {
+            if (!_publishChanged) return;
+            _publishChanged = false;
+            if (!Volatile.Read(ref _disposed))
+            {
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
         }
 
         private IAudioEndpointVolume* AcquireEndpointVolume()
         {
-            lock (_gate)
-            {
-                if (_disposed || _endpointVolume is null) return null;
-                _endpointVolume->AddRef();
-                return _endpointVolume;
-            }
+            IAudioEndpointVolume* volume = null;
+            _endpointOwner.UseCurrent(binding => volume = binding.AcquireVolume());
+            return volume;
         }
 
         private void HandleEndpointComFailure(string operation, COMException error)
@@ -303,7 +307,7 @@ namespace IslandTaskbar.Adapters.Implementations
             Trace.TraceWarning($"Core Audio {operation} failed (0x{error.HResult:X8}): {error.Message}");
             if (!Volatile.Read(ref _disposed))
             {
-                ThreadPool.QueueUserWorkItem(static state => ((Win32AudioService)state!).RebindDefaultEndpoint(), this);
+                _endpointOwner.Request();
             }
         }
 
@@ -313,29 +317,31 @@ namespace IslandTaskbar.Adapters.Implementations
             lock (_gate)
             {
                 if (_disposed) return;
-                if (_current != AudioSnapshot.Unavailable)
+                if (Volatile.Read(ref _current) != AudioSnapshot.Unavailable)
                 {
-                    _current = AudioSnapshot.Unavailable;
+                    Volatile.Write(ref _current, AudioSnapshot.Unavailable);
                     changed = true;
                 }
             }
             if (changed) Changed?.Invoke(this, EventArgs.Empty);
         }
 
-        private void OnEndpointVolumeNotify(float level, bool muted)
+        private void OnEndpointVolumeNotify(BoundEndpoint binding, float level, bool muted)
         {
             bool changed = false;
-            lock (_gate)
+            _endpointOwner.TryUse(binding, () =>
             {
-                if (_disposed || _endpointVolume is null) return;
                 var next = new AudioSnapshot(true, Math.Clamp(level, 0f, 1f), muted);
-                if (_current != next)
+                if (Volatile.Read(ref _current) != next)
                 {
-                    _current = next;
+                    Volatile.Write(ref _current, next);
                     changed = true;
                 }
+            });
+            if (changed && !Volatile.Read(ref _disposed))
+            {
+                Changed?.Invoke(this, EventArgs.Empty);
             }
-            if (changed) Changed?.Invoke(this, EventArgs.Empty);
         }
 
         private void OnDefaultDeviceChanged(EDataFlow flow, ERole role)
@@ -343,17 +349,15 @@ namespace IslandTaskbar.Adapters.Implementations
             if (flow != EDataFlow.eRender || role != ERole.eConsole) return;
             if (!Volatile.Read(ref _disposed))
             {
-                ThreadPool.QueueUserWorkItem(static state => ((Win32AudioService)state!).RebindDefaultEndpoint(), this);
+                _endpointOwner.Request();
             }
         }
 
         public void Dispose()
         {
             IMMDeviceEnumerator* enumerator;
-            IAudioEndpointVolume* endpointVolume;
-            IAudioEndpointVolumeCallback* volumeCallback;
             IMMNotificationClient* notificationClient;
-            AudioComCallback? callback;
+            NotificationClientCallback? notificationCallback;
 
             lock (_gate)
             {
@@ -362,28 +366,15 @@ namespace IslandTaskbar.Adapters.Implementations
                 Changed = null;
                 enumerator = _enumerator;
                 _enumerator = null;
-                endpointVolume = _endpointVolume;
-                _endpointVolume = null;
-                volumeCallback = _volumeCallbackPtr;
-                _volumeCallbackPtr = null;
                 notificationClient = _notificationClientPtr;
                 _notificationClientPtr = null;
-                callback = _callback;
-                _callback = null;
-                _current = AudioSnapshot.Unavailable;
+                notificationCallback = _notificationCallback;
+                _notificationCallback = null;
             }
 
-            callback?.Detach();
-
-            if (endpointVolume is not null)
-            {
-                if (volumeCallback is not null)
-                {
-                    try { endpointVolume->UnregisterControlChangeNotify(volumeCallback); }
-                    catch (COMException) { }
-                }
-                endpointVolume->Release();
-            }
+            notificationCallback?.Detach();
+            _endpointOwner.Dispose();
+            Volatile.Write(ref _current, AudioSnapshot.Unavailable);
 
             if (enumerator is not null)
             {
@@ -395,30 +386,104 @@ namespace IslandTaskbar.Adapters.Implementations
                 enumerator->Release();
             }
 
-            if (volumeCallback is not null) volumeCallback->Release();
             if (notificationClient is not null) notificationClient->Release();
         }
 
-        private sealed class AudioComCallback : IAudioEndpointVolumeCallback.Interface, IMMNotificationClient.Interface
+        private sealed class BoundEndpoint : IDisposable
+        {
+            private IAudioEndpointVolume* _volume;
+            private IAudioEndpointVolumeCallback* _callbackPtr;
+            private EndpointVolumeCallback? _callback;
+            private int _disposed;
+
+            public BoundEndpoint(
+                IAudioEndpointVolume* volume,
+                IAudioEndpointVolumeCallback* callbackPtr,
+                EndpointVolumeCallback callback,
+                AudioSnapshot initialSnapshot)
+            {
+                _volume = volume;
+                _callbackPtr = callbackPtr;
+                _callback = callback;
+                InitialSnapshot = initialSnapshot;
+            }
+
+            public AudioSnapshot InitialSnapshot { get; }
+
+            public IAudioEndpointVolume* AcquireVolume()
+            {
+                if (Volatile.Read(ref _disposed) != 0 || _volume is null) return null;
+                _volume->AddRef();
+                return _volume;
+            }
+
+            public void Dispose()
+            {
+                if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+
+                var callback = _callback;
+                _callback = null;
+                callback?.Detach();
+
+                var volume = _volume;
+                _volume = null;
+                var callbackPtr = _callbackPtr;
+                _callbackPtr = null;
+
+                if (volume is not null)
+                {
+                    if (callbackPtr is not null)
+                    {
+                        try { volume->UnregisterControlChangeNotify(callbackPtr); }
+                        catch (COMException) { }
+                    }
+                    volume->Release();
+                }
+
+                if (callbackPtr is not null) callbackPtr->Release();
+            }
+        }
+
+        private sealed class EndpointVolumeCallback : IAudioEndpointVolumeCallback.Interface
+        {
+            private Win32AudioService? _owner;
+            private BoundEndpoint? _binding;
+
+            public EndpointVolumeCallback(Win32AudioService owner)
+            {
+                _owner = owner;
+            }
+
+            public void Attach(BoundEndpoint binding) => Volatile.Write(ref _binding, binding);
+
+            public void Detach()
+            {
+                Interlocked.Exchange(ref _owner, null);
+                Interlocked.Exchange(ref _binding, null);
+            }
+
+            public HRESULT OnNotify(AUDIO_VOLUME_NOTIFICATION_DATA* pNotify)
+            {
+                var owner = Volatile.Read(ref _owner);
+                var binding = Volatile.Read(ref _binding);
+                if (owner is not null && binding is not null && pNotify is not null)
+                {
+                    owner.OnEndpointVolumeNotify(binding, pNotify->fMasterVolume, pNotify->bMuted != 0);
+                }
+                return default;
+            }
+        }
+
+        private sealed class NotificationClientCallback : IMMNotificationClient.Interface
         {
             private Win32AudioService? _owner;
 
-            public AudioComCallback(Win32AudioService owner)
+            public NotificationClientCallback(Win32AudioService owner)
             {
                 _owner = owner;
             }
 
             public void Detach() => Interlocked.Exchange(ref _owner, null);
-
-            public HRESULT OnNotify(AUDIO_VOLUME_NOTIFICATION_DATA* pNotify)
-            {
-                var owner = Volatile.Read(ref _owner);
-                if (owner is not null && pNotify is not null)
-                {
-                    owner.OnEndpointVolumeNotify(pNotify->fMasterVolume, pNotify->bMuted != 0);
-                }
-                return default;
-            }
 
             public HRESULT OnDeviceStateChanged(PCWSTR pwstrDeviceId, DEVICE_STATE dwNewState) => default;
             public HRESULT OnDeviceAdded(PCWSTR pwstrDeviceId) => default;
@@ -435,12 +500,13 @@ namespace IslandTaskbar.Adapters.Implementations
 
         private sealed class AudioComWrappers : ComWrappers
         {
-            private static readonly ComInterfaceEntry* Entries = CreateEntries();
+            private static readonly ComInterfaceEntry* VolumeEntries = CreateVolumeEntries();
+            private static readonly ComInterfaceEntry* NotificationEntries = CreateNotificationEntries();
 
-            private static ComInterfaceEntry* CreateEntries()
+            private static ComInterfaceEntry* CreateVolumeEntries()
             {
                 var entries = (ComInterfaceEntry*)RuntimeHelpers.AllocateTypeAssociatedMemory(
-                    typeof(AudioComWrappers), sizeof(ComInterfaceEntry) * 2);
+                    typeof(AudioComWrappers), sizeof(ComInterfaceEntry));
 
                 var volumeVtbl = (IAudioEndpointVolumeCallback.Vtbl*)RuntimeHelpers.AllocateTypeAssociatedMemory(
                     typeof(AudioComWrappers), sizeof(IAudioEndpointVolumeCallback.Vtbl));
@@ -453,12 +519,20 @@ namespace IslandTaskbar.Adapters.Implementations
                     Vtable = (nint)volumeVtbl
                 };
 
+                return entries;
+            }
+
+            private static ComInterfaceEntry* CreateNotificationEntries()
+            {
+                var entries = (ComInterfaceEntry*)RuntimeHelpers.AllocateTypeAssociatedMemory(
+                    typeof(AudioComWrappers), sizeof(ComInterfaceEntry));
+
                 var notificationVtbl = (IMMNotificationClient.Vtbl*)RuntimeHelpers.AllocateTypeAssociatedMemory(
                     typeof(AudioComWrappers), sizeof(IMMNotificationClient.Vtbl));
                 ComHelpers.PopulateIUnknown<IMMNotificationClient>(
                     (Windows.Win32.System.Com.IUnknown.Vtbl*)notificationVtbl);
                 IMMNotificationClient.PopulateVTable(notificationVtbl);
-                entries[1] = new ComInterfaceEntry
+                entries[0] = new ComInterfaceEntry
                 {
                     IID = typeof(IMMNotificationClient).GUID,
                     Vtable = (nint)notificationVtbl
@@ -469,10 +543,15 @@ namespace IslandTaskbar.Adapters.Implementations
 
             protected override ComInterfaceEntry* ComputeVtables(object obj, CreateComInterfaceFlags flags, out int count)
             {
-                if (obj is AudioComCallback)
+                if (obj is EndpointVolumeCallback)
                 {
-                    count = 2;
-                    return Entries;
+                    count = 1;
+                    return VolumeEntries;
+                }
+                if (obj is NotificationClientCallback)
+                {
+                    count = 1;
+                    return NotificationEntries;
                 }
                 count = 0;
                 return null;

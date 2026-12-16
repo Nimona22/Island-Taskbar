@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/AudioEndpointOwner.cs" Link="AudioEndpointOwner.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/ContrastPalette.cs" Link="ContrastPalette.cs" />
     <Compile Include="../../src/IslandTaskbar/Presentation/Backdrops/BackdropLifetime.cs" Link="BackdropLifetime.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/HighContrastCoordinator.cs" Link="HighContrastCoordinator.cs" />
