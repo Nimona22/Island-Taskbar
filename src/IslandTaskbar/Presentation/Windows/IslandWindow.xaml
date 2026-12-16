@@ -391,23 +391,43 @@
                                Foreground="{StaticResource Music.Text.Secondary}"
                                AutomationProperties.AccessibilityView="Raw" />
                 </Grid>
-                <!-- US-012 / DESIGN_SYSTEM section 5: existing typography/spacing tokens and tabular digits. -->
-                <controls:ClockControl x:Name="TaskbarClock" Grid.Row="7" Grid.Column="1"
-                        Margin="{StaticResource Taskbar.Item.Margin}" HorizontalContentAlignment="Stretch"
-                        IsTabStop="True" UseSystemFocusVisuals="True"
-                        AutomationProperties.AutomationId="TaskbarClock"
-                        AutomationProperties.Name="{x:Bind ClockState.AccessibleName, Mode=OneWay}"
-                        ToolTipService.ToolTip="{x:Bind ClockState.AccessibleName, Mode=OneWay}">
-                    <StackPanel Spacing="{StaticResource Space.Micro}">
-                        <TextBlock x:Name="ClockTimeText" Text="{x:Bind ClockState.TimeText, Mode=OneWay}" TextAlignment="Right" HorizontalAlignment="Right"
-                                   Style="{StaticResource Type.ControlLabel}" Typography.NumeralAlignment="Tabular"
-                                   Foreground="{StaticResource Music.Text.Primary}" TextWrapping="Wrap"
-                                   AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock x:Name="ClockDateText" Text="{x:Bind ClockState.DateText, Mode=OneWay}" TextAlignment="Right" HorizontalAlignment="Right"
-                                   Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Secondary}"
-                                   TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-                    </StackPanel>
-                </controls:ClockControl>
+                <!-- US-016: network status handoff immediately left of the clock on the row-7 footer. -->
+                <StackPanel Grid.Row="7" Grid.Column="1" Orientation="Horizontal"
+                            Spacing="{StaticResource Space.Compact}"
+                            Margin="{StaticResource Taskbar.Item.Margin}"
+                            HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="NetworkStatusButton" Style="{StaticResource PrototypeMusicIconButton}"
+                            Width="{StaticResource Taskbar.Volume.MuteSize}"
+                            Height="{StaticResource Taskbar.Volume.MuteSize}"
+                            VerticalAlignment="Center" UseSystemFocusVisuals="True"
+                            AutomationProperties.AutomationId="TaskbarNetworkStatus"
+                            AutomationProperties.Name="{x:Bind NetworkState.AccessibleName, Mode=OneWay}"
+                            IsEnabled="{x:Bind NetworkState.CanOpenSettings, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind NetworkState.TooltipText, Mode=OneWay}"
+                            Click="OnNetworkStatusClick">
+                        <FontIcon FontFamily="Segoe Fluent Icons"
+                                  Glyph="{x:Bind NetworkState.Glyph, Mode=OneWay}"
+                                  FontSize="{StaticResource Taskbar.Volume.IconSize}"
+                                  IsTextScaleFactorEnabled="False" />
+                    </Button>
+                    <!-- US-012 / DESIGN_SYSTEM section 5: existing typography/spacing tokens and tabular digits. -->
+                    <controls:ClockControl x:Name="TaskbarClock"
+                            HorizontalContentAlignment="Stretch"
+                            IsTabStop="True" UseSystemFocusVisuals="True"
+                            AutomationProperties.AutomationId="TaskbarClock"
+                            AutomationProperties.Name="{x:Bind ClockState.AccessibleName, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind ClockState.AccessibleName, Mode=OneWay}">
+                        <StackPanel Spacing="{StaticResource Space.Micro}">
+                            <TextBlock x:Name="ClockTimeText" Text="{x:Bind ClockState.TimeText, Mode=OneWay}" TextAlignment="Right" HorizontalAlignment="Right"
+                                       Style="{StaticResource Type.ControlLabel}" Typography.NumeralAlignment="Tabular"
+                                       Foreground="{StaticResource Music.Text.Primary}" TextWrapping="Wrap"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Name="ClockDateText" Text="{x:Bind ClockState.DateText, Mode=OneWay}" TextAlignment="Right" HorizontalAlignment="Right"
+                                       Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Secondary}"
+                                       TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                        </StackPanel>
+                    </controls:ClockControl>
+                </StackPanel>
             </Grid>
             </ScrollViewer>
         </Grid>

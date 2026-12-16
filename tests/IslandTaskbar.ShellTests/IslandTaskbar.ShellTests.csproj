@@ -28,6 +28,10 @@
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IAudioService.cs" Link="IAudioService.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/AudioService.cs" Link="AudioService.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/AudioViewModel.cs" Link="AudioViewModel.cs" />
+    <Compile Include="../../src/IslandTaskbar/Models/NetworkSnapshot.cs" Link="NetworkSnapshot.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/INetworkStatusService.cs" Link="INetworkStatusService.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/NetworkStatusService.cs" Link="NetworkStatusService.cs" />
+    <Compile Include="../../src/IslandTaskbar/ViewModels/NetworkStatusViewModel.cs" Link="NetworkStatusViewModel.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/ISystemClock.cs" Link="ISystemClock.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/ClockService.cs" Link="ClockService.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/ClockViewModel.cs" Link="ClockViewModel.cs" />

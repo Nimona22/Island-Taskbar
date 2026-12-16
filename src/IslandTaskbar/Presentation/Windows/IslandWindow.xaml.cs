@@ -103,6 +103,7 @@ namespace IslandTaskbar.Presentation.Windows
         internal ShellExperienceViewModel ShellState { get; }
         internal AudioViewModel AudioState { get; }
         internal ClockViewModel ClockState { get; }
+        internal NetworkStatusViewModel NetworkState { get; }
         internal SettingsViewModel SettingsState { get; }
         internal IslandViewModel IslandState { get; }
         internal nint NativeWindowHandle => _windowHandle;
@@ -110,7 +111,8 @@ namespace IslandTaskbar.Presentation.Windows
         internal bool UsesOpaqueAppearance => _useOpaqueAppearance;
 
         internal IslandWindow(MusicPrototypeViewModel musicState, TaskbarViewModel taskbarState, IslandViewModel islandState,
-            ShellExperienceViewModel shellState, AudioViewModel audioState, ClockViewModel clockState, SettingsViewModel settingsState,
+            ShellExperienceViewModel shellState, AudioViewModel audioState, ClockViewModel clockState,
+            NetworkStatusViewModel networkState, SettingsViewModel settingsState,
             Func<Task> prepareShutdownAsync)
         {
             _prepareShutdownAsync = prepareShutdownAsync;
@@ -120,6 +122,7 @@ namespace IslandTaskbar.Presentation.Windows
             ShellState = shellState;
             AudioState = audioState;
             ClockState = clockState;
+            NetworkState = networkState;
             SettingsState = settingsState;
             InitializeComponent();
             // Window x:Bind normally waits for Activated; this overlay deliberately avoids activation.
@@ -273,6 +276,20 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnVolumeSliderValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
         {
             if (!_isClosed && !_closing) AudioState.SetVolumePercent(e.NewValue);
+        }
+
+        private async void OnNetworkStatusClick(object sender, RoutedEventArgs e)
+        {
+            if (_isClosed || _closing) return;
+            try
+            {
+                await NetworkState.OpenSettingsAsync(CancellationToken.None);
+            }
+            catch (Exception failure)
+            {
+                // The view model reports expected adapter failures; never let an async click crash the island.
+                Debug.WriteLine($"Network settings click failed: {failure.GetType().Name}.");
+            }
         }
 
         private void OnAudioStateChanged(object? sender, PropertyChangedEventArgs e)
@@ -909,6 +926,7 @@ namespace IslandTaskbar.Presentation.Windows
             AudioState.Dispose();
             ClockState.PropertyChanged -= OnClockStateChanged;
             ClockState.Dispose();
+            NetworkState.Dispose();
             SettingsState.ExitRequested -= OnSettingsExitRequested;
             if (_clockChanges is not null)
             {

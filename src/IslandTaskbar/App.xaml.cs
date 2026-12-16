@@ -138,6 +138,11 @@ namespace IslandTaskbar
                     if (!dispatcher.TryEnqueue(() => callback()))
                         Debug.WriteLine("Clock refresh rejected by the shutting-down UI dispatcher.");
                 }),
+                new NetworkStatusViewModel(new NetworkStatusService(new WinRTNetworkStatusService()), callback =>
+                {
+                    if (!dispatcher.TryEnqueue(() => callback()))
+                        Debug.WriteLine("Network refresh rejected by the shutting-down UI dispatcher.");
+                }),
                 new SettingsViewModel(new SettingsService(new SettingsFileService(), new WindowsStartupRegistration())),
                 RestoreNativeTaskbarAsync);
             _mainWindow.Closed += OnMainWindowClosed;
