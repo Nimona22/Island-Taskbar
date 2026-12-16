@@ -101,6 +101,7 @@ namespace IslandTaskbar.Presentation.Windows
         internal MusicPrototypeViewModel MusicState { get; }
         internal TaskbarViewModel TaskbarState { get; }
         internal ShellExperienceViewModel ShellState { get; }
+        internal AudioViewModel AudioState { get; }
         internal ClockViewModel ClockState { get; }
         internal SettingsViewModel SettingsState { get; }
         internal IslandViewModel IslandState { get; }
@@ -109,7 +110,7 @@ namespace IslandTaskbar.Presentation.Windows
         internal bool UsesOpaqueAppearance => _useOpaqueAppearance;
 
         internal IslandWindow(MusicPrototypeViewModel musicState, TaskbarViewModel taskbarState, IslandViewModel islandState,
-            ShellExperienceViewModel shellState, ClockViewModel clockState, SettingsViewModel settingsState,
+            ShellExperienceViewModel shellState, AudioViewModel audioState, ClockViewModel clockState, SettingsViewModel settingsState,
             Func<Task> prepareShutdownAsync)
         {
             _prepareShutdownAsync = prepareShutdownAsync;
@@ -117,12 +118,14 @@ namespace IslandTaskbar.Presentation.Windows
             TaskbarState = taskbarState;
             IslandState = islandState;
             ShellState = shellState;
+            AudioState = audioState;
             ClockState = clockState;
             SettingsState = settingsState;
             InitializeComponent();
             // Window x:Bind normally waits for Activated; this overlay deliberately avoids activation.
             Bindings.Initialize();
             ShellState.PropertyChanged += OnShellStateChanged;
+            AudioState.PropertyChanged += OnAudioStateChanged;
             ClockState.PropertyChanged += OnClockStateChanged;
             SettingsState.ExitRequested += OnSettingsExitRequested;
             ResourceDictionary resources = Application.Current.Resources;
@@ -261,6 +264,26 @@ namespace IslandTaskbar.Presentation.Windows
         }
 
         private void OnSystemClockChanged(object? sender, EventArgs e) => ClockState.Refresh();
+
+        private void OnVolumeMuteClick(object sender, RoutedEventArgs e)
+        {
+            if (!_isClosed && !_closing) AudioState.ToggleMute();
+        }
+
+        private void OnVolumeSliderValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+        {
+            if (!_isClosed && !_closing) AudioState.SetVolumePercent(e.NewValue);
+        }
+
+        private void OnAudioStateChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (_isClosed || _closing) return;
+            if (e.PropertyName == nameof(AudioViewModel.VolumeText))
+            {
+                _taskbarMeasureDirty = true;
+                WindowRoot.InvalidateMeasure();
+            }
+        }
 
         private void OnClockStateChanged(object? sender, PropertyChangedEventArgs e)
         {
@@ -882,6 +905,8 @@ namespace IslandTaskbar.Presentation.Windows
             _appearanceCoordinator?.Dispose();
             _appearanceCoordinator = null;
             AppWindow.Closing -= OnAppWindowClosing;
+            AudioState.PropertyChanged -= OnAudioStateChanged;
+            AudioState.Dispose();
             ClockState.PropertyChanged -= OnClockStateChanged;
             ClockState.Dispose();
             SettingsState.ExitRequested -= OnSettingsExitRequested;

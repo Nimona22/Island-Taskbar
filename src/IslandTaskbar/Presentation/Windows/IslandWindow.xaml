@@ -346,8 +346,53 @@
                            Visibility="{x:Bind TaskbarState.StatusVisibility, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Primary}"
                            AutomationProperties.AutomationId="TaskbarStatus" AutomationProperties.LiveSetting="Polite" />
+                <!-- US-015: inline volume mute, slider, and tabular percentage on the left; clock on the right. -->
+                <Grid Grid.Row="7" Grid.Column="0"
+                      Margin="{StaticResource Taskbar.Item.Margin}"
+                      ColumnSpacing="{StaticResource Space.Compact}"
+                      VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="VolumeMuteButton" Grid.Column="0"
+                            Style="{StaticResource PrototypeMusicIconButton}"
+                            Width="{StaticResource Taskbar.Volume.MuteSize}"
+                            Height="{StaticResource Taskbar.Volume.MuteSize}"
+                            UseSystemFocusVisuals="True"
+                            IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
+                            AutomationProperties.AutomationId="TaskbarVolumeMute"
+                            AutomationProperties.Name="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
+                            Click="OnVolumeMuteClick">
+                        <FontIcon FontFamily="Segoe Fluent Icons"
+                                  Glyph="{x:Bind AudioState.MuteGlyph, Mode=OneWay}"
+                                  FontSize="{StaticResource Taskbar.Volume.IconSize}"
+                                  IsTextScaleFactorEnabled="False" />
+                    </Button>
+                    <Slider x:Name="VolumeSlider" Grid.Column="1"
+                            Minimum="0" Maximum="100" StepFrequency="1" SmallChange="1" LargeChange="10"
+                            MinWidth="{StaticResource Taskbar.Volume.SliderMinWidth}"
+                            HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                            UseSystemFocusVisuals="True"
+                            IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
+                            Value="{x:Bind AudioState.VolumePercent, Mode=OneWay}"
+                            ValueChanged="OnVolumeSliderValueChanged"
+                            AutomationProperties.AutomationId="TaskbarVolumeSlider"
+                            AutomationProperties.Name="{x:Bind AudioState.AccessibleName, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind AudioState.AccessibleName, Mode=OneWay}" />
+                    <TextBlock x:Name="VolumePercentText" Grid.Column="2"
+                               Text="{x:Bind AudioState.VolumeText, Mode=OneWay}"
+                               MinWidth="{StaticResource Taskbar.Volume.LabelMinWidth}"
+                               VerticalAlignment="Center" TextAlignment="Right"
+                               Style="{StaticResource Type.Caption}"
+                               Typography.NumeralAlignment="Tabular"
+                               Foreground="{StaticResource Music.Text.Secondary}"
+                               AutomationProperties.AccessibilityView="Raw" />
+                </Grid>
                 <!-- US-012 / DESIGN_SYSTEM section 5: existing typography/spacing tokens and tabular digits. -->
-                <controls:ClockControl x:Name="TaskbarClock" Grid.Row="7" Grid.ColumnSpan="2"
+                <controls:ClockControl x:Name="TaskbarClock" Grid.Row="7" Grid.Column="1"
                         Margin="{StaticResource Taskbar.Item.Margin}" HorizontalContentAlignment="Stretch"
                         IsTabStop="True" UseSystemFocusVisuals="True"
                         AutomationProperties.AutomationId="TaskbarClock"

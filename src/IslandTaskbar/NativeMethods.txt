@@ -103,3 +103,14 @@ GetDateFormatEx
 GetDynamicTimeZoneInformation
 SystemTimeToTzSpecificLocalTimeEx
 LOCALE_SSHORTTIME
+IMMDeviceEnumerator
+MMDeviceEnumerator
+IMMDevice
+IMMNotificationClient
+IAudioEndpointVolume
+IAudioEndpointVolumeCallback
+AUDIO_VOLUME_NOTIFICATION_DATA
+EDataFlow
+ERole
+CLSCTX
+DEVICE_STATE

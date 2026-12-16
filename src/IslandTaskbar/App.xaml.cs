@@ -128,6 +128,11 @@ namespace IslandTaskbar
                 new TaskbarViewModel(windows, pins, applications, dispatcher),
                 new IslandViewModel(),
                 new ShellExperienceViewModel(new Win32ShellExperienceLauncher(() => _mainWindow?.NativeWindowHandle ?? 0)),
+                new AudioViewModel(new AudioService(new Win32AudioService()), callback =>
+                {
+                    if (!dispatcher.TryEnqueue(() => callback()))
+                        Debug.WriteLine("Audio refresh rejected by the shutting-down UI dispatcher.");
+                }),
                 new ClockViewModel(new ClockService(new WindowsSystemClock()), callback =>
                 {
                     if (!dispatcher.TryEnqueue(() => callback()))
