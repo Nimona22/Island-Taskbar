@@ -97,6 +97,9 @@ await NetworkChecks.RunAsync(Check);
 Console.WriteLine($"{checks - beforeNetwork} network checks passed; {checks} total checks passed.");
 await StartupSettingsChecks.RunAsync(Check);
 await FirstRunChecks.RunAsync(Check);
+int beforeTaskbarVm = checks;
+await TaskbarViewModelChecks.RunAsync(Check);
+Console.WriteLine($"{checks - beforeTaskbarVm} taskbar view model checks passed; {checks} total checks passed.");
 Console.WriteLine($"{checks} shell, clock and settings checks passed.");
 
 sealed class Clock : TimeProvider

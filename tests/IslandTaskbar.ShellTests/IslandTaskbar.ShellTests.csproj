@@ -43,6 +43,17 @@
     <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/WindowsStartupRegistration.cs" Link="WindowsStartupRegistration.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/SettingsService.cs" Link="SettingsService.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/SettingsViewModel.cs" Link="SettingsViewModel.cs" />
-      <Compile Include="../../src/IslandTaskbar/Services/FirstRunCoordinator.cs" Link="FirstRunCoordinator.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/FirstRunCoordinator.cs" Link="FirstRunCoordinator.cs" />
+    <Compile Include="../../src/IslandTaskbar/Models/Application*.cs" Link="Models/%(Filename)%(Extension)" />
+    <Compile Include="../../src/IslandTaskbar/Models/LaunchReference.cs" Link="Models/LaunchReference.cs" />
+    <Compile Include="../../src/IslandTaskbar/Models/Pin*.cs" Link="Models/%(Filename)%(Extension)" />
+    <Compile Include="../../src/IslandTaskbar/Models/RunningWindow*.cs" Link="Models/%(Filename)%(Extension)" />
+    <Compile Include="../../src/IslandTaskbar/Models/WindowActivationResult.cs" Link="Models/WindowActivationResult.cs" />
+    <Compile Include="../../src/IslandTaskbar/Models/WindowIcon.cs" Link="Models/WindowIcon.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IWindowSystem.cs" Link="IWindowSystem.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/WindowManagerService.cs" Link="WindowManagerService.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/IPinManagerService.cs" Link="IPinManagerService.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/IApplicationLauncherService.cs" Link="IApplicationLauncherService.cs" />
+    <Compile Include="../../src/IslandTaskbar/ViewModels/TaskbarViewModel.cs" Link="TaskbarViewModel.cs" />
   </ItemGroup>
 </Project>
