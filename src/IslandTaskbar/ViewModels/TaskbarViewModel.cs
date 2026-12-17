@@ -20,6 +20,7 @@ namespace IslandTaskbar.ViewModels
         private readonly IApplicationLauncherService _applications;
         private readonly DispatcherQueue _dispatcher;
         private readonly CancellationTokenSource _lifetime = new();
+        private readonly object _disposalGate = new();
         private bool _busy;
         private bool _pickerActive;
         private bool _disposed;
@@ -49,22 +50,94 @@ namespace IslandTaskbar.ViewModels
         public Visibility StatusVisibility => string.IsNullOrEmpty(StatusText) ? Visibility.Collapsed : Visibility.Visible;
         public bool PickerActive => _pickerActive;
 
-        public Task InitializeAsync(CancellationToken cancellationToken) => _initialization = InitializeCoreAsync(cancellationToken);
-
-        private async Task InitializeCoreAsync(CancellationToken cancellationToken)
+        public Task InitializeAsync(CancellationToken cancellationToken)
         {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-            Task windowsInit = _windows.InitializeAsync(linked.Token);
-            Task pinsInit;
-            try { pinsInit = _pins.InitializeAsync(linked.Token); }
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task initialization = completion.Task;
+            _initialization = initialization;
+            _ = InitializeCoreAsync(cancellationToken, completion);
+            return initialization;
+        }
+
+        private async Task InitializeCoreAsync(CancellationToken cancellationToken, TaskCompletionSource completion)
+        {
+            try
+            {
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+                var failures = new List<Exception>();
+                void RecordFailure(Exception failure) => AddFailure(failures, failure, linked.Token);
+
+                Task windowsInit = _windows.InitializeAsync(linked.Token);
+                Task? pinsInit = null;
+                try { pinsInit = _pins.InitializeAsync(linked.Token); }
+                catch (Exception failure)
+                {
+                    RecordFailure(failure);
+                    try { linked.Cancel(); }
+                    catch (AggregateException cancellationFailures)
+                    {
+                        foreach (Exception inner in cancellationFailures.InnerExceptions) RecordFailure(inner);
+                    }
+                    catch (Exception cancellationFailure) { RecordFailure(cancellationFailure); }
+                }
+
+                Task combined = pinsInit is null ? windowsInit : Task.WhenAll(windowsInit, pinsInit);
+                try { await combined.ConfigureAwait(true); }
+                catch (Exception) { /* Observed individually below. */ }
+
+                CollectTaskFailures(windowsInit, failures, linked.Token);
+                if (pinsInit is not null) CollectTaskFailures(pinsInit, failures, linked.Token);
+
+                if (failures.Count > 0)
+                {
+                    if (failures.Count == 1) completion.TrySetException(failures[0]);
+                    else completion.TrySetException(new AggregateException(failures));
+                    return;
+                }
+                if (windowsInit.IsCanceled || (pinsInit?.IsCanceled ?? false))
+                {
+                    completion.TrySetCanceled();
+                    return;
+                }
+                if (!_disposed) { ReconcileWindows(); ReconcilePins(); }
+                completion.TrySetResult();
+            }
             catch (Exception failure)
             {
-                try { linked.Cancel(); }
-                catch (AggregateException) { }
-                pinsInit = Task.FromException(failure);
+                completion.TrySetException(failure);
             }
-            await Task.WhenAll(windowsInit, pinsInit);
-            if (!_disposed) { ReconcileWindows(); ReconcilePins(); }
+        }
+
+        private static void AddFailure(List<Exception> failures, Exception failure, CancellationToken cancellationToken)
+        {
+            if (failure is AggregateException aggregate)
+            {
+                foreach (Exception inner in aggregate.Flatten().InnerExceptions)
+                    AddFailure(failures, inner, cancellationToken);
+                return;
+            }
+            if (failure is OperationCanceledException canceled)
+            {
+                // Only cancellation carrying a requested, canceled token is expected. An unrelated or
+                // unexpected cancellation failure is preserved as a real failure.
+                if (!(cancellationToken.IsCancellationRequested && canceled.CancellationToken.IsCancellationRequested))
+                    failures.Add(failure);
+                return;
+            }
+            failures.Add(failure);
+        }
+
+        private static void CollectTaskFailures(Task task, List<Exception> failures, CancellationToken cancellationToken)
+        {
+            if (task.IsFaulted && task.Exception is not null)
+            {
+                foreach (Exception failure in task.Exception.InnerExceptions)
+                    AddFailure(failures, failure, cancellationToken);
+            }
+            else if (task.IsCanceled && !cancellationToken.IsCancellationRequested)
+            {
+                failures.Add(new TaskCanceledException("Initialization was canceled without a requested cancellation."));
+            }
         }
 
         private void OnWindowsChanged(object? sender, EventArgs e) => _dispatcher.TryEnqueue(() =>
@@ -277,49 +350,75 @@ namespace IslandTaskbar.ViewModels
 
         public ValueTask DisposeAsync()
         {
-            if (_disposal is not null) return new(_disposal);
-            _disposed = true;
-            _windows.Changed -= OnWindowsChanged; _pins.Changed -= OnPinsChanged;
+            TaskCompletionSource completion;
+            Task disposal;
+            lock (_disposalGate)
+            {
+                if (_disposal is not null) return new(_disposal);
+                _disposed = true;
+                _windows.Changed -= OnWindowsChanged; _pins.Changed -= OnPinsChanged;
+                completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                disposal = completion.Task;
+                _disposal = disposal;
+            }
             Exception? cancelFailure = null;
             try { _lifetime.Cancel(); }
             catch (Exception failure) { cancelFailure = failure; }
-            _disposal = DisposeServicesAsync(cancelFailure);
-            return new(_disposal);
+            _ = DisposeServicesAsync(completion, cancelFailure);
+            return new(disposal);
         }
 
-        private async Task DisposeServicesAsync(Exception? cancelFailure)
+        private async Task DisposeServicesAsync(TaskCompletionSource completion, Exception? cancelFailure)
         {
-            List<Exception>? failures = null;
-            void Record(Exception failure) => (failures ??= new()).Add(failure);
-            if (cancelFailure is not null) Record(cancelFailure);
+            try
+            {
+                var failures = new List<Exception>();
+                void Record(Exception failure) => RecordFailure(failures, failure);
+                if (cancelFailure is not null) Record(cancelFailure);
 
-            if (_initialization is not null)
-            {
-                try { await _initialization; }
-                catch (OperationCanceledException) { }
+                if (_initialization is not null)
+                {
+                    try { await _initialization.ConfigureAwait(true); }
+                    catch (OperationCanceledException) when (_initialization.IsCanceled) { }
+                    catch (Exception failure) { Record(failure); }
+                }
+                if (_commandDrained is not null)
+                {
+                    try { await _commandDrained.Task.ConfigureAwait(true); }
+                    catch (Exception failure) { Record(failure); }
+                }
+                if (_launchesDrained is not null)
+                {
+                    try { await _launchesDrained.Task.ConfigureAwait(true); }
+                    catch (Exception failure) { Record(failure); }
+                }
+                try { await _applications.DisposeAsync().ConfigureAwait(true); }
                 catch (Exception failure) { Record(failure); }
-            }
-            if (_commandDrained is not null)
-            {
-                try { await _commandDrained.Task; }
+                try { await _pins.DisposeAsync().ConfigureAwait(true); }
                 catch (Exception failure) { Record(failure); }
-            }
-            if (_launchesDrained is not null)
-            {
-                try { await _launchesDrained.Task; }
+                try { _windows.Dispose(); }
                 catch (Exception failure) { Record(failure); }
-            }
-            try { await _applications.DisposeAsync(); }
-            catch (Exception failure) { Record(failure); }
-            try { await _pins.DisposeAsync(); }
-            catch (Exception failure) { Record(failure); }
-            try { _windows.Dispose(); }
-            catch (Exception failure) { Record(failure); }
-            try { _lifetime.Dispose(); }
-            catch (Exception failure) { Record(failure); }
+                try { _lifetime.Dispose(); }
+                catch (Exception failure) { Record(failure); }
 
-            if (failures is { Count: 1 }) ExceptionDispatchInfo.Capture(failures[0]).Throw();
-            if (failures is { Count: > 1 }) throw new AggregateException(failures);
+                if (failures.Count == 1) ExceptionDispatchInfo.Capture(failures[0]).Throw();
+                if (failures.Count > 1) throw new AggregateException(failures);
+                completion.TrySetResult();
+            }
+            catch (Exception failure)
+            {
+                completion.TrySetException(failure);
+            }
+        }
+
+        private static void RecordFailure(List<Exception> failures, Exception failure)
+        {
+            if (failure is AggregateException aggregate)
+            {
+                foreach (Exception inner in aggregate.Flatten().InnerExceptions) failures.Add(inner);
+                return;
+            }
+            failures.Add(failure);
         }
     }
 }
