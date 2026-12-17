@@ -81,7 +81,7 @@ static class HighContrastChecks
         check(hoverKeys.All(key => roles[key] == ContrastColorRole.Highlight) &&
             ContrastRoleMapping.SystemColor(ContrastColorRole.Highlight) == ContrastSystemColor.Highlight &&
             ContrastRoleMapping.SystemColor(ContrastColorRole.Highlight) != ContrastRoleMapping.SystemColor(ContrastColorRole.Background),
-            "highlight contrast role maps to a system highlight color distinct from background");
+            "highlight contrast role maps to the highlight system-color slot distinct from the background slot");
         check(Enum.GetValues<ContrastColorRole>().Select(ContrastRoleMapping.SystemColor).Distinct().Count() ==
             Enum.GetValues<ContrastColorRole>().Length,
             "every contrast role maps to a distinct system color slot");
