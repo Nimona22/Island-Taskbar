@@ -893,7 +893,7 @@ namespace IslandTaskbar.Presentation.Windows
                     Foreground = (Microsoft.UI.Xaml.Media.Brush)resources["Text.Secondary"]
                 };
                 AutomationProperties.SetLiveSetting(_settingsStatusText, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-                var sectionStyle = (Style)resources["Type.Section"];
+                var sectionStyle = (Style)resources["Type.ControlLabel"];
                 var bodyStyle = (Style)resources["Type.Body"];
                 var secondaryBrush = (Microsoft.UI.Xaml.Media.Brush)resources["Text.Secondary"];
                 double standardSpace = (double)resources["Space.Standard"];
