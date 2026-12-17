@@ -98,6 +98,9 @@ Console.WriteLine($"{checks - beforeClock} clock checks passed; {checks} total c
 int beforeAudio = checks;
 AudioChecks.Run(Check);
 Console.WriteLine($"{checks - beforeAudio} audio checks passed; {checks} total checks passed.");
+int beforeVisualizer = checks;
+await AudioVisualizerChecks.RunAsync(Check);
+Console.WriteLine($"{checks - beforeVisualizer} audio visualizer checks passed; {checks} total checks passed.");
 int beforeNetwork = checks;
 await NetworkChecks.RunAsync(Check);
 Console.WriteLine($"{checks - beforeNetwork} network checks passed; {checks} total checks passed.");

@@ -31,6 +31,9 @@
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IAudioService.cs" Link="IAudioService.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/AudioService.cs" Link="AudioService.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/AudioViewModel.cs" Link="AudioViewModel.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IAudioLevelService.cs" Link="IAudioLevelService.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/AudioSpectrumAnalyzer.cs" Link="AudioSpectrumAnalyzer.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/AudioVisualizerService.cs" Link="AudioVisualizerService.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/NetworkSnapshot.cs" Link="NetworkSnapshot.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/INetworkStatusService.cs" Link="INetworkStatusService.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/NetworkStatusService.cs" Link="NetworkStatusService.cs" />

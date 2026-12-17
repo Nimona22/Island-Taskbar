@@ -39,6 +39,9 @@ internal sealed class SettingsFileService : ISettingsFileStore
     }
 
     public string Save(bool launchOnLogin, string? expectedRevision, bool? firstRunCompleted = null)
+        => Save(launchOnLogin, expectedRevision, firstRunCompleted, audioReactiveWaveform: null);
+
+    public string Save(bool launchOnLogin, string? expectedRevision, bool? firstRunCompleted, bool? audioReactiveWaveform)
     {
         string? directory = Path.GetDirectoryName(_path);
         if (string.IsNullOrEmpty(directory)) throw new InvalidOperationException("The settings path has no parent directory.");
@@ -52,7 +55,10 @@ internal sealed class SettingsFileService : ISettingsFileStore
             throw new IOException("Settings changed elsewhere. Reopen Settings before changing preferences.");
 
         byte[] next = JsonSerializer.SerializeToUtf8Bytes(new SettingsDocument(CurrentSchemaVersion,
-            new StartupDocument(launchOnLogin), new FirstRunDocument(firstRunCompleted ?? existing.FirstRunCompleted)), new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+            new StartupDocument(launchOnLogin),
+            new FirstRunDocument(firstRunCompleted ?? existing.FirstRunCompleted),
+            new VisualizationDocument(audioReactiveWaveform ?? existing.AudioReactiveWaveform)),
+            new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
         string temporary = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -77,7 +83,7 @@ internal sealed class SettingsFileService : ISettingsFileStore
     {
         using JsonDocument document = JsonDocument.Parse(bytes);
         JsonElement root = document.RootElement;
-        ValidateProperties(root, new[] { "schemaVersion", "startup", "firstRun" }, requireAll: false);
+        ValidateProperties(root, new[] { "schemaVersion", "startup", "firstRun", "visualization" }, requireAll: false);
         if (!root.TryGetProperty("schemaVersion", out _) || !root.TryGetProperty("startup", out _))
             throw new InvalidDataException("Settings are missing a required property.");
         JsonElement version = root.GetProperty("schemaVersion");
@@ -99,7 +105,16 @@ internal sealed class SettingsFileService : ISettingsFileStore
                 throw new InvalidDataException("First-run completion must be a Boolean.");
             completed = value.GetBoolean();
         }
-        return new(schemaVersion, launch.GetBoolean(), completed);
+        bool audioReactiveWaveform = true;
+        if (root.TryGetProperty("visualization", out JsonElement visualization))
+        {
+            ValidateProperties(visualization, new[] { "audioReactiveWaveform" }, requireAll: true);
+            JsonElement waveform = visualization.GetProperty("audioReactiveWaveform");
+            if (waveform.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                throw new InvalidDataException("Audio-reactive waveform setting must be a Boolean.");
+            audioReactiveWaveform = waveform.GetBoolean();
+        }
+        return new(schemaVersion, launch.GetBoolean(), completed, audioReactiveWaveform);
     }
 
     private static void ValidateProperties(JsonElement element, string[] allowed, bool requireAll)
@@ -120,7 +135,8 @@ internal sealed class SettingsFileService : ISettingsFileStore
     private static bool IsStorageFailure(Exception error) => error is IOException or UnauthorizedAccessException
         or JsonException or InvalidDataException or System.Security.SecurityException;
 
-    private sealed record SettingsDocument(int SchemaVersion, StartupDocument Startup, FirstRunDocument FirstRun);
+    private sealed record SettingsDocument(int SchemaVersion, StartupDocument Startup, FirstRunDocument FirstRun, VisualizationDocument Visualization);
     private sealed record FirstRunDocument(bool Completed);
     private sealed record StartupDocument(bool LaunchOnLogin);
+    private sealed record VisualizationDocument(bool AudioReactiveWaveform);
 }

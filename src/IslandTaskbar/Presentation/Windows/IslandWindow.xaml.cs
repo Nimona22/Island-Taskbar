@@ -93,7 +93,10 @@ namespace IslandTaskbar.Presentation.Windows
         private double _availableDisplayPixels = double.PositiveInfinity;
         private IClockChangeSource? _clockChanges;
         private ToggleSwitch? _startupToggle;
+        private ToggleSwitch? _waveformToggle;
         private TextBlock? _settingsStatusText;
+        private readonly float[] _waveLevels = new float[AudioSpectrumAnalyzer.DefaultBandCount];
+        private const float IdleWaveBarScale = 0.16f;
         private bool _settingsExitRequested;
         private bool _settingsDialogOpen;
         private readonly bool _surfaceProbeEnabled = Environment.GetEnvironmentVariable("IslandTaskbar_SurfaceProbe") == "1";
@@ -220,6 +223,7 @@ namespace IslandTaskbar.Presentation.Windows
             VisibilityChanged += OnPrototypeVisibilityChanged;
             Closed += OnPrototypeClosed;
             MusicState.MediaStateChanged += OnMediaStateChanged;
+            MusicState.WaveformLevelsChanged += OnWaveformLevelsChanged;
             IslandState.PropertyChanged += OnModeChanged;
             TaskbarState.Windows.CollectionChanged += OnRunningWindowsChanged;
             TaskbarState.Pins.CollectionChanged += OnPinsChanged;
@@ -615,6 +619,8 @@ namespace IslandTaskbar.Presentation.Windows
             try
             {
                 await SettingsState.InitializeAsync();
+                MusicState.SetVisualizerEnabled(SettingsState.AudioReactiveWaveform);
+                UpdateVisualTimer();
                 _startupToggle = new ToggleSwitch
                 {
                     Header = "Start IslandTaskbar in taskbar replacement mode when I sign in",
@@ -626,6 +632,18 @@ namespace IslandTaskbar.Presentation.Windows
                 };
                 AutomationProperties.SetName(_startupToggle, "Start IslandTaskbar in taskbar replacement mode when I sign in");
                 _startupToggle.Toggled += OnStartupToggleToggled;
+                _waveformToggle = new ToggleSwitch
+                {
+                    Header = "Audio-reactive waveform",
+                    OnContent = "On",
+                    OffContent = "Off",
+                    IsOn = SettingsState.AudioReactiveWaveform,
+                    IsEnabled = SettingsState.CanChangeWaveform,
+                    UseSystemFocusVisuals = true
+                };
+                AutomationProperties.SetAutomationId(_waveformToggle, "SettingsWaveformToggle");
+                AutomationProperties.SetName(_waveformToggle, "Audio-reactive waveform");
+                _waveformToggle.Toggled += OnWaveformToggleToggled;
                 _settingsStatusText = new TextBlock
                 {
                     Text = SettingsState.StatusText,
@@ -650,6 +668,7 @@ namespace IslandTaskbar.Presentation.Windows
                                 Style = (Style)Application.Current.Resources["Type.Body"],
                                 Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Text.Secondary"]
                             },
+                            _waveformToggle,
                             _settingsStatusText
                         }
                     },
@@ -680,6 +699,8 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 if (_startupToggle is not null) _startupToggle.Toggled -= OnStartupToggleToggled;
                 _startupToggle = null;
+                if (_waveformToggle is not null) _waveformToggle.Toggled -= OnWaveformToggleToggled;
+                _waveformToggle = null;
                 _settingsStatusText = null;
                 _settingsDialogOpen = false;
             }
@@ -693,6 +714,35 @@ namespace IslandTaskbar.Presentation.Windows
             toggle.IsOn = SettingsState.LaunchOnLogin;
             toggle.IsEnabled = SettingsState.CanChangeStartup;
             if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+        }
+
+        private async void OnWaveformToggleToggled(object sender, RoutedEventArgs e)
+        {
+            if (sender is not ToggleSwitch toggle) return;
+            toggle.IsEnabled = false;
+            await SettingsState.SetAudioReactiveWaveformAsync(toggle.IsOn);
+            toggle.IsOn = SettingsState.AudioReactiveWaveform;
+            toggle.IsEnabled = SettingsState.CanChangeWaveform;
+            MusicState.SetVisualizerEnabled(SettingsState.AudioReactiveWaveform);
+            UpdateVisualTimer();
+            if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+        }
+
+        private async void OnMusicWaveformFlyoutToggleClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            bool nextEnabled = !MusicState.IsVisualizerEnabled;
+            await SettingsState.InitializeAsync();
+            if (SettingsState.CanChangeWaveform)
+            {
+                await SettingsState.SetAudioReactiveWaveformAsync(nextEnabled);
+                MusicState.SetVisualizerEnabled(SettingsState.AudioReactiveWaveform);
+            }
+            else
+            {
+                MusicState.SetVisualizerEnabled(nextEnabled);
+            }
+            UpdateVisualTimer();
         }
 
         private void OnSettingsExitClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
@@ -898,16 +948,47 @@ namespace IslandTaskbar.Presentation.Windows
             StartLoop(ring, "Scale.X", .96f, 1, 1.2, true);
             StartLoop(ring, "Scale.Y", .96f, 1, 1.2, true);
             StartLoop(ring, "Opacity", .48f, 1, 1.2, true);
+            ApplyIdleWaveform();
+            _motionPrepared = true;
+            _musicMotionActive = null;
+        }
+
+        private void OnWaveformLevelsChanged(object? sender, EventArgs e)
+        {
+            if (_isClosed || _closing) return;
+            ApplyWaveformLevels();
+        }
+
+        private void ApplyIdleWaveform()
+        {
             for (int index = 0; index < _waveBars.Count; index++)
             {
                 var bar = (FrameworkElement)_waveBars[index];
                 var visual = ElementCompositionPreview.GetElementVisual(bar);
-                visual.CenterPoint = new Vector3((float)bar.Width / 2, (float)bar.Height / 2, 0);
-                float scale = (float)MusicState.GetIllustrativeScale(index, 0);
-                StartLoop(visual, "Scale.Y", scale * .55f, scale, 1.2, true);
+                visual.CenterPoint = new Vector3((float)bar.Width / 2f, (float)bar.Height / 2f, 0f);
+                visual.Scale = new Vector3(1f, IdleWaveBarScale, 1f);
             }
-            _motionPrepared = true;
-            _musicMotionActive = null;
+        }
+
+        private void ApplyWaveformLevels()
+        {
+            if (!ShouldCaptureWaveform)
+            {
+                ApplyIdleWaveform();
+                return;
+            }
+
+            MusicState.CopyBandLevels(_waveLevels);
+            int count = Math.Min(_waveBars.Count, _waveLevels.Length);
+            for (int index = 0; index < count; index++)
+            {
+                var bar = (FrameworkElement)_waveBars[index];
+                var visual = ElementCompositionPreview.GetElementVisual(bar);
+                visual.CenterPoint = new Vector3((float)bar.Width / 2f, (float)bar.Height / 2f, 0f);
+                float level = Math.Clamp(_waveLevels[index], 0f, 1f);
+                float scaleY = IdleWaveBarScale + level * (1f - IdleWaveBarScale);
+                visual.Scale = new Vector3(1f, scaleY, 1f);
+            }
         }
 
         private void StartLoop(Visual visual, string property, float from, float to,
@@ -928,6 +1009,10 @@ namespace IslandTaskbar.Presentation.Windows
 
         private bool ShouldAnimateMusic => _isExpanded && IslandState.Mode == IslandMode.Music && MusicState.IsPlaying
             && _isWindowVisible && _isInViewport && !_useOpaqueAppearance && _uiSettings.AnimationsEnabled;
+
+        private bool ShouldCaptureWaveform => !_isClosed && !_closing && _isWindowVisible && _isInViewport
+            && _isExpanded && _expandedMode == IslandMode.Music && MusicState.IsVisualizerEnabled
+            && !_useOpaqueAppearance && _uiSettings.AnimationsEnabled;
 
         private void OnPrototypeVisibilityChanged(object sender, WindowVisibilityChangedEventArgs e)
         {
@@ -956,6 +1041,10 @@ namespace IslandTaskbar.Presentation.Windows
                 }
                 _musicMotionActive = animateMusic;
             }
+
+            bool captureWaveform = ShouldCaptureWaveform;
+            MusicState.SetVisualizerSurfaceActive(captureWaveform);
+            if (!captureWaveform) ApplyIdleWaveform();
 
             // Continuous music motion runs on composition; the UI timer serves geometry transitions only.
             if (!_isClosed && _isWindowVisible && _isInViewport && _isTransitioning)
@@ -1206,6 +1295,8 @@ namespace IslandTaskbar.Presentation.Windows
             ++_artworkGeneration;
             _fallbackArtwork = null;
             MusicState.MediaStateChanged -= OnMediaStateChanged;
+            MusicState.WaveformLevelsChanged -= OnWaveformLevelsChanged;
+            MusicState.SetVisualizerSurfaceActive(false);
             MusicState.Dispose();
             IslandState.PropertyChanged -= OnModeChanged;
             TaskbarState.Windows.CollectionChanged -= OnRunningWindowsChanged;

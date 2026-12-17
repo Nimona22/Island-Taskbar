@@ -181,6 +181,11 @@
                         ToolTipService.ToolTip="Return to idle" Click="OnCollapseClick">
                     <Button.ContextFlyout>
                         <MenuFlyout Opening="OnContextFlyoutOpening" Closed="OnContextFlyoutClosed">
+                            <ToggleMenuFlyoutItem x:Name="MusicWaveformFlyoutToggle"
+                                                  Text="Audio-reactive waveform"
+                                                  IsChecked="{x:Bind MusicState.IsVisualizerEnabled, Mode=OneWay}"
+                                                  AutomationProperties.AutomationId="MusicWaveformToggle"
+                                                  Click="OnMusicWaveformFlyoutToggleClick" />
                             <MenuFlyoutItem Text="Running applications" Click="OnOpenTaskbarClick" />
                         </MenuFlyout>
                     </Button.ContextFlyout>

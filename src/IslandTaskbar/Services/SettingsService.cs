@@ -18,6 +18,8 @@ internal sealed class SettingsService
     private bool _initialized;
     private bool _launchOnLogin;
     private bool _canChange;
+    private bool _audioReactiveWaveform = true;
+    private bool _canChangeWaveform;
     private string? _revision;
     private string? _message;
 
@@ -49,11 +51,24 @@ internal sealed class SettingsService
         finally { _gate.Release(); }
     }
 
+    internal async Task<StartupSettingsResult> SetAudioReactiveWaveformAsync(bool enabled)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (!_initialized) _ = await Task.Run(InitializeCore);
+            return await Task.Run(() => SetAudioReactiveWaveformCore(enabled));
+        }
+        finally { _gate.Release(); }
+    }
+
     private StartupSettingsResult InitializeCore()
     {
         SettingsLoadResult loaded = _store.Load();
         _revision = loaded.Revision;
         _canChange = loaded.CanWrite;
+        _canChangeWaveform = loaded.CanWrite;
+        _audioReactiveWaveform = loaded.Settings.AudioReactiveWaveform;
         _message = loaded.Message;
         try
         {
@@ -113,7 +128,26 @@ internal sealed class SettingsService
         }
     }
 
-    private StartupSettingsResult Current => new(_launchOnLogin, _canChange, _message);
+    private StartupSettingsResult SetAudioReactiveWaveformCore(bool enabled)
+    {
+        if (!_canChangeWaveform) return Current;
+        if (enabled == _audioReactiveWaveform) return Current;
+
+        try
+        {
+            _revision = _store.Save(_launchOnLogin, _revision, firstRunCompleted: null, audioReactiveWaveform: enabled);
+            _audioReactiveWaveform = enabled;
+            _message = "Waveform preference saved.";
+            return Current;
+        }
+        catch (Exception saveFailure) when (IsOperationFailure(saveFailure))
+        {
+            _message = "Waveform preference couldn't be saved. Check local app-data access and try again.";
+            return Current;
+        }
+    }
+
+    private StartupSettingsResult Current => new(_launchOnLogin, _canChange, _message, _audioReactiveWaveform, _canChangeWaveform);
 
     private static bool IsOperationFailure(Exception error) => error is IOException or UnauthorizedAccessException
         or SecurityException or InvalidDataException;

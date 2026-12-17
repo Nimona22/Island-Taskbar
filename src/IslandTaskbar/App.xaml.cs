@@ -127,10 +127,13 @@ namespace IslandTaskbar
                 if (!dispatcher.TryEnqueue(() => callback()))
                     Debug.WriteLine("Clock refresh rejected by the shutting-down UI dispatcher.");
             });
+            var settingsStore = new SettingsFileService();
+            bool initialAudioReactiveWaveform = settingsStore.Load().Settings.AudioReactiveWaveform;
             var applications = new ApplicationLauncherService(pins, new Win32ApplicationLauncher(),
                 new Win32ApplicationSourcePicker(() => _mainWindow?.NativeWindowHandle ?? 0));
             _mainWindow = new IslandWindow(new MusicPrototypeViewModel(
-                new MediaPlaybackService(new WindowsMediaSessionService()), dispatcher),
+                new MediaPlaybackService(new WindowsMediaSessionService()), dispatcher,
+                new AudioVisualizerService(new Win32LoopbackAudioService(), initialAudioReactiveWaveform)),
                 new TaskbarViewModel(windows, pins, applications, dispatcher),
                 new IslandViewModel(),
                 new ShellExperienceViewModel(new Win32ShellExperienceLauncher(() => _mainWindow?.NativeWindowHandle ?? 0)),
@@ -156,7 +159,7 @@ namespace IslandTaskbar
                     if (!dispatcher.TryEnqueue(() => callback()))
                         Debug.WriteLine("Tray refresh rejected by the shutting-down UI dispatcher.");
                 }),
-                new SettingsViewModel(new SettingsService(new SettingsFileService(), new WindowsStartupRegistration())),
+                new SettingsViewModel(new SettingsService(settingsStore, new WindowsStartupRegistration())),
                 RestoreNativeTaskbarAsync);
             _mainWindow.Closed += OnMainWindowClosed;
             _mainWindow.SurfaceLayoutChanged += OnSurfaceLayoutChanged;

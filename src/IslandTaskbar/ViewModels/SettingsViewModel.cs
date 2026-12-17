@@ -10,6 +10,8 @@ internal sealed class SettingsViewModel : INotifyPropertyChanged
     private readonly SettingsService _service;
     private bool _launchOnLogin;
     private bool _canChangeStartup;
+    private bool _audioReactiveWaveform = true;
+    private bool _canChangeWaveform;
     private bool _isBusy;
     private string _statusText = string.Empty;
 
@@ -20,6 +22,8 @@ internal sealed class SettingsViewModel : INotifyPropertyChanged
     internal event EventHandler? ExitRequested;
     public bool LaunchOnLogin => _launchOnLogin;
     public bool CanChangeStartup => _canChangeStartup && !_isBusy;
+    public bool AudioReactiveWaveform => _audioReactiveWaveform;
+    public bool CanChangeWaveform => _canChangeWaveform && !_isBusy;
     public bool IsBusy => _isBusy;
     public string StatusText => _statusText;
     public bool HasStatus => !string.IsNullOrEmpty(_statusText);
@@ -40,15 +44,27 @@ internal sealed class SettingsViewModel : INotifyPropertyChanged
         finally { SetBusy(false); }
     }
 
+    internal async Task SetAudioReactiveWaveformAsync(bool enabled)
+    {
+        if (_isBusy || !_canChangeWaveform) return;
+        SetBusy(true);
+        try { Apply(await _service.SetAudioReactiveWaveformAsync(enabled)); }
+        finally { SetBusy(false); }
+    }
+
     internal void RequestExit() => ExitRequested?.Invoke(this, EventArgs.Empty);
 
     private void Apply(Models.StartupSettingsResult result)
     {
         _launchOnLogin = result.LaunchOnLogin;
         _canChangeStartup = result.CanChange;
+        _audioReactiveWaveform = result.AudioReactiveWaveform;
+        _canChangeWaveform = result.CanChangeWaveform;
         _statusText = result.Message ?? string.Empty;
         Notify(nameof(LaunchOnLogin));
         Notify(nameof(CanChangeStartup));
+        Notify(nameof(AudioReactiveWaveform));
+        Notify(nameof(CanChangeWaveform));
         Notify(nameof(StatusText));
         Notify(nameof(HasStatus));
     }
@@ -58,6 +74,7 @@ internal sealed class SettingsViewModel : INotifyPropertyChanged
         _isBusy = value;
         Notify(nameof(IsBusy));
         Notify(nameof(CanChangeStartup));
+        Notify(nameof(CanChangeWaveform));
     }
 
     private void Notify(string propertyName) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));

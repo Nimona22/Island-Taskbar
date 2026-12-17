@@ -9,28 +9,38 @@ using IslandTaskbar.Services;
 
 namespace IslandTaskbar.ViewModels
 {
-    /// <summary>Real session state with the existing decorative, illustrative music visualization.</summary>
+    /// <summary>Real GSMTC session state, track metadata, and WASAPI audio-reactive waveform state (US-022, US-023).</summary>
     internal sealed class MusicPrototypeViewModel : INotifyPropertyChanged, IDisposable
     {
         private static readonly double[] IllustrativePattern =
             { .28, .46, .73, .95, .56, .38, .67, 1.0, .75, .43, .25 };
         private readonly MediaPlaybackService _media;
         private readonly DispatcherQueue _dispatcher;
+        private readonly AudioVisualizerService? _visualizer;
         private readonly CancellationTokenSource _lifetime = new();
         private MediaPlaybackSnapshot _snapshot = new(null, null);
+        private int _waveformDispatchPending;
         private bool _busy;
         private bool _disposed;
         private string? _commandStatus;
 
-        public MusicPrototypeViewModel(MediaPlaybackService media, DispatcherQueue dispatcher)
+        public MusicPrototypeViewModel(MediaPlaybackService media, DispatcherQueue dispatcher,
+            AudioVisualizerService? visualizer = null)
         {
             _media = media;
             _dispatcher = dispatcher;
+            _visualizer = visualizer;
             _media.Changed += OnMediaChanged;
+            if (_visualizer is not null)
+            {
+                _visualizer.LevelsChanged += OnVisualizerLevelsChanged;
+                _visualizer.StateChanged += OnVisualizerStateChanged;
+            }
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
         internal event EventHandler? MediaStateChanged;
+        internal event EventHandler? WaveformLevelsChanged;
         public bool IsPlaying => _snapshot.Session?.IsPlaying == true;
         public bool HasSession => _snapshot.Session is not null;
         public bool IsSessionTransitioning => _snapshot.IsDismissalPending;
@@ -43,12 +53,25 @@ namespace IslandTaskbar.ViewModels
         public bool HasArtist => !string.IsNullOrEmpty(TrackArtist);
         public ReadOnlyMemory<byte> ThumbnailBytes => HasSession ? (_snapshot.Session?.Metadata?.ThumbnailBytes ?? default) : default;
         public string? ThumbnailKey => HasSession ? _snapshot.Session?.Metadata?.ThumbnailKey : null;
+        public bool IsVisualizerEnabled => _visualizer?.IsEnabled ?? false;
+        public bool IsVisualizerCapturing => _visualizer?.IsCapturing ?? false;
         public string StatusText => _commandStatus ?? _snapshot.UnavailableReason ??
-            (HasSession ? $"{_snapshot.Session!.State}; {TrackTitle}" :
-                IsSessionTransitioning ? "Waiting for media session" : "No active media session");
+            (HasSession
+                ? $"{_snapshot.Session!.State}; {TrackTitle}; {(IsVisualizerEnabled ? "audio-reactive waveform" : "waveform paused")}"
+                : IsSessionTransitioning ? "Waiting for media session" : "No active media session");
         public string PlayPauseName => IsPlaying ? "Pause media" : "Play media";
         public string PlayPauseGlyph => IsPlaying ? "\uE769" : "\uE768";
-        internal int BarCount => IllustrativePattern.Length;
+        internal int BarCount => _visualizer?.BandCount ?? IllustrativePattern.Length;
+
+        public void SetVisualizerEnabled(bool enabled) => _visualizer?.SetEnabled(enabled);
+
+        public void SetVisualizerSurfaceActive(bool active) => _visualizer?.SetSurfaceActive(active);
+
+        public void CopyBandLevels(Span<float> destination)
+        {
+            if (_visualizer is not null) _visualizer.CopyLevels(destination);
+            else destination.Clear();
+        }
 
         public async Task InitializeAsync(CancellationToken cancellationToken)
         {
@@ -108,11 +131,37 @@ namespace IslandTaskbar.ViewModels
             return Math.Max(.16, IllustrativePattern[bar] * modulation);
         }
 
+        private void OnVisualizerLevelsChanged(object? sender, EventArgs e)
+        {
+            if (_disposed || Interlocked.CompareExchange(ref _waveformDispatchPending, 1, 0) != 0) return;
+            if (!_dispatcher.TryEnqueue(() =>
+            {
+                Interlocked.Exchange(ref _waveformDispatchPending, 0);
+                if (!_disposed) WaveformLevelsChanged?.Invoke(this, EventArgs.Empty);
+            }))
+            {
+                Interlocked.Exchange(ref _waveformDispatchPending, 0);
+            }
+        }
+
+        private void OnVisualizerStateChanged(object? sender, EventArgs e)
+        {
+            if (_disposed) return;
+            _dispatcher.TryEnqueue(() =>
+            {
+                if (_disposed) return;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsVisualizerEnabled)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsVisualizerCapturing)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText)));
+            });
+        }
+
         private void NotifyState()
         {
             foreach (string property in new[] { nameof(IsPlaying), nameof(HasSession), nameof(IsSessionTransitioning), nameof(SessionId),
                 nameof(CanTogglePlayback), nameof(CanPrevious), nameof(CanNext), nameof(TrackTitle), nameof(TrackArtist),
-                nameof(HasArtist), nameof(ThumbnailBytes), nameof(ThumbnailKey), nameof(StatusText),
+                nameof(HasArtist), nameof(ThumbnailBytes), nameof(ThumbnailKey), nameof(IsVisualizerEnabled),
+                nameof(IsVisualizerCapturing), nameof(StatusText),
                 nameof(PlayPauseName), nameof(PlayPauseGlyph) })
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
         }
@@ -122,6 +171,12 @@ namespace IslandTaskbar.ViewModels
             if (_disposed) return;
             _disposed = true;
             _media.Changed -= OnMediaChanged;
+            if (_visualizer is not null)
+            {
+                _visualizer.LevelsChanged -= OnVisualizerLevelsChanged;
+                _visualizer.StateChanged -= OnVisualizerStateChanged;
+                _visualizer.Dispose();
+            }
             _lifetime.Cancel();
             _media.Dispose();
             _lifetime.Dispose();
