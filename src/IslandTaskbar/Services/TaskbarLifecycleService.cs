@@ -29,12 +29,15 @@ internal sealed class TaskbarLifecycleService : IAsyncDisposable
         _recovery = recovery;
     }
 
-    public async Task<TaskbarLifecycleResult> AcquireAsync(CancellationToken cancellationToken = default)
+    public Task<TaskbarLifecycleResult> AcquireAsync(CancellationToken cancellationToken = default)
+        => AcquireAsync(waitForWindows: false, cancellationToken);
+
+    public async Task<TaskbarLifecycleResult> AcquireAsync(bool waitForWindows, CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await AcquireCoreAsync(cancellationToken).ConfigureAwait(false);
+            return await AcquireCoreAsync(cancellationToken, waitForWindows).ConfigureAwait(false);
         }
         finally { _gate.Release(); }
     }

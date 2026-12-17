@@ -27,6 +27,7 @@ namespace IslandTaskbar
         private FirstRunWindow? _firstRunWindow;
         private IIslandWindowController? _windowController;
         private DisplayRefreshCoordinator? _displayRefresh;
+        private ShellLifecycleCoordinator? _shellLifecycle;
         private TaskbarLifecycleService? _taskbarLifecycle;
         private bool _shuttingDown;
         private IWindowSystem? _taskbarWindowEvents;
@@ -88,7 +89,7 @@ namespace IslandTaskbar
                         if (_mainWindow is not null) _mainWindow.Close();
                         else Exit();
                     });
-                    var acquired = await _taskbarLifecycle.AcquireAsync();
+                    var acquired = await _taskbarLifecycle.AcquireAsync(waitForWindows: true);
                     if (!acquired.Succeeded || !_taskbarLifecycle.OwnsVisibility)
                     {
                         await RestoreNativeTaskbarAsync();
@@ -121,6 +122,11 @@ namespace IslandTaskbar
             }
             var resolver = new Win32ApplicationResolver();
             var pins = new PinManagerService(new PinsFileService(), resolver, windows);
+            var clockViewModel = new ClockViewModel(new ClockService(new WindowsSystemClock()), callback =>
+            {
+                if (!dispatcher.TryEnqueue(() => callback()))
+                    Debug.WriteLine("Clock refresh rejected by the shutting-down UI dispatcher.");
+            });
             var applications = new ApplicationLauncherService(pins, new Win32ApplicationLauncher(),
                 new Win32ApplicationSourcePicker(() => _mainWindow?.NativeWindowHandle ?? 0));
             _mainWindow = new IslandWindow(new MusicPrototypeViewModel(
@@ -133,11 +139,7 @@ namespace IslandTaskbar
                     if (!dispatcher.TryEnqueue(() => callback()))
                         Debug.WriteLine("Audio refresh rejected by the shutting-down UI dispatcher.");
                 }),
-                new ClockViewModel(new ClockService(new WindowsSystemClock()), callback =>
-                {
-                    if (!dispatcher.TryEnqueue(() => callback()))
-                        Debug.WriteLine("Clock refresh rejected by the shutting-down UI dispatcher.");
-                }),
+                clockViewModel,
                 new NetworkStatusViewModel(new NetworkStatusService(new WinRTNetworkStatusService()), callback =>
                 {
                     if (!dispatcher.TryEnqueue(() => callback()))
@@ -170,33 +172,50 @@ namespace IslandTaskbar
                 _windowController.Initialize();
                 var initialBounds = display.GetPrimaryDisplayBounds();
                 var lastDisplay = (initialBounds.X, initialBounds.Y, initialBounds.Width, initialBounds.Height, _nativeIslandWindow.RasterizationScale);
+                void RefreshDisplayState(bool alwaysRefresh)
+                {
+                    if (_shuttingDown || _mainWindow is null) return;
+                    try
+                    {
+                        if (_taskbarLifecycle is { OwnsVisibility: true })
+                            OnNativeWindowsChanged(this, EventArgs.Empty);
+                        var bounds = display.GetPrimaryDisplayBounds();
+                        var current = (bounds.X, bounds.Y, bounds.Width, bounds.Height, _nativeIslandWindow!.RasterizationScale);
+                        if (!alwaysRefresh && lastDisplay == current) return;
+                        _windowController?.RefreshDisplay();
+                        var postMoveScale = _nativeIslandWindow.RasterizationScale;
+                        _mainWindow.RefreshDisplayLayout(bounds.Height);
+                        lastDisplay = (bounds.X, bounds.Y, bounds.Width, bounds.Height, postMoveScale);
+                    }
+                    catch (Exception failure)
+                    {
+                        Debug.WriteLine($"Display adaptation failed: {failure}");
+                        _mainWindow.Close(); // Existing close path restores native taskbar ownership.
+                    }
+                }
+                void RefreshOnShellLifecycle()
+                {
+                    if (_shuttingDown || _mainWindow is null) return;
+                    _mainWindow.RefreshTray();
+                    clockViewModel.Refresh();
+                    RefreshDisplayState(alwaysRefresh: true);
+                }
                 _displayRefresh = new DisplayRefreshCoordinator(
                     new Win32DisplayChangeSource(_mainWindow.NativeWindowHandle),
-                    callback => dispatcher.TryEnqueue(DispatcherQueuePriority.Low, () => callback()), () =>
-                    {
-                        if (_shuttingDown || _mainWindow is null) return;
-                        try
-                        {
-                            if (_taskbarLifecycle is { OwnsVisibility: true })
-                                OnNativeWindowsChanged(this, EventArgs.Empty);
-                            var bounds = display.GetPrimaryDisplayBounds();
-                            var current = (bounds.X, bounds.Y, bounds.Width, bounds.Height, _nativeIslandWindow!.RasterizationScale);
-                            if (lastDisplay == current) return;
-                            _windowController?.RefreshDisplay();
-                            var postMoveScale = _nativeIslandWindow.RasterizationScale;
-                            _mainWindow.RefreshDisplayLayout(bounds.Height);
-                            lastDisplay = (bounds.X, bounds.Y, bounds.Width, bounds.Height, postMoveScale);
-                        }
-                        catch (Exception failure)
-                        {
-                            Debug.WriteLine($"Display adaptation failed: {failure}");
-                            _mainWindow.Close(); // Existing close path restores native taskbar ownership.
-                        }
-                    });
+                    callback => dispatcher.TryEnqueue(DispatcherQueuePriority.Low, () => callback()),
+                    () => RefreshDisplayState(alwaysRefresh: false));
+                _shellLifecycle = new ShellLifecycleCoordinator(
+                    new Win32ShellLifecycleSource(_mainWindow.NativeWindowHandle),
+                    callback => dispatcher.TryEnqueue(DispatcherQueuePriority.Low, () => callback()),
+                    RefreshOnShellLifecycle,
+                    RefreshOnShellLifecycle,
+                    ShutdownForExit);
             }
             catch
             {
                 _mainWindow.Closed -= OnMainWindowClosed;
+                _shellLifecycle?.Dispose();
+                _shellLifecycle = null;
                 _displayRefresh?.Dispose();
                 _displayRefresh = null;
                 _mainWindow.SurfaceLayoutChanged -= OnSurfaceLayoutChanged;
@@ -290,9 +309,14 @@ namespace IslandTaskbar
         }
 
         private void OnMainWindowClosed(object sender, WindowEventArgs args)
+            => ShutdownForExit();
+
+        private void ShutdownForExit()
         {
             if (_shuttingDown) return;
             _shuttingDown = true;
+            _shellLifecycle?.Dispose();
+            _shellLifecycle = null;
             _displayRefresh?.Dispose();
             _displayRefresh = null;
             _taskbarLifetime.Cancel();
@@ -304,13 +328,13 @@ namespace IslandTaskbar
                 _windowController = null;
                 _nativeIslandWindow = null;
                 _mainWindow = null;
-                // D-010 / US-003: direct Close() paths must not return to WinUI with restoration pending.
-                // Cancel dispatcher-bound validation and detach UI timers before blocking on background work.
-                StopTaskbarMonitoring();
-                if (_taskbarLifecycle is not null)
-                    Task.Run(RestoreNativeTaskbarAsync).GetAwaiter().GetResult();
-                Exit();
             }
+            // D-010 / US-003: direct Close() and WM_ENDSESSION paths must not return with restoration pending.
+            // Cancel dispatcher-bound validation and detach UI timers before blocking on background work.
+            StopTaskbarMonitoring();
+            if (_taskbarLifecycle is not null)
+                Task.Run(RestoreNativeTaskbarAsync).GetAwaiter().GetResult();
+            Exit();
         }
 
         private void StopTaskbarMonitoring()

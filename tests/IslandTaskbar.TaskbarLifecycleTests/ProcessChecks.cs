@@ -247,6 +247,38 @@ internal static class ProcessChecks
         Console.WriteLine($"{checks} native surrogate/process checks passed.");
     }
 
+    internal static async Task DelayedStartupAcquisitionAsync(string helper)
+    {
+        nint[] liveHandles = Array.Empty<nint>();
+        var visibility = new Win32TaskbarVisibilityController(discoverSurrogates: () => Volatile.Read(ref liveHandles));
+
+        await using (var immediate = new TaskbarLifecycleService(visibility, new TaskbarRecoveryAgent(helper)))
+        {
+            var refused = await immediate.AcquireAsync();
+            if (refused.Succeeded || immediate.OwnsVisibility)
+                throw new Exception("FAIL: default AcquireAsync() must fail immediately when taskbar windows are absent.");
+            Console.WriteLine("PASS: default AcquireAsync(waitForWindows: false) still refuses immediately when taskbar windows are absent.");
+        }
+
+        await using var owner = new TaskbarLifecycleService(visibility, new TaskbarRecoveryAgent(helper));
+        var acquireTask = owner.AcquireAsync(waitForWindows: true);
+        await Task.Delay(300);
+        if (acquireTask.IsCompleted)
+            throw new Exception("FAIL: AcquireAsync(waitForWindows: true) completed before delayed surrogate windows appeared.");
+
+        using var host = new SurrogateWindowHost(true, true);
+        Volatile.Write(ref liveHandles, host.Handles);
+        var acquired = await acquireTask.WaitAsync(TimeSpan.FromSeconds(15));
+        if (!acquired.Succeeded || !owner.OwnsVisibility || host.Visible(0) || host.Visible(1))
+            throw new Exception($"FAIL: AcquireAsync(waitForWindows: true) failed to acquire delayed surrogate windows ({acquired.Message}).");
+        Console.WriteLine("PASS: AcquireAsync(waitForWindows: true) waits for delayed surrogate windows and acquires verified recovery protection.");
+
+        var restored = await owner.RestoreAsync();
+        if (!restored.Succeeded || owner.OwnsVisibility || !host.Visible(0) || !host.Visible(1))
+            throw new Exception($"FAIL: delayed-startup restoration failed ({restored.Message}).");
+        Console.WriteLine("PASS: delayed-startup acquisition restores exact surrogate visibility cleanly.");
+    }
+
     private static async Task WaitAsync(Func<bool> condition)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));

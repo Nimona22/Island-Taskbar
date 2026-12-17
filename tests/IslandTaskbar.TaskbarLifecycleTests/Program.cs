@@ -130,6 +130,7 @@ string helperPath = Path.GetFullPath("src/IslandTaskbar.RecoveryHelper/bin/Relea
 var nativeObservation = new IslandTaskbar.Adapters.Implementations.Win32TaskbarVisibilityController();
 var nativeBefore = nativeObservation.Capture(); // Read-only across all surrogate checks, including race/blocked-pump cases.
 await ProcessChecks.RunAsync(helperPath, evidence);
+await ProcessChecks.DelayedStartupAcquisitionAsync(helperPath);
 await ProcessChecks.CaptureRaceAsync(helperPath);
 await ProcessChecks.QueuedHideAsync(helperPath, evidence);
 await RestartProcessChecks.RunAsync(helperPath, evidence);
