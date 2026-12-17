@@ -119,6 +119,7 @@ namespace IslandTaskbar.Presentation.Windows
         internal TrayViewModel TrayState { get; }
         internal SettingsViewModel SettingsState { get; }
         internal ControlCenterViewModel ControlCenterState { get; }
+        internal SystemActivityViewModel SystemActivityState { get; }
         internal IslandViewModel IslandState { get; }
         internal nint NativeWindowHandle => _windowHandle;
         internal bool IsClosing => _closing;
@@ -128,6 +129,7 @@ namespace IslandTaskbar.Presentation.Windows
             ShellExperienceViewModel shellState, AudioViewModel audioState, ClockViewModel clockState,
             NetworkStatusViewModel networkState, PowerStatusViewModel powerState, NotificationViewModel notificationState,
             TrayViewModel trayState, SettingsViewModel settingsState, ControlCenterViewModel controlCenterState,
+            SystemActivityViewModel systemActivityState,
             Func<Task> prepareShutdownAsync)
         {
             _prepareShutdownAsync = prepareShutdownAsync;
@@ -143,6 +145,7 @@ namespace IslandTaskbar.Presentation.Windows
             TrayState = trayState;
             SettingsState = settingsState;
             ControlCenterState = controlCenterState;
+            SystemActivityState = systemActivityState;
             InitializeComponent();
             // Window x:Bind normally waits for Activated; this overlay deliberately avoids activation.
             Bindings.Initialize();
@@ -155,6 +158,7 @@ namespace IslandTaskbar.Presentation.Windows
             TrayState.Items.CollectionChanged += OnTrayItemsChanged;
             SettingsState.ExitRequested += OnSettingsExitRequested;
             ControlCenterState.PropertyChanged += OnControlCenterStateChanged;
+            SystemActivityState.PropertyChanged += OnSystemActivityStateChanged;
             ResourceDictionary resources = Application.Current.Resources;
             _notchRadius = ((CornerRadius)resources["Radius.Notch"]).BottomLeft;
             _expandedRadius = ((CornerRadius)resources["Radius.Island"]).BottomLeft;
@@ -519,6 +523,21 @@ namespace IslandTaskbar.Presentation.Windows
         private void UpdateClockActivity() => ClockState.SetActive(!_isClosed && !_closing
             && _isWindowVisible && IslandState.Mode == IslandMode.Taskbar);
 
+        private void UpdateSystemActivity() => SystemActivityState.SetActive(!_isClosed && !_closing
+            && _isWindowVisible && _isInViewport && _isExpanded && _expandedMode == IslandMode.ControlCenter);
+
+        private void OnSystemActivityStateChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (_closing || _isClosed || IslandState.Mode != IslandMode.ControlCenter) return;
+            if (e.PropertyName is nameof(SystemActivityViewModel.NetworkText)
+                or nameof(SystemActivityViewModel.HasMemoryDetail))
+            {
+                _taskbarMeasureDirty = true;
+                InvalidateTaskbarMeasure(ControlCenterContent);
+                WindowRoot.InvalidateMeasure();
+            }
+        }
+
         private async void OnAppWindowClosing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
         {
             if (_allowClose) return;
@@ -530,6 +549,7 @@ namespace IslandTaskbar.Presentation.Windows
         {
             if (_closing) return;
             _closing = true;
+            UpdateSystemActivity();
             try
             {
                 try { await ShellState.DisposeAsync(); }
@@ -949,6 +969,7 @@ namespace IslandTaskbar.Presentation.Windows
             SetExpanded(IslandState.Mode != IslandMode.Idle);
             ApplyProgress(_progress);
             UpdateClockActivity();
+            UpdateSystemActivity();
             if (IslandState.Mode != IslandMode.Idle && !_isTransitioning)
             {
                 if (_expandedMode != IslandMode.Taskbar || _openedByKeyboard) FocusExpandedContent();
@@ -1123,6 +1144,7 @@ namespace IslandTaskbar.Presentation.Windows
         {
             _isWindowVisible = e.Visible;
             UpdateClockActivity();
+            UpdateSystemActivity();
             UpdateVisualTimer();
         }
 
@@ -1131,6 +1153,7 @@ namespace IslandTaskbar.Presentation.Windows
             bool inViewport = e.EffectiveViewport.Width > 0 && e.EffectiveViewport.Height > 0;
             if (_isInViewport == inViewport) return;
             _isInViewport = inViewport;
+            UpdateSystemActivity();
             UpdateVisualTimer();
         }
 
@@ -1236,6 +1259,7 @@ namespace IslandTaskbar.Presentation.Windows
         {
             _isWindowVisible = Visible;
             UpdateClockActivity();
+            UpdateSystemActivity();
             if (_observedXamlRoot is null && IslandSurface.XamlRoot is XamlRoot root)
             {
                 _observedXamlRoot = root;
@@ -1396,6 +1420,9 @@ namespace IslandTaskbar.Presentation.Windows
             SettingsState.ExitRequested -= OnSettingsExitRequested;
             ControlCenterState.PropertyChanged -= OnControlCenterStateChanged;
             ControlCenterState.Dispose();
+            SystemActivityState.PropertyChanged -= OnSystemActivityStateChanged;
+            SystemActivityState.SetActive(false);
+            SystemActivityState.Dispose();
             if (_clockChanges is not null)
             {
                 _clockChanges.Changed -= OnSystemClockChanged;

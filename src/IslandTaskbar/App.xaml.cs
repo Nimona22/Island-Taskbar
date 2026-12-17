@@ -165,6 +165,11 @@ namespace IslandTaskbar
                     if (!dispatcher.TryEnqueue(() => callback()))
                         Debug.WriteLine("Control Center refresh rejected by the shutting-down UI dispatcher.");
                 }),
+                new SystemActivityViewModel(new SystemActivityService(new Win32SystemActivityService()), callback =>
+                {
+                    if (!dispatcher.TryEnqueue(() => callback()))
+                        Debug.WriteLine("System Activity refresh rejected by the shutting-down UI dispatcher.");
+                }),
                 RestoreNativeTaskbarAsync);
             _mainWindow.Closed += OnMainWindowClosed;
             _mainWindow.SurfaceLayoutChanged += OnSurfaceLayoutChanged;

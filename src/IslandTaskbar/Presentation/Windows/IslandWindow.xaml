@@ -611,6 +611,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <!-- Row 0: Header -->
                     <Grid Grid.Row="0" ColumnSpacing="{StaticResource Space.Compact}">
@@ -944,8 +945,79 @@
                             </Button>
                         </Grid>
                     </Border>
-                    <!-- Row 4: Now Playing Quick Link -->
-                    <Button Grid.Row="4"
+                    <!-- Row 4: System Activity (US-025 / D-021) -->
+                    <Border Grid.Row="4"
+                            Background="{StaticResource Surface.ElevatedFallback}"
+                            BorderBrush="{StaticResource Border.Subtle}"
+                            BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
+                            CornerRadius="{StaticResource Radius.Card}"
+                            Padding="{StaticResource ControlCenter.Card.Padding}">
+                        <Grid RowSpacing="{StaticResource Space.Compact}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Micro}">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9D9;"
+                                          FontSize="{StaticResource ControlCenter.Icon.Size}" VerticalAlignment="Center"
+                                          Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
+                                <TextBlock Text="System Activity" VerticalAlignment="Center"
+                                           Style="{StaticResource Type.ControlLabel}" Foreground="{StaticResource Text.Primary}"
+                                           AutomationProperties.AutomationId="ControlCenterSystemActivity"
+                                           AutomationProperties.Name="{x:Bind SystemActivityState.AccessibleSummary, Mode=OneWay}" />
+                            </StackPanel>
+                            <Grid Grid.Row="1" ColumnSpacing="{StaticResource Space.Compact}" RowSpacing="{StaticResource Space.Compact}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Grid.Row="0" Grid.Column="0" Spacing="{StaticResource Space.Micro}">
+                                    <TextBlock Text="CPU" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Secondary}" />
+                                    <TextBlock Text="{x:Bind SystemActivityState.CpuText, Mode=OneWay}"
+                                               Style="{StaticResource Type.ControlLabel}" Foreground="{StaticResource Text.Primary}"
+                                               Typography.NumeralAlignment="Tabular"
+                                               AutomationProperties.AutomationId="ControlCenterActivityCpu" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="0" Grid.Column="1" Spacing="{StaticResource Space.Micro}">
+                                    <TextBlock Text="Memory" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Secondary}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Compact}">
+                                        <TextBlock Text="{x:Bind SystemActivityState.MemoryText, Mode=OneWay}"
+                                                   VerticalAlignment="Center"
+                                                   Style="{StaticResource Type.ControlLabel}" Foreground="{StaticResource Text.Primary}"
+                                                   Typography.NumeralAlignment="Tabular"
+                                                   AutomationProperties.AutomationId="ControlCenterActivityMemory" />
+                                        <TextBlock Text="{x:Bind SystemActivityState.MemoryDetailText, Mode=OneWay}"
+                                                   Visibility="{x:Bind SystemActivityState.HasMemoryDetail, Mode=OneWay}"
+                                                   VerticalAlignment="Center"
+                                                   Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Muted}"
+                                                   Typography.NumeralAlignment="Tabular"
+                                                   TextTrimming="CharacterEllipsis" MaxLines="1"
+                                                   AutomationProperties.AutomationId="ControlCenterActivityMemoryDetail" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="0" Spacing="{StaticResource Space.Micro}">
+                                    <TextBlock Text="Network" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Secondary}" />
+                                    <TextBlock Text="{x:Bind SystemActivityState.NetworkText, Mode=OneWay}"
+                                               Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Primary}"
+                                               Typography.NumeralAlignment="Tabular" TextWrapping="Wrap"
+                                               AutomationProperties.AutomationId="ControlCenterActivityNetwork" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{StaticResource Space.Micro}">
+                                    <TextBlock Text="GPU" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Secondary}" />
+                                    <TextBlock Text="{x:Bind SystemActivityState.GpuText, Mode=OneWay}"
+                                               Style="{StaticResource Type.ControlLabel}" Foreground="{StaticResource Text.Primary}"
+                                               Typography.NumeralAlignment="Tabular"
+                                               AutomationProperties.AutomationId="ControlCenterActivityGpu" />
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                    <!-- Row 5: Now Playing Quick Link -->
+                    <Button Grid.Row="5"
                             Visibility="{x:Bind MusicState.HasSession, Mode=OneWay}"
                             Style="{StaticResource PrototypeIconButton}"
                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
@@ -978,8 +1050,8 @@
                                       Foreground="{StaticResource Text.Secondary}" IsTextScaleFactorEnabled="False" />
                         </Grid>
                     </Button>
-                    <!-- Row 5: Status / Feedback -->
-                    <TextBlock Grid.Row="5"
+                    <!-- Row 6: Status / Feedback -->
+                    <TextBlock Grid.Row="6"
                                Text="{x:Bind ControlCenterState.StatusText, Mode=OneWay}"
                                Visibility="{x:Bind ControlCenterState.HasStatus, Mode=OneWay}"
                                TextWrapping="Wrap" Style="{StaticResource Type.Caption}"

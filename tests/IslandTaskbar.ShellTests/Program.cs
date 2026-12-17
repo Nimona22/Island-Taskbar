@@ -116,6 +116,9 @@ Console.WriteLine($"{checks - beforeTray} tray checks passed; {checks} total che
 int beforeControlCenter = checks;
 await ControlCenterChecks.RunAsync(Check);
 Console.WriteLine($"{checks - beforeControlCenter} control center checks passed; {checks} total checks passed.");
+int beforeSystemActivity = checks;
+await SystemActivityChecks.RunAsync(Check);
+Console.WriteLine($"{checks - beforeSystemActivity} system activity checks passed; {checks} total checks passed.");
 await StartupSettingsChecks.RunAsync(Check);
 await FirstRunChecks.RunAsync(Check);
 int beforeTaskbarVm = checks;
