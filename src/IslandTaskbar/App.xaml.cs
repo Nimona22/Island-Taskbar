@@ -128,7 +128,12 @@ namespace IslandTaskbar
                     Debug.WriteLine("Clock refresh rejected by the shutting-down UI dispatcher.");
             });
             var settingsStore = new SettingsFileService();
-            bool initialAudioReactiveWaveform = settingsStore.Load().Settings.AudioReactiveWaveform;
+            SettingsLoadResult initialSettings = settingsStore.Load();
+            bool initialAudioReactiveWaveform = initialSettings.Settings.AudioReactiveWaveform;
+            bool initialStatusPopups = initialSettings.Settings.StatusPopups;
+            var audioService = new AudioService(new Win32AudioService());
+            var networkService = new NetworkStatusService(new WinRTNetworkStatusService());
+            var powerService = new PowerStatusService(new Win32PowerStatusService());
             var applications = new ApplicationLauncherService(pins, new Win32ApplicationLauncher(),
                 new Win32ApplicationSourcePicker(() => _mainWindow?.NativeWindowHandle ?? 0));
             _mainWindow = new IslandWindow(new MusicPrototypeViewModel(
@@ -137,18 +142,18 @@ namespace IslandTaskbar
                 new TaskbarViewModel(windows, pins, applications, dispatcher),
                 new IslandViewModel(),
                 new ShellExperienceViewModel(new Win32ShellExperienceLauncher(() => _mainWindow?.NativeWindowHandle ?? 0)),
-                new AudioViewModel(new AudioService(new Win32AudioService()), callback =>
+                new AudioViewModel(audioService, callback =>
                 {
                     if (!dispatcher.TryEnqueue(() => callback()))
                         Debug.WriteLine("Audio refresh rejected by the shutting-down UI dispatcher.");
                 }),
                 clockViewModel,
-                new NetworkStatusViewModel(new NetworkStatusService(new WinRTNetworkStatusService()), callback =>
+                new NetworkStatusViewModel(networkService, callback =>
                 {
                     if (!dispatcher.TryEnqueue(() => callback()))
                         Debug.WriteLine("Network refresh rejected by the shutting-down UI dispatcher.");
                 }),
-                new PowerStatusViewModel(new PowerStatusService(new Win32PowerStatusService()), callback =>
+                new PowerStatusViewModel(powerService, callback =>
                 {
                     if (!dispatcher.TryEnqueue(() => callback()))
                         Debug.WriteLine("Power refresh rejected by the shutting-down UI dispatcher.");
@@ -170,6 +175,12 @@ namespace IslandTaskbar
                     if (!dispatcher.TryEnqueue(() => callback()))
                         Debug.WriteLine("System Activity refresh rejected by the shutting-down UI dispatcher.");
                 }),
+                new StatusHudViewModel(new StatusHudService(enabled: initialStatusPopups), audioService, powerService,
+                    networkService, callback =>
+                    {
+                        if (!dispatcher.TryEnqueue(() => callback()))
+                            Debug.WriteLine("Status HUD refresh rejected by the shutting-down UI dispatcher.");
+                    }),
                 RestoreNativeTaskbarAsync);
             _mainWindow.Closed += OnMainWindowClosed;
             _mainWindow.SurfaceLayoutChanged += OnSurfaceLayoutChanged;

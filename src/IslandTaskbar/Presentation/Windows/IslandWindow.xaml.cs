@@ -94,6 +94,7 @@ namespace IslandTaskbar.Presentation.Windows
         private IClockChangeSource? _clockChanges;
         private ToggleSwitch? _startupToggle;
         private ToggleSwitch? _waveformToggle;
+        private ToggleSwitch? _statusToggle;
         private TextBlock? _settingsStatusText;
         private readonly float[] _waveLevels = new float[AudioSpectrumAnalyzer.DefaultBandCount];
         private const float IdleWaveBarScale = 0.16f;
@@ -120,6 +121,7 @@ namespace IslandTaskbar.Presentation.Windows
         internal SettingsViewModel SettingsState { get; }
         internal ControlCenterViewModel ControlCenterState { get; }
         internal SystemActivityViewModel SystemActivityState { get; }
+        internal StatusHudViewModel StatusHudState { get; }
         internal IslandViewModel IslandState { get; }
         internal nint NativeWindowHandle => _windowHandle;
         internal bool IsClosing => _closing;
@@ -129,7 +131,7 @@ namespace IslandTaskbar.Presentation.Windows
             ShellExperienceViewModel shellState, AudioViewModel audioState, ClockViewModel clockState,
             NetworkStatusViewModel networkState, PowerStatusViewModel powerState, NotificationViewModel notificationState,
             TrayViewModel trayState, SettingsViewModel settingsState, ControlCenterViewModel controlCenterState,
-            SystemActivityViewModel systemActivityState,
+            SystemActivityViewModel systemActivityState, StatusHudViewModel statusHudState,
             Func<Task> prepareShutdownAsync)
         {
             _prepareShutdownAsync = prepareShutdownAsync;
@@ -146,6 +148,7 @@ namespace IslandTaskbar.Presentation.Windows
             SettingsState = settingsState;
             ControlCenterState = controlCenterState;
             SystemActivityState = systemActivityState;
+            StatusHudState = statusHudState;
             InitializeComponent();
             // Window x:Bind normally waits for Activated; this overlay deliberately avoids activation.
             Bindings.Initialize();
@@ -159,6 +162,7 @@ namespace IslandTaskbar.Presentation.Windows
             SettingsState.ExitRequested += OnSettingsExitRequested;
             ControlCenterState.PropertyChanged += OnControlCenterStateChanged;
             SystemActivityState.PropertyChanged += OnSystemActivityStateChanged;
+            StatusHudState.PropertyChanged += OnStatusHudStateChanged;
             ResourceDictionary resources = Application.Current.Resources;
             _notchRadius = ((CornerRadius)resources["Radius.Notch"]).BottomLeft;
             _expandedRadius = ((CornerRadius)resources["Radius.Island"]).BottomLeft;
@@ -259,6 +263,7 @@ namespace IslandTaskbar.Presentation.Windows
             if (enabled)
             {
                 bool completeKeyboardExpansion = _isTransitioning && _isExpanded
+                    && _expandedMode != IslandMode.Status
                     && (!IsPanelMode(_expandedMode) || _openedByKeyboard)
                     && (IslandToggle.FocusState != FocusState.Unfocused || IsPanelMode(_expandedMode));
                 _isTransitioning = false;
@@ -526,6 +531,31 @@ namespace IslandTaskbar.Presentation.Windows
         private void UpdateSystemActivity() => SystemActivityState.SetActive(!_isClosed && !_closing
             && _isWindowVisible && _isInViewport && _isExpanded && _expandedMode == IslandMode.ControlCenter);
 
+        private void OnStatusHudStateChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (_isClosed || _closing) return;
+            if (e.PropertyName == nameof(StatusHudViewModel.HasNotice))
+            {
+                if (StatusHudState.HasNotice)
+                {
+                    if (IslandState.Mode == IslandMode.Idle) IslandState.ShowStatus();
+                }
+                else if (IslandState.Mode == IslandMode.Status)
+                {
+                    IslandState.DismissStatus();
+                }
+            }
+        }
+
+        private void OnStatusHudClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            _openedByKeyboard = false;
+            IslandState.OpenControlCenter();
+            StatusHudState.Dismiss();
+            StatusHudState.SetHovered(false);
+        }
+
         private void OnSystemActivityStateChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (_closing || _isClosed || IslandState.Mode != IslandMode.ControlCenter) return;
@@ -675,6 +705,18 @@ namespace IslandTaskbar.Presentation.Windows
                 AutomationProperties.SetAutomationId(_waveformToggle, "SettingsWaveformToggle");
                 AutomationProperties.SetName(_waveformToggle, "Audio-reactive waveform");
                 _waveformToggle.Toggled += OnWaveformToggleToggled;
+                _statusToggle = new ToggleSwitch
+                {
+                    Header = "Show temporary status notifications on the island",
+                    OnContent = "On",
+                    OffContent = "Off",
+                    IsOn = SettingsState.StatusPopups,
+                    IsEnabled = SettingsState.CanChangeStatusPopups,
+                    UseSystemFocusVisuals = true
+                };
+                AutomationProperties.SetAutomationId(_statusToggle, "SettingsStatusPopupsToggle");
+                AutomationProperties.SetName(_statusToggle, "Show temporary status notifications on the island");
+                _statusToggle.Toggled += OnStatusPopupsToggleToggled;
                 _settingsStatusText = new TextBlock
                 {
                     Text = SettingsState.StatusText,
@@ -700,6 +742,7 @@ namespace IslandTaskbar.Presentation.Windows
                                 Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Text.Secondary"]
                             },
                             _waveformToggle,
+                            _statusToggle,
                             _settingsStatusText
                         }
                     },
@@ -732,6 +775,8 @@ namespace IslandTaskbar.Presentation.Windows
                 _startupToggle = null;
                 if (_waveformToggle is not null) _waveformToggle.Toggled -= OnWaveformToggleToggled;
                 _waveformToggle = null;
+                if (_statusToggle is not null) _statusToggle.Toggled -= OnStatusPopupsToggleToggled;
+                _statusToggle = null;
                 _settingsStatusText = null;
                 _settingsDialogOpen = false;
             }
@@ -756,6 +801,17 @@ namespace IslandTaskbar.Presentation.Windows
             toggle.IsEnabled = SettingsState.CanChangeWaveform;
             MusicState.SetVisualizerEnabled(SettingsState.AudioReactiveWaveform);
             UpdateVisualTimer();
+            if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+        }
+
+        private async void OnStatusPopupsToggleToggled(object sender, RoutedEventArgs e)
+        {
+            if (sender is not ToggleSwitch toggle) return;
+            toggle.IsEnabled = false;
+            await SettingsState.SetStatusPopupsAsync(toggle.IsOn);
+            toggle.IsOn = SettingsState.StatusPopups;
+            toggle.IsEnabled = SettingsState.CanChangeStatusPopups;
+            StatusHudState.SetEnabled(SettingsState.StatusPopups);
             if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
         }
 
@@ -935,11 +991,15 @@ namespace IslandTaskbar.Presentation.Windows
             if (IslandState.Mode != IslandMode.Idle)
             {
                 _expandedMode = IslandState.Mode;
-                _expandedWidth = IsPanelMode(_expandedMode)
-                    ? IslandPrototypeGeometry.TaskbarWidth
-                    : IslandPrototypeGeometry.ExpandedWidth;
+                _expandedWidth = IslandState.Mode switch
+                {
+                    IslandMode.Status => IslandPrototypeGeometry.StatusWidth,
+                    _ when IsPanelMode(_expandedMode) => IslandPrototypeGeometry.TaskbarWidth,
+                    _ => IslandPrototypeGeometry.ExpandedWidth
+                };
                 _expandedHeight = _expandedMode switch
                 {
+                    IslandMode.Status => IslandPrototypeGeometry.StatusHeight,
                     IslandMode.Taskbar => CalculateTaskbarHeight(),
                     IslandMode.ControlCenter => CalculateControlCenterHeight(),
                     _ => IslandPrototypeGeometry.ExpandedHeight
@@ -966,13 +1026,15 @@ namespace IslandTaskbar.Presentation.Windows
                 _openedByKeyboard = false;
                 _wasMouseDown = false;
             }
+            if (IslandState.Mode != IslandMode.Status)
+                StatusHudState.SetHovered(false);
             SetExpanded(IslandState.Mode != IslandMode.Idle);
             ApplyProgress(_progress);
             UpdateClockActivity();
             UpdateSystemActivity();
-            if (IslandState.Mode != IslandMode.Idle && !_isTransitioning)
+            if (IslandState.Mode != IslandMode.Idle && !_isTransitioning && ShouldAutoFocusExpanded)
             {
-                if (_expandedMode != IslandMode.Taskbar || _openedByKeyboard) FocusExpandedContent();
+                FocusExpandedContent();
             }
             UpdateVisualTimer();
             EvaluateAutoDismiss();
@@ -982,6 +1044,7 @@ namespace IslandTaskbar.Presentation.Windows
         {
             if (_isExpanded && e.Key == VirtualKey.Escape)
             {
+                if (IslandState.Mode == IslandMode.Status) StatusHudState.Dismiss();
                 IslandState.Collapse();
                 e.Handled = true;
             }
@@ -994,10 +1057,12 @@ namespace IslandTaskbar.Presentation.Windows
             ExpandedContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.Music;
             TaskbarContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.Taskbar;
             ControlCenterContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.ControlCenter;
+            StatusHudContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.Status;
             // A panel/Music change keeps the envelope expanded, but still changes its input owner.
             if (_isExpanded == expanded) return;
             _isExpanded = expanded;
-            if (!expanded && !ShellState.IsBusy && !NotificationState.IsBusy && !ControlCenterState.IsBusy && !_yieldingToShell)
+            if (!expanded && !ShellState.IsBusy && !NotificationState.IsBusy && !ControlCenterState.IsBusy
+                && !_yieldingToShell && _expandedMode != IslandMode.Status)
             {
                 IslandToggle.Focus(FocusState.Programmatic);
             }
@@ -1006,7 +1071,7 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 _isTransitioning = false;
                 ApplyProgress(_isExpanded ? 1 : 0);
-                if (_isExpanded && (!IsPanelMode(_expandedMode) || _openedByKeyboard) && IslandToggle.FocusState != FocusState.Unfocused)
+                if (ShouldAutoFocusExpanded && _isExpanded && IslandToggle.FocusState != FocusState.Unfocused)
                 {
                     FocusExpandedContent();
                 }
@@ -1035,7 +1100,7 @@ namespace IslandTaskbar.Presentation.Windows
                 {
                     _isTransitioning = false;
                     _transitionClock.Stop();
-                    if (_isExpanded && (!IsPanelMode(_expandedMode) || _openedByKeyboard))
+                    if (ShouldAutoFocusExpanded)
                     {
                         if (IslandToggle.FocusState != FocusState.Unfocused || IsPanelMode(_expandedMode))
                         {
@@ -1222,6 +1287,8 @@ namespace IslandTaskbar.Presentation.Windows
             ControlCenterContent.Opacity = ExpandedContent.Opacity;
             ControlCenterContent.Visibility = progress > 0.4 && _expandedMode == IslandMode.ControlCenter ? Visibility.Visible : Visibility.Collapsed;
             ControlCenterScrollViewer.Visibility = ControlCenterContent.Visibility;
+            StatusHudContent.Opacity = ExpandedContent.Opacity;
+            StatusHudContent.Visibility = progress > 0.4 && _expandedMode == IslandMode.Status ? Visibility.Visible : Visibility.Collapsed;
             // Layout animation is deliberate: layout and native hit testing must use the same geometry.
             // LayoutUpdated reports after width, height, position and radii have all been applied.
         }
@@ -1404,6 +1471,8 @@ namespace IslandTaskbar.Presentation.Windows
             _appearanceCoordinator?.Dispose();
             _appearanceCoordinator = null;
             AppWindow.Closing -= OnAppWindowClosing;
+            StatusHudState.PropertyChanged -= OnStatusHudStateChanged;
+            StatusHudState.Dispose();
             AudioState.PropertyChanged -= OnAudioStateChanged;
             AudioState.Dispose();
             ClockState.PropertyChanged -= OnClockStateChanged;
@@ -1677,16 +1746,20 @@ namespace IslandTaskbar.Presentation.Windows
         }
 
         private static bool IsPanelMode(IslandMode mode) => mode is IslandMode.Taskbar or IslandMode.ControlCenter;
+        private bool ShouldAutoFocusExpanded => _isExpanded && _expandedMode != IslandMode.Status
+            && (!IsPanelMode(_expandedMode) || _openedByKeyboard);
 
         private void OnSurfacePointerEntered(object sender, PointerRoutedEventArgs e)
         {
             _isPointerInside = true;
             _autoDismissTimer.Stop();
+            if (IslandState.Mode == IslandMode.Status) StatusHudState.SetHovered(true);
         }
 
         private void OnSurfacePointerExited(object sender, PointerRoutedEventArgs e)
         {
             _isPointerInside = false;
+            StatusHudState.SetHovered(false);
             EvaluateAutoDismiss();
         }
 
@@ -1875,7 +1948,7 @@ namespace IslandTaskbar.Presentation.Windows
         {
             if (_expandedMode == IslandMode.Taskbar) StartButton.Focus(FocusState.Keyboard);
             else if (_expandedMode == IslandMode.ControlCenter) ControlCenterOpenTaskbarButton.Focus(FocusState.Programmatic);
-            else PlayPauseButton.Focus(FocusState.Programmatic);
+            else if (_expandedMode == IslandMode.Music) PlayPauseButton.Focus(FocusState.Programmatic);
         }
 
         private void FocusPin(PinnedAppItemViewModel pin)

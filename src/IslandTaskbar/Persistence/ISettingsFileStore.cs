@@ -8,4 +8,6 @@ internal interface ISettingsFileStore
     string Save(bool launchOnLogin, string? expectedRevision, bool? firstRunCompleted = null);
     string Save(bool launchOnLogin, string? expectedRevision, bool? firstRunCompleted, bool? audioReactiveWaveform)
         => Save(launchOnLogin, expectedRevision, firstRunCompleted);
+    string Save(bool launchOnLogin, string? expectedRevision, bool? firstRunCompleted, bool? audioReactiveWaveform, bool? statusPopups = null)
+        => Save(launchOnLogin, expectedRevision, firstRunCompleted, audioReactiveWaveform);
 }

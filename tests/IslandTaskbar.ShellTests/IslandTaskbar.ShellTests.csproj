@@ -32,6 +32,9 @@
     <Compile Include="../../src/IslandTaskbar/Services/ControlCenterService.cs" Link="ControlCenterService.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/ControlCenterViewModel.cs" Link="ControlCenterViewModel.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/SystemActivitySample.cs" Link="SystemActivitySample.cs" />
+    <Compile Include="../../src/IslandTaskbar/Models/TemporaryStatusNotice.cs" Link="TemporaryStatusNotice.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/StatusHudService.cs" Link="StatusHudService.cs" />
+    <Compile Include="../../src/IslandTaskbar/ViewModels/StatusHudViewModel.cs" Link="StatusHudViewModel.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/ISystemActivityService.cs" Link="ISystemActivityService.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/SystemActivityCalculator.cs" Link="SystemActivityCalculator.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/SystemActivityService.cs" Link="SystemActivityService.cs" />

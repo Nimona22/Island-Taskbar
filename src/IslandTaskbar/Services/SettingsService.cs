@@ -20,6 +20,8 @@ internal sealed class SettingsService
     private bool _canChange;
     private bool _audioReactiveWaveform = true;
     private bool _canChangeWaveform;
+    private bool _statusPopups = true;
+    private bool _canChangeStatusPopups;
     private string? _revision;
     private string? _message;
 
@@ -62,13 +64,26 @@ internal sealed class SettingsService
         finally { _gate.Release(); }
     }
 
+    internal async Task<StartupSettingsResult> SetStatusPopupsAsync(bool enabled)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (!_initialized) _ = await Task.Run(InitializeCore);
+            return await Task.Run(() => SetStatusPopupsCore(enabled));
+        }
+        finally { _gate.Release(); }
+    }
+
     private StartupSettingsResult InitializeCore()
     {
         SettingsLoadResult loaded = _store.Load();
         _revision = loaded.Revision;
         _canChange = loaded.CanWrite;
         _canChangeWaveform = loaded.CanWrite;
+        _canChangeStatusPopups = loaded.CanWrite;
         _audioReactiveWaveform = loaded.Settings.AudioReactiveWaveform;
+        _statusPopups = loaded.Settings.StatusPopups;
         _message = loaded.Message;
         try
         {
@@ -147,7 +162,28 @@ internal sealed class SettingsService
         }
     }
 
-    private StartupSettingsResult Current => new(_launchOnLogin, _canChange, _message, _audioReactiveWaveform, _canChangeWaveform);
+    private StartupSettingsResult SetStatusPopupsCore(bool enabled)
+    {
+        if (!_canChangeStatusPopups) return Current;
+        if (enabled == _statusPopups) return Current;
+
+        try
+        {
+            _revision = _store.Save(_launchOnLogin, _revision, firstRunCompleted: null,
+                audioReactiveWaveform: null, statusPopups: enabled);
+            _statusPopups = enabled;
+            _message = "Status notifications preference saved.";
+            return Current;
+        }
+        catch (Exception saveFailure) when (IsOperationFailure(saveFailure))
+        {
+            _message = "Status notification preference couldn't be saved. Check local app-data access and try again.";
+            return Current;
+        }
+    }
+
+    private StartupSettingsResult Current => new(_launchOnLogin, _canChange, _message,
+        _audioReactiveWaveform, _canChangeWaveform, _statusPopups, _canChangeStatusPopups);
 
     private static bool IsOperationFailure(Exception error) => error is IOException or UnauthorizedAccessException
         or SecurityException or InvalidDataException;

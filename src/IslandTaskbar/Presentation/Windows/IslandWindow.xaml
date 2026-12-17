@@ -193,6 +193,50 @@
                               FontSize="{StaticResource Type.Caption.Size}" />
                 </Button>
             </Grid>
+            <!-- US-026: temporary top-edge status HUD. Never a panel mode; no outside-click blocker. -->
+            <Button x:Name="StatusHudContent" Style="{StaticResource PrototypeIconButton}"
+                    Visibility="Collapsed" Opacity="0" IsHitTestVisible="False"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
+                    CornerRadius="{StaticResource Radius.Panel}"
+                    Background="{StaticResource Music.Surface}"
+                    UseSystemFocusVisuals="True"
+                    AutomationProperties.AutomationId="IslandStatusHudButton"
+                    AutomationProperties.Name="{x:Bind StatusHudState.AccessibleText, Mode=OneWay}"
+                    AutomationProperties.LiveSetting="Polite"
+                    ToolTipService.ToolTip="Open Control Center"
+                    Click="OnStatusHudClick">
+                <Border BorderBrush="{StaticResource Music.Border}"
+                        BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
+                        CornerRadius="{StaticResource Radius.Panel}"
+                        Padding="{StaticResource StatusHud.Content.Margin}">
+                    <Grid ColumnSpacing="{StaticResource Space.Compact}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Grid.Column="0" FontFamily="Segoe Fluent Icons"
+                                  Glyph="{x:Bind StatusHudState.Glyph, Mode=OneWay}"
+                                  FontSize="{StaticResource StatusHud.Icon.Size}"
+                                  Foreground="{StaticResource Music.Text.Primary}"
+                                  IsTextScaleFactorEnabled="False"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                    Spacing="{StaticResource Space.Micro}" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind StatusHudState.Title, Mode=OneWay}"
+                                       Style="{StaticResource Type.ControlLabel}"
+                                       Foreground="{StaticResource Music.Text.Primary}"
+                                       MaxLines="1" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="{x:Bind StatusHudState.Detail, Mode=OneWay}"
+                                       Style="{StaticResource Type.Caption}"
+                                       Foreground="{StaticResource Music.Text.Secondary}"
+                                       MaxLines="1" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Button>
             <ScrollViewer x:Name="TaskbarScrollViewer" Visibility="Collapsed"
                           HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Auto"
