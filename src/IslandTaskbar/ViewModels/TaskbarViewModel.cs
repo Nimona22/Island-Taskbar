@@ -50,16 +50,32 @@ namespace IslandTaskbar.ViewModels
         public Visibility StatusVisibility => string.IsNullOrEmpty(StatusText) ? Visibility.Collapsed : Visibility.Visible;
         public bool PickerActive => _pickerActive;
 
+        // Deterministic seam for lifecycle-race tests; invoked after initialization publication
+        // and before the initialization services are entered.
+        internal Action? BeforeInitializationStart { get; set; }
+
         public Task InitializeAsync(CancellationToken cancellationToken)
         {
             TaskCompletionSource completion;
             Task initialization;
+            Action? hook;
             lock (_disposalGate)
             {
                 if (_disposed) return Task.FromException(new ObjectDisposedException(nameof(TaskbarViewModel)));
+                if (_initialization is not null) return _initialization;
                 completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 initialization = completion.Task;
                 _initialization = initialization;
+                hook = BeforeInitializationStart;
+            }
+            try
+            {
+                hook?.Invoke();
+            }
+            catch (Exception failure)
+            {
+                completion.TrySetException(failure);
+                return initialization;
             }
             _ = InitializeCoreAsync(cancellationToken, completion);
             return initialization;
@@ -70,9 +86,19 @@ namespace IslandTaskbar.ViewModels
             try
             {
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+                // Close the publication-to-start window: if disposal won after publication or the
+                // caller already canceled, complete as canceled without invoking any service.
+                lock (_disposalGate)
+                {
+                    if (_disposed || linked.Token.IsCancellationRequested)
+                    {
+                        completion.TrySetCanceled();
+                        return;
+                    }
+                }
                 var failures = new List<Exception>();
                 bool expectedCancellation = false;
-                void RecordFailure(Exception failure) => expectedCancellation |= AddFailure(failures, failure, linked.Token);
+                void RecordFailure(Exception failure) => AddFailure(failures, failure);
                 void RecordCallbackFailure(Exception failure) => RecordAllFailures(failures, failure);
 
                 Task windowsInit = _windows.InitializeAsync(linked.Token);
@@ -107,7 +133,9 @@ namespace IslandTaskbar.ViewModels
                     completion.TrySetCanceled();
                     return;
                 }
-                if (!_disposed) { ReconcileWindows(); ReconcilePins(); }
+                bool disposed;
+                lock (_disposalGate) disposed = _disposed;
+                if (!disposed) { ReconcileWindows(); ReconcilePins(); }
                 completion.TrySetResult();
             }
             catch (Exception failure)
@@ -116,26 +144,18 @@ namespace IslandTaskbar.ViewModels
             }
         }
 
-        private static bool AddFailure(List<Exception> failures, Exception failure, CancellationToken requestedToken)
+        private static void AddFailure(List<Exception> failures, Exception failure)
         {
+            // Any exception surfaced through a faulted task or a synchronous throw is a real
+            // failure, including OperationCanceledException. Expected cancellation is recognized
+            // only through Task.IsCanceled plus the requested cancellation state.
             if (failure is AggregateException aggregate)
             {
-                bool expected = false;
                 foreach (Exception inner in aggregate.Flatten().InnerExceptions)
-                    expected |= AddFailure(failures, inner, requestedToken);
-                return expected;
-            }
-            if (failure is OperationCanceledException canceled)
-            {
-                // Only cancellation attributed to the requested token is expected. An unrelated or
-                // unexpected cancellation failure is preserved as a real failure.
-                if (requestedToken.IsCancellationRequested && canceled.CancellationToken == requestedToken)
-                    return true;
-                failures.Add(failure);
-                return false;
+                    AddFailure(failures, inner);
+                return;
             }
             failures.Add(failure);
-            return false;
         }
 
         private static void RecordAllFailures(List<Exception> failures, Exception failure)
@@ -154,16 +174,21 @@ namespace IslandTaskbar.ViewModels
             if (task.IsFaulted && task.Exception is not null)
             {
                 foreach (Exception failure in task.Exception.InnerExceptions)
-                    expectedCancellation |= AddFailure(failures, failure, requestedToken);
+                    AddFailure(failures, failure);
             }
             else if (task.IsCanceled)
             {
-                OperationCanceledException? canceled = CaptureTaskCancellation(task);
-                if (requestedToken.IsCancellationRequested && canceled is not null &&
-                    canceled.CancellationToken == requestedToken)
+                if (requestedToken.IsCancellationRequested)
+                {
+                    // The task reached Canceled state because the requested cancellation
+                    // (possibly via a service-owned derived linked token) took effect.
                     expectedCancellation = true;
+                }
                 else
+                {
+                    OperationCanceledException? canceled = CaptureTaskCancellation(task);
                     failures.Add(canceled ?? new TaskCanceledException("Initialization was canceled without a requested cancellation."));
+                }
             }
             return expectedCancellation;
         }
