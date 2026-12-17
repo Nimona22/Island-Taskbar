@@ -10,4 +10,6 @@ internal interface ISettingsFileStore
         => Save(launchOnLogin, expectedRevision, firstRunCompleted);
     string Save(bool launchOnLogin, string? expectedRevision, bool? firstRunCompleted, bool? audioReactiveWaveform, bool? statusPopups = null)
         => Save(launchOnLogin, expectedRevision, firstRunCompleted, audioReactiveWaveform);
+    string Save(bool launchOnLogin, string? expectedRevision, bool? firstRunCompleted, bool? audioReactiveWaveform, bool? statusPopups, CustomizationSettings? customization)
+        => Save(launchOnLogin, expectedRevision, firstRunCompleted, audioReactiveWaveform, statusPopups);
 }

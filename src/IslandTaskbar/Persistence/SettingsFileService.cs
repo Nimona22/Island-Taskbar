@@ -39,13 +39,25 @@ internal sealed class SettingsFileService : ISettingsFileStore
     }
 
     public string Save(bool launchOnLogin, string? expectedRevision, bool? firstRunCompleted = null)
-        => Save(launchOnLogin, expectedRevision, firstRunCompleted, audioReactiveWaveform: null, statusPopups: null);
+        => Save(launchOnLogin, expectedRevision, firstRunCompleted, audioReactiveWaveform: null, statusPopups: null, customization: null);
 
     public string Save(bool launchOnLogin, string? expectedRevision, bool? firstRunCompleted, bool? audioReactiveWaveform)
-        => Save(launchOnLogin, expectedRevision, firstRunCompleted, audioReactiveWaveform, statusPopups: null);
+        => Save(launchOnLogin, expectedRevision, firstRunCompleted, audioReactiveWaveform, statusPopups: null, customization: null);
 
     public string Save(bool launchOnLogin, string? expectedRevision, bool? firstRunCompleted, bool? audioReactiveWaveform, bool? statusPopups = null)
+        => Save(launchOnLogin, expectedRevision, firstRunCompleted, audioReactiveWaveform, statusPopups, customization: null);
+
+    public string Save(bool launchOnLogin, string? expectedRevision, bool? firstRunCompleted, bool? audioReactiveWaveform, bool? statusPopups, CustomizationSettings? customization)
     {
+        if (customization is not null)
+        {
+            if (!Enum.IsDefined(customization.AccentTheme))
+                throw new ArgumentOutOfRangeException(nameof(customization), "Unsupported accent theme.");
+            if (!Enum.IsDefined(customization.TaskbarWidth))
+                throw new ArgumentOutOfRangeException(nameof(customization), "Unsupported taskbar width mode.");
+            if (!CustomizationSettings.IsValidAutoDismissDelayMs(customization.AutoDismissDelayMs))
+                throw new ArgumentOutOfRangeException(nameof(customization), "Unsupported auto-dismiss delay.");
+        }
         string? directory = Path.GetDirectoryName(_path);
         if (string.IsNullOrEmpty(directory)) throw new InvalidOperationException("The settings path has no parent directory.");
         Directory.CreateDirectory(directory);
@@ -57,11 +69,16 @@ internal sealed class SettingsFileService : ISettingsFileStore
         if (!string.Equals(currentRevision, expectedRevision, StringComparison.Ordinal))
             throw new IOException("Settings changed elsewhere. Reopen Settings before changing preferences.");
 
+        CustomizationSettings nextCustomization = customization ?? existing.EffectiveCustomization;
         byte[] next = JsonSerializer.SerializeToUtf8Bytes(new SettingsDocument(CurrentSchemaVersion,
             new StartupDocument(launchOnLogin),
             new FirstRunDocument(firstRunCompleted ?? existing.FirstRunCompleted),
             new VisualizationDocument(audioReactiveWaveform ?? existing.AudioReactiveWaveform),
-            new NotificationsDocument(statusPopups ?? existing.StatusPopups)),
+            new NotificationsDocument(statusPopups ?? existing.StatusPopups),
+            new CustomizationDocument(
+                AccentThemeToWire(nextCustomization.AccentTheme),
+                TaskbarWidthToWire(nextCustomization.TaskbarWidth),
+                nextCustomization.AutoDismissDelayMs)),
             new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
         string temporary = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -87,7 +104,7 @@ internal sealed class SettingsFileService : ISettingsFileStore
     {
         using JsonDocument document = JsonDocument.Parse(bytes);
         JsonElement root = document.RootElement;
-        ValidateProperties(root, new[] { "schemaVersion", "startup", "firstRun", "visualization", "notifications" }, requireAll: false);
+        ValidateProperties(root, new[] { "schemaVersion", "startup", "firstRun", "visualization", "notifications", "customization" }, requireAll: false);
         if (!root.TryGetProperty("schemaVersion", out _) || !root.TryGetProperty("startup", out _))
             throw new InvalidDataException("Settings are missing a required property.");
         JsonElement version = root.GetProperty("schemaVersion");
@@ -127,7 +144,45 @@ internal sealed class SettingsFileService : ISettingsFileStore
                 throw new InvalidDataException("Temporary status notification setting must be a Boolean.");
             statusPopups = popups.GetBoolean();
         }
-        return new(schemaVersion, launch.GetBoolean(), completed, audioReactiveWaveform, statusPopups);
+        CustomizationSettings customization = CustomizationSettings.Defaults;
+        if (root.TryGetProperty("customization", out JsonElement customizationElement))
+        {
+            ValidateProperties(customizationElement, new[] { "accentTheme", "taskbarWidth", "autoDismissDelayMs" }, requireAll: false);
+            AccentTheme accentTheme = customization.AccentTheme;
+            if (customizationElement.TryGetProperty("accentTheme", out JsonElement accentElement))
+            {
+                if (accentElement.ValueKind != JsonValueKind.String)
+                    throw new InvalidDataException("Accent theme must be a string.");
+                accentTheme = accentElement.GetString() switch
+                {
+                    "default" => AccentTheme.Default,
+                    "system" => AccentTheme.SystemAccent,
+                    "ocean" => AccentTheme.OceanBlue,
+                    _ => throw new InvalidDataException("Unsupported accent theme value.")
+                };
+            }
+            TaskbarWidthMode taskbarWidth = customization.TaskbarWidth;
+            if (customizationElement.TryGetProperty("taskbarWidth", out JsonElement widthElement))
+            {
+                if (widthElement.ValueKind != JsonValueKind.String)
+                    throw new InvalidDataException("Taskbar width must be a string.");
+                taskbarWidth = widthElement.GetString() switch
+                {
+                    "compact" => TaskbarWidthMode.Compact,
+                    "wide" => TaskbarWidthMode.Wide,
+                    _ => throw new InvalidDataException("Unsupported taskbar width value.")
+                };
+            }
+            int autoDismissDelayMs = customization.AutoDismissDelayMs;
+            if (customizationElement.TryGetProperty("autoDismissDelayMs", out JsonElement delayElement))
+            {
+                if (delayElement.ValueKind != JsonValueKind.Number || !delayElement.TryGetInt32(out autoDismissDelayMs)
+                    || !CustomizationSettings.IsValidAutoDismissDelayMs(autoDismissDelayMs))
+                    throw new InvalidDataException("Auto-dismiss delay must be 1000, 1500, or 3000.");
+            }
+            customization = new(accentTheme, taskbarWidth, autoDismissDelayMs);
+        }
+        return new(schemaVersion, launch.GetBoolean(), completed, audioReactiveWaveform, statusPopups, customization);
     }
 
     private static void ValidateProperties(JsonElement element, string[] allowed, bool requireAll)
@@ -148,9 +203,25 @@ internal sealed class SettingsFileService : ISettingsFileStore
     private static bool IsStorageFailure(Exception error) => error is IOException or UnauthorizedAccessException
         or JsonException or InvalidDataException or System.Security.SecurityException;
 
-    private sealed record SettingsDocument(int SchemaVersion, StartupDocument Startup, FirstRunDocument FirstRun, VisualizationDocument Visualization, NotificationsDocument Notifications);
+    private static string AccentThemeToWire(AccentTheme theme) => theme switch
+    {
+        AccentTheme.Default => "default",
+        AccentTheme.SystemAccent => "system",
+        AccentTheme.OceanBlue => "ocean",
+        _ => throw new ArgumentOutOfRangeException(nameof(theme))
+    };
+
+    private static string TaskbarWidthToWire(TaskbarWidthMode width) => width switch
+    {
+        TaskbarWidthMode.Compact => "compact",
+        TaskbarWidthMode.Wide => "wide",
+        _ => throw new ArgumentOutOfRangeException(nameof(width))
+    };
+
+    private sealed record SettingsDocument(int SchemaVersion, StartupDocument Startup, FirstRunDocument FirstRun, VisualizationDocument Visualization, NotificationsDocument Notifications, CustomizationDocument Customization);
     private sealed record FirstRunDocument(bool Completed);
     private sealed record StartupDocument(bool LaunchOnLogin);
     private sealed record VisualizationDocument(bool AudioReactiveWaveform);
     private sealed record NotificationsDocument(bool StatusPopups);
+    private sealed record CustomizationDocument(string AccentTheme, string TaskbarWidth, int AutoDismissDelayMs);
 }

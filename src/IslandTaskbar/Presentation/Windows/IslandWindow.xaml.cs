@@ -52,6 +52,7 @@ namespace IslandTaskbar.Presentation.Windows
         private readonly UISettings _uiSettings = new();
         private readonly double _notchRadius;
         private readonly double _expandedRadius;
+        private readonly double _statusRadius;
         private readonly double _durationMilliseconds;
         private bool _isExpanded;
         private bool _isClosed;
@@ -90,11 +91,18 @@ namespace IslandTaskbar.Presentation.Windows
         private readonly Dictionary<string, BitmapImage> _trayIconCache = new(StringComparer.Ordinal);
         private bool _yieldingToShell;
         private double _textScaleFactor;
+        private double _availableDisplayWidthPixels = double.PositiveInfinity;
         private double _availableDisplayPixels = double.PositiveInfinity;
         private IClockChangeSource? _clockChanges;
+        private AccentTheme _accentTheme = AccentTheme.Default;
+        private TaskbarWidthMode _taskbarWidthMode = TaskbarWidthMode.Compact;
+        private int _autoDismissDelayMs = 1500;
         private ToggleSwitch? _startupToggle;
         private ToggleSwitch? _waveformToggle;
         private ToggleSwitch? _statusToggle;
+        private ComboBox? _accentComboBox;
+        private ComboBox? _widthComboBox;
+        private ComboBox? _dismissDelayComboBox;
         private TextBlock? _settingsStatusText;
         private readonly float[] _waveLevels = new float[AudioSpectrumAnalyzer.DefaultBandCount];
         private const float IdleWaveBarScale = 0.16f;
@@ -166,6 +174,7 @@ namespace IslandTaskbar.Presentation.Windows
             ResourceDictionary resources = Application.Current.Resources;
             _notchRadius = ((CornerRadius)resources["Radius.Notch"]).BottomLeft;
             _expandedRadius = ((CornerRadius)resources["Radius.Island"]).BottomLeft;
+            _statusRadius = ((CornerRadius)resources["Radius.Panel"]).BottomLeft;
             _durationMilliseconds = (double)resources["Motion.Standard"];
             // A glass-inspired highlight using existing palette tokens, without implying desktop blur.
             var glass = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
@@ -271,7 +280,91 @@ namespace IslandTaskbar.Presentation.Windows
                 ApplyProgress(_isExpanded ? 1 : 0);
                 if (completeKeyboardExpansion) FocusExpandedContent();
             }
+            else
+            {
+                ApplyAccentTheme(_accentTheme);
+            }
             UpdateVisualTimer();
+        }
+
+        internal void ApplyCustomization(CustomizationSettings customization)
+        {
+            ArgumentNullException.ThrowIfNull(customization);
+            _accentTheme = customization.AccentTheme;
+            _taskbarWidthMode = customization.TaskbarWidth;
+            _autoDismissDelayMs = CustomizationSettings.IsValidAutoDismissDelayMs(customization.AutoDismissDelayMs)
+                ? customization.AutoDismissDelayMs
+                : 1500;
+            _autoDismissTimer.Interval = TimeSpan.FromMilliseconds(_autoDismissDelayMs);
+            if (_autoDismissTimer.IsEnabled)
+            {
+                _autoDismissTimer.Stop();
+                _autoDismissTimer.Start();
+            }
+            ApplyAccentTheme(_accentTheme);
+            UpdateTaskbarWrapGridColumns();
+            if (IsPanelMode(_expandedMode))
+            {
+                double scale = IslandSurface.XamlRoot?.RasterizationScale ?? 1;
+                _expandedWidth = IslandPrototypeGeometry.GetClampedPanelWidth(_taskbarWidthMode, _availableDisplayWidthPixels / scale);
+                _taskbarMeasureDirty = true;
+                _surfaceLayoutDirty = true;
+                InvalidateTaskbarMeasure(TaskbarContent);
+                InvalidateTaskbarMeasure(ControlCenterContent);
+                _expandedHeight = _expandedMode == IslandMode.ControlCenter
+                    ? CalculateControlCenterHeight()
+                    : CalculateTaskbarHeight();
+                if (!_isTransitioning) ApplyProgress(_progress);
+                WindowRoot.InvalidateMeasure();
+            }
+        }
+
+        private void ApplyAccentTheme(AccentTheme theme)
+        {
+            if (_useOpaqueAppearance) return;
+            ResourceDictionary resources = Application.Current.Resources;
+            Windows.UI.Color primary;
+            Windows.UI.Color secondary;
+            Windows.UI.Color playStart;
+            Windows.UI.Color playEnd;
+            switch (theme)
+            {
+                case AccentTheme.OceanBlue:
+                    primary = (Windows.UI.Color)resources["Accent.Ocean.PrimaryColor"];
+                    secondary = (Windows.UI.Color)resources["Accent.Ocean.SecondaryColor"];
+                    playStart = (Windows.UI.Color)resources["Accent.Ocean.PlayStartColor"];
+                    playEnd = (Windows.UI.Color)resources["Accent.Ocean.PlayEndColor"];
+                    break;
+                case AccentTheme.SystemAccent:
+                    Windows.UI.Color systemColor = ((SolidColorBrush)resources["Accent.Platform"]).Color;
+                    primary = systemColor;
+                    secondary = systemColor;
+                    playStart = systemColor;
+                    playEnd = systemColor;
+                    break;
+                default:
+                    primary = (Windows.UI.Color)resources["Accent.Default.PrimaryColor"];
+                    secondary = (Windows.UI.Color)resources["Accent.Default.SecondaryColor"];
+                    playStart = (Windows.UI.Color)resources["Accent.Default.PlayStartColor"];
+                    playEnd = (Windows.UI.Color)resources["Accent.Default.PlayEndColor"];
+                    break;
+            }
+            if (resources["Music.Waveform.Fill"] is SolidColorBrush waveBrush) waveBrush.Color = primary;
+            if (resources["Music.Ring.Fill"] is SolidColorBrush ringBrush) ringBrush.Color = secondary;
+            if (resources["Music.Play.Surface"] is LinearGradientBrush playBrush && playBrush.GradientStops.Count >= 2)
+            {
+                playBrush.GradientStops[0].Color = playStart;
+                playBrush.GradientStops[1].Color = playEnd;
+            }
+        }
+
+        private void UpdateTaskbarWrapGridColumns()
+        {
+            int maxColumns = _taskbarWidthMode == TaskbarWidthMode.Wide ? 5 : 4;
+            if (PinnedAppsListView.ItemsPanelRoot is ItemsWrapGrid pinGrid)
+                pinGrid.MaximumRowsOrColumns = maxColumns;
+            if (RunningWindowsListView.ItemsPanelRoot is ItemsWrapGrid windowGrid)
+                windowGrid.MaximumRowsOrColumns = maxColumns;
         }
 
         internal Task InitializeMediaAsync(CancellationToken cancellationToken) => MusicState.InitializeAsync(cancellationToken);
@@ -279,11 +372,24 @@ namespace IslandTaskbar.Presentation.Windows
         internal void RefreshTray() => TrayState.Refresh();
 
         internal void SetAvailableDisplayHeight(double pixels) => _availableDisplayPixels = pixels;
+        internal void SetAvailableDisplayBounds(double widthPixels, double heightPixels)
+        {
+            _availableDisplayWidthPixels = widthPixels;
+            _availableDisplayPixels = heightPixels;
+        }
 
-        internal void RefreshDisplayLayout(double pixels)
+        internal void RefreshDisplayLayout(double pixels, double widthPixels = double.PositiveInfinity)
         {
             if (_isClosed || _closing) return;
             _availableDisplayPixels = pixels;
+            if (double.IsFinite(widthPixels) && widthPixels > 0)
+                _availableDisplayWidthPixels = widthPixels;
+            if (IsPanelMode(_expandedMode))
+            {
+                double scale = IslandSurface.XamlRoot?.RasterizationScale ?? 1;
+                _expandedWidth = IslandPrototypeGeometry.GetClampedPanelWidth(_taskbarWidthMode, _availableDisplayWidthPixels / scale);
+                if (!_isTransitioning) IslandSurface.Width = Lerp(IslandPrototypeGeometry.NotchWidth, _expandedWidth, _progress);
+            }
             _lastLayout = null;
             _surfaceLayoutDirty = true;
             _taskbarMeasureDirty = true;
@@ -681,7 +787,9 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 await SettingsState.InitializeAsync();
                 MusicState.SetVisualizerEnabled(SettingsState.AudioReactiveWaveform);
+                ApplyCustomization(new CustomizationSettings(SettingsState.AccentTheme, SettingsState.TaskbarWidth, SettingsState.AutoDismissDelayMs));
                 UpdateVisualTimer();
+                ResourceDictionary resources = Application.Current.Resources;
                 _startupToggle = new ToggleSwitch
                 {
                     Header = "Start IslandTaskbar in taskbar replacement mode when I sign in",
@@ -717,35 +825,136 @@ namespace IslandTaskbar.Presentation.Windows
                 AutomationProperties.SetAutomationId(_statusToggle, "SettingsStatusPopupsToggle");
                 AutomationProperties.SetName(_statusToggle, "Show temporary status notifications on the island");
                 _statusToggle.Toggled += OnStatusPopupsToggleToggled;
+                _accentComboBox = new ComboBox
+                {
+                    Header = "Accent theme",
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    IsEnabled = SettingsState.CanChangeCustomization,
+                    UseSystemFocusVisuals = true,
+                    ItemsSource = new[]
+                    {
+                        new ComboBoxItem { Content = "Default (Orange)", Tag = AccentTheme.Default },
+                        new ComboBoxItem { Content = "System accent", Tag = AccentTheme.SystemAccent },
+                        new ComboBoxItem { Content = "Ocean Blue", Tag = AccentTheme.OceanBlue }
+                    },
+                    SelectedIndex = SettingsState.AccentTheme switch
+                    {
+                        AccentTheme.SystemAccent => 1,
+                        AccentTheme.OceanBlue => 2,
+                        _ => 0
+                    }
+                };
+                AutomationProperties.SetAutomationId(_accentComboBox, "SettingsAccentThemeCombo");
+                AutomationProperties.SetName(_accentComboBox, "Accent theme");
+                _accentComboBox.SelectionChanged += OnAccentThemeSelectionChanged;
+                _widthComboBox = new ComboBox
+                {
+                    Header = "Taskbar width",
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    IsEnabled = SettingsState.CanChangeCustomization,
+                    UseSystemFocusVisuals = true,
+                    ItemsSource = new[]
+                    {
+                        new ComboBoxItem { Content = "Compact (420 DIP)", Tag = TaskbarWidthMode.Compact },
+                        new ComboBoxItem { Content = "Wide (520 DIP)", Tag = TaskbarWidthMode.Wide }
+                    },
+                    SelectedIndex = SettingsState.TaskbarWidth == TaskbarWidthMode.Wide ? 1 : 0
+                };
+                AutomationProperties.SetAutomationId(_widthComboBox, "SettingsTaskbarWidthCombo");
+                AutomationProperties.SetName(_widthComboBox, "Taskbar width");
+                _widthComboBox.SelectionChanged += OnTaskbarWidthSelectionChanged;
+                _dismissDelayComboBox = new ComboBox
+                {
+                    Header = "Auto-dismiss delay",
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    IsEnabled = SettingsState.CanChangeCustomization,
+                    UseSystemFocusVisuals = true,
+                    ItemsSource = new[]
+                    {
+                        new ComboBoxItem { Content = "1.0 s", Tag = 1000 },
+                        new ComboBoxItem { Content = "1.5 s", Tag = 1500 },
+                        new ComboBoxItem { Content = "3.0 s", Tag = 3000 }
+                    },
+                    SelectedIndex = SettingsState.AutoDismissDelayMs switch
+                    {
+                        1000 => 0,
+                        3000 => 2,
+                        _ => 1
+                    }
+                };
+                AutomationProperties.SetAutomationId(_dismissDelayComboBox, "SettingsAutoDismissDelayCombo");
+                AutomationProperties.SetName(_dismissDelayComboBox, "Auto-dismiss delay");
+                _dismissDelayComboBox.SelectionChanged += OnAutoDismissDelaySelectionChanged;
                 _settingsStatusText = new TextBlock
                 {
                     Text = SettingsState.StatusText,
                     TextWrapping = TextWrapping.Wrap,
-                    Style = (Style)Application.Current.Resources["Type.Caption"],
-                    Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Text.Secondary"]
+                    Style = (Style)resources["Type.Caption"],
+                    Foreground = (Microsoft.UI.Xaml.Media.Brush)resources["Text.Secondary"]
                 };
                 AutomationProperties.SetLiveSetting(_settingsStatusText, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+                var sectionStyle = (Style)resources["Type.Section"];
+                var bodyStyle = (Style)resources["Type.Body"];
+                var secondaryBrush = (Microsoft.UI.Xaml.Media.Brush)resources["Text.Secondary"];
+                double standardSpace = (double)resources["Space.Standard"];
+                double compactSpace = (double)resources["Space.Compact"];
+                var contentPanel = new StackPanel
+                {
+                    Spacing = standardSpace,
+                    Children =
+                    {
+                        new StackPanel
+                        {
+                            Spacing = compactSpace,
+                            Children =
+                            {
+                                new TextBlock { Text = "General", Style = sectionStyle },
+                                _startupToggle,
+                                new TextBlock
+                                {
+                                    Text = "Launches IslandTaskbar for this Windows account at sign-in. The taskbar replacement mode uses the existing recovery helper; choose Exit IslandTaskbar to restore the native taskbar before closing.",
+                                    TextWrapping = TextWrapping.Wrap,
+                                    Style = bodyStyle,
+                                    Foreground = secondaryBrush
+                                }
+                            }
+                        },
+                        new StackPanel
+                        {
+                            Spacing = compactSpace,
+                            Children =
+                            {
+                                new TextBlock { Text = "Appearance", Style = sectionStyle },
+                                _waveformToggle,
+                                _accentComboBox,
+                                _widthComboBox
+                            }
+                        },
+                        new StackPanel
+                        {
+                            Spacing = compactSpace,
+                            Children =
+                            {
+                                new TextBlock { Text = "Behavior", Style = sectionStyle },
+                                _statusToggle,
+                                _dismissDelayComboBox
+                            }
+                        },
+                        _settingsStatusText
+                    }
+                };
+                var scrollViewer = new ScrollViewer
+                {
+                    Content = contentPanel,
+                    MaxHeight = 460,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+                };
+                AutomationProperties.SetAutomationId(scrollViewer, "SettingsContentScrollViewer");
                 var dialog = new ContentDialog
                 {
                     Title = "IslandTaskbar settings",
-                    Content = new StackPanel
-                    {
-                        Spacing = (double)Application.Current.Resources["Space.Standard"],
-                        Children =
-                        {
-                            _startupToggle,
-                            new TextBlock
-                            {
-                                Text = "Launches IslandTaskbar for this Windows account at sign-in. The taskbar replacement mode uses the existing recovery helper; choose Exit IslandTaskbar to restore the native taskbar before closing.",
-                                TextWrapping = TextWrapping.Wrap,
-                                Style = (Style)Application.Current.Resources["Type.Body"],
-                                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Text.Secondary"]
-                            },
-                            _waveformToggle,
-                            _statusToggle,
-                            _settingsStatusText
-                        }
-                    },
+                    Content = scrollViewer,
                     PrimaryButtonText = "Done",
                     CloseButtonText = "Exit IslandTaskbar",
                     DefaultButton = ContentDialogButton.Primary,
@@ -777,6 +986,12 @@ namespace IslandTaskbar.Presentation.Windows
                 _waveformToggle = null;
                 if (_statusToggle is not null) _statusToggle.Toggled -= OnStatusPopupsToggleToggled;
                 _statusToggle = null;
+                if (_accentComboBox is not null) _accentComboBox.SelectionChanged -= OnAccentThemeSelectionChanged;
+                _accentComboBox = null;
+                if (_widthComboBox is not null) _widthComboBox.SelectionChanged -= OnTaskbarWidthSelectionChanged;
+                _widthComboBox = null;
+                if (_dismissDelayComboBox is not null) _dismissDelayComboBox.SelectionChanged -= OnAutoDismissDelaySelectionChanged;
+                _dismissDelayComboBox = null;
                 _settingsStatusText = null;
                 _settingsDialogOpen = false;
             }
@@ -812,6 +1027,36 @@ namespace IslandTaskbar.Presentation.Windows
             toggle.IsOn = SettingsState.StatusPopups;
             toggle.IsEnabled = SettingsState.CanChangeStatusPopups;
             StatusHudState.SetEnabled(SettingsState.StatusPopups);
+            if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+        }
+
+        private async void OnAccentThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (sender is not ComboBox combo || combo.SelectedItem is not ComboBoxItem { Tag: AccentTheme theme }) return;
+            combo.IsEnabled = false;
+            await SettingsState.SetAccentThemeAsync(theme);
+            combo.IsEnabled = SettingsState.CanChangeCustomization;
+            ApplyCustomization(new CustomizationSettings(SettingsState.AccentTheme, SettingsState.TaskbarWidth, SettingsState.AutoDismissDelayMs));
+            if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+        }
+
+        private async void OnTaskbarWidthSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (sender is not ComboBox combo || combo.SelectedItem is not ComboBoxItem { Tag: TaskbarWidthMode widthMode }) return;
+            combo.IsEnabled = false;
+            await SettingsState.SetTaskbarWidthAsync(widthMode);
+            combo.IsEnabled = SettingsState.CanChangeCustomization;
+            ApplyCustomization(new CustomizationSettings(SettingsState.AccentTheme, SettingsState.TaskbarWidth, SettingsState.AutoDismissDelayMs));
+            if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+        }
+
+        private async void OnAutoDismissDelaySelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (sender is not ComboBox combo || combo.SelectedItem is not ComboBoxItem { Tag: int delayMs }) return;
+            combo.IsEnabled = false;
+            await SettingsState.SetAutoDismissDelayMsAsync(delayMs);
+            combo.IsEnabled = SettingsState.CanChangeCustomization;
+            ApplyCustomization(new CustomizationSettings(SettingsState.AccentTheme, SettingsState.TaskbarWidth, SettingsState.AutoDismissDelayMs));
             if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
         }
 
@@ -991,10 +1236,12 @@ namespace IslandTaskbar.Presentation.Windows
             if (IslandState.Mode != IslandMode.Idle)
             {
                 _expandedMode = IslandState.Mode;
+                double scale = IslandSurface.XamlRoot?.RasterizationScale ?? 1;
                 _expandedWidth = IslandState.Mode switch
                 {
                     IslandMode.Status => IslandPrototypeGeometry.StatusWidth,
-                    _ when IsPanelMode(_expandedMode) => IslandPrototypeGeometry.TaskbarWidth,
+                    _ when IsPanelMode(_expandedMode) => IslandPrototypeGeometry.GetClampedPanelWidth(
+                        _taskbarWidthMode, _availableDisplayWidthPixels / scale),
                     _ => IslandPrototypeGeometry.ExpandedWidth
                 };
                 _expandedHeight = _expandedMode switch
@@ -1268,8 +1515,9 @@ namespace IslandTaskbar.Presentation.Windows
             MusicSurfaceRim.Opacity = progress;
             MusicSurfaceRim.Visibility = MusicSurface.Visibility;
             IslandToggle.CornerRadius = (CornerRadius)Application.Current.Resources["Radius.Notch"];
+            double targetRadius = _expandedMode == IslandMode.Status ? _statusRadius : _expandedRadius;
             _surfaceOutline = progress > 0 ? IslandSurfaceOutline.Create(IslandSurface.Width, IslandSurface.Height,
-                IslandPrototypeGeometry.ShoulderInset * progress, Lerp(_notchRadius, _expandedRadius, progress)) : null;
+                IslandPrototypeGeometry.ShoulderInset * progress, Lerp(_notchRadius, targetRadius, progress)) : null;
             if (_surfaceOutline is not null)
             {
                 UpdateSurfaceGeometry(MusicSurface, _surfaceOutline, 0, true);
@@ -1381,12 +1629,17 @@ namespace IslandTaskbar.Presentation.Windows
             _surfaceLayoutDirty = false;
 
             Point position = IslandSurface.TransformToVisual(WindowRoot).TransformPoint(new Point(0, 0));
-            double currentRadius = Lerp(_notchRadius, _expandedRadius, _progress);
+            double targetRadius = _expandedMode == IslandMode.Status ? _statusRadius : _expandedRadius;
+            double currentRadius = Lerp(_notchRadius, targetRadius, _progress);
+            double? requestedHostWidth = IsPanelMode(_expandedMode)
+                ? Math.Max(IslandPrototypeGeometry.HostWidth, _expandedWidth + IslandPrototypeGeometry.TaskbarPanelHostMargin)
+                : null;
             var layout = new IslandSurfaceLayoutEventArgs(position.X, position.Y,
                 IslandSurface.ActualWidth, IslandSurface.ActualHeight, currentRadius,
                 IslandSurface.XamlRoot.RasterizationScale, 0, _surfaceOutline,
                 IsPanelMode(_expandedMode) ? Math.Max(IslandSurface.ActualHeight, _expandedHeight) : null,
-                WindowRoot.ActualWidth);
+                WindowRoot.ActualWidth,
+                requestedHostWidth);
             if (_lastLayout is not null && layout.Left == _lastLayout.Left && layout.Top == _lastLayout.Top
                 && layout.Width == _lastLayout.Width && layout.Height == _lastLayout.Height
                 && layout.UpperCornerRadius == _lastLayout.UpperCornerRadius
@@ -1394,6 +1647,7 @@ namespace IslandTaskbar.Presentation.Windows
                 && layout.RasterizationScale == _lastLayout.RasterizationScale
                 && layout.HostHeight == _lastLayout.HostHeight
                 && layout.MeasuredHostWidth == _lastLayout.MeasuredHostWidth
+                && layout.RequestedHostWidth == _lastLayout.RequestedHostWidth
                 && ReferenceEquals(layout.Outline, _lastLayout.Outline))
             {
                 return;
@@ -1621,8 +1875,11 @@ namespace IslandTaskbar.Presentation.Windows
         private double CalculateTaskbarHeight()
         {
             // D-013: measure headings, feedback and actual item containers before budgeting either viewport.
-            double width = IslandPrototypeGeometry.TaskbarWidth - TaskbarContent.Margin.Left - TaskbarContent.Margin.Right;
+            UpdateTaskbarWrapGridColumns();
             double scale = IslandSurface.XamlRoot?.RasterizationScale ?? 1;
+            double panelWidth = IslandPrototypeGeometry.GetClampedPanelWidth(
+                _taskbarWidthMode, _availableDisplayWidthPixels / scale);
+            double width = panelWidth - TaskbarContent.Margin.Left - TaskbarContent.Margin.Right;
             double available = _availableDisplayPixels / scale;
             double windowRow = MeasureItemRow(RunningWindowsListView, 2);
             double pinRow = MeasureItemRow(PinnedAppsListView, 1);
@@ -1738,8 +1995,10 @@ namespace IslandTaskbar.Presentation.Windows
 
         private double CalculateControlCenterHeight()
         {
-            double width = IslandPrototypeGeometry.TaskbarWidth - ControlCenterContent.Margin.Left - ControlCenterContent.Margin.Right;
             double scale = IslandSurface.XamlRoot?.RasterizationScale ?? 1;
+            double panelWidth = IslandPrototypeGeometry.GetClampedPanelWidth(
+                _taskbarWidthMode, _availableDisplayWidthPixels / scale);
+            double width = panelWidth - ControlCenterContent.Margin.Left - ControlCenterContent.Margin.Right;
             double available = _availableDisplayPixels / scale;
             ControlCenterContent.Measure(new Size(width, double.PositiveInfinity));
             return Math.Max(IslandPrototypeGeometry.NotchHeight, Math.Min(available, ControlCenterContent.DesiredSize.Height));

@@ -22,6 +22,10 @@ internal sealed class SettingsService
     private bool _canChangeWaveform;
     private bool _statusPopups = true;
     private bool _canChangeStatusPopups;
+    private AccentTheme _accentTheme = AccentTheme.Default;
+    private TaskbarWidthMode _taskbarWidth = TaskbarWidthMode.Compact;
+    private int _autoDismissDelayMs = 1500;
+    private bool _canChangeCustomization;
     private string? _revision;
     private string? _message;
 
@@ -75,6 +79,43 @@ internal sealed class SettingsService
         finally { _gate.Release(); }
     }
 
+    internal async Task<StartupSettingsResult> SetAccentThemeAsync(AccentTheme accentTheme)
+    {
+        if (!Enum.IsDefined(accentTheme)) throw new ArgumentOutOfRangeException(nameof(accentTheme));
+        await _gate.WaitAsync();
+        try
+        {
+            if (!_initialized) _ = await Task.Run(InitializeCore);
+            return await Task.Run(() => SetCustomizationCore(new(_accentTheme: accentTheme)));
+        }
+        finally { _gate.Release(); }
+    }
+
+    internal async Task<StartupSettingsResult> SetTaskbarWidthAsync(TaskbarWidthMode taskbarWidth)
+    {
+        if (!Enum.IsDefined(taskbarWidth)) throw new ArgumentOutOfRangeException(nameof(taskbarWidth));
+        await _gate.WaitAsync();
+        try
+        {
+            if (!_initialized) _ = await Task.Run(InitializeCore);
+            return await Task.Run(() => SetCustomizationCore(new(_taskbarWidth: taskbarWidth)));
+        }
+        finally { _gate.Release(); }
+    }
+
+    internal async Task<StartupSettingsResult> SetAutoDismissDelayMsAsync(int autoDismissDelayMs)
+    {
+        if (!CustomizationSettings.IsValidAutoDismissDelayMs(autoDismissDelayMs))
+            throw new ArgumentOutOfRangeException(nameof(autoDismissDelayMs));
+        await _gate.WaitAsync();
+        try
+        {
+            if (!_initialized) _ = await Task.Run(InitializeCore);
+            return await Task.Run(() => SetCustomizationCore(new(_autoDismissDelayMs: autoDismissDelayMs)));
+        }
+        finally { _gate.Release(); }
+    }
+
     private StartupSettingsResult InitializeCore()
     {
         SettingsLoadResult loaded = _store.Load();
@@ -82,8 +123,13 @@ internal sealed class SettingsService
         _canChange = loaded.CanWrite;
         _canChangeWaveform = loaded.CanWrite;
         _canChangeStatusPopups = loaded.CanWrite;
+        _canChangeCustomization = loaded.CanWrite;
         _audioReactiveWaveform = loaded.Settings.AudioReactiveWaveform;
         _statusPopups = loaded.Settings.StatusPopups;
+        CustomizationSettings customization = loaded.Settings.EffectiveCustomization;
+        _accentTheme = customization.AccentTheme;
+        _taskbarWidth = customization.TaskbarWidth;
+        _autoDismissDelayMs = customization.AutoDismissDelayMs;
         _message = loaded.Message;
         try
         {
@@ -182,8 +228,41 @@ internal sealed class SettingsService
         }
     }
 
+    private StartupSettingsResult SetCustomizationCore(CustomizationUpdate update)
+    {
+        if (!_canChangeCustomization) return Current;
+        AccentTheme nextAccent = update._accentTheme ?? _accentTheme;
+        TaskbarWidthMode nextWidth = update._taskbarWidth ?? _taskbarWidth;
+        int nextDelay = update._autoDismissDelayMs ?? _autoDismissDelayMs;
+        if (nextAccent == _accentTheme && nextWidth == _taskbarWidth && nextDelay == _autoDismissDelayMs)
+            return Current;
+
+        var nextCustomization = new CustomizationSettings(nextAccent, nextWidth, nextDelay);
+        try
+        {
+            _revision = _store.Save(_launchOnLogin, _revision, firstRunCompleted: null,
+                audioReactiveWaveform: null, statusPopups: null, customization: nextCustomization);
+            _accentTheme = nextAccent;
+            _taskbarWidth = nextWidth;
+            _autoDismissDelayMs = nextDelay;
+            _message = "Interface customization saved.";
+            return Current;
+        }
+        catch (Exception saveFailure) when (IsOperationFailure(saveFailure))
+        {
+            _message = "Interface customization couldn't be saved. Check local app-data access and try again.";
+            return Current;
+        }
+    }
+
     private StartupSettingsResult Current => new(_launchOnLogin, _canChange, _message,
-        _audioReactiveWaveform, _canChangeWaveform, _statusPopups, _canChangeStatusPopups);
+        _audioReactiveWaveform, _canChangeWaveform, _statusPopups, _canChangeStatusPopups,
+        _accentTheme, _taskbarWidth, _autoDismissDelayMs, _canChangeCustomization);
+
+    private readonly record struct CustomizationUpdate(
+        AccentTheme? _accentTheme = null,
+        TaskbarWidthMode? _taskbarWidth = null,
+        int? _autoDismissDelayMs = null);
 
     private static bool IsOperationFailure(Exception error) => error is IOException or UnauthorizedAccessException
         or SecurityException or InvalidDataException;

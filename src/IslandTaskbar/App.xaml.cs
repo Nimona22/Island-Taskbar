@@ -190,11 +190,12 @@ namespace IslandTaskbar
                 _mainWindow.ObserveClockChanges(new Win32ClockChangeSource(_mainWindow.NativeWindowHandle));
                 // Manual construction keeps prototype behavior behind the existing adapter boundary.
                 var display = new WindowsAppSdkDisplayService();
-                _mainWindow.SetAvailableDisplayHeight(display.GetPrimaryDisplayBounds().Height);
+                var initialBounds = display.GetPrimaryDisplayBounds();
+                _mainWindow.SetAvailableDisplayBounds(initialBounds.Width, initialBounds.Height);
+                _mainWindow.ApplyCustomization(initialSettings.Settings.EffectiveCustomization);
                 _nativeIslandWindow = new WindowsAppSdkIslandWindowAdapter(_mainWindow, !_mainWindow.UsesOpaqueAppearance);
                 _windowController = new IslandWindowController(_nativeIslandWindow, display);
                 _windowController.Initialize();
-                var initialBounds = display.GetPrimaryDisplayBounds();
                 var lastDisplay = (initialBounds.X, initialBounds.Y, initialBounds.Width, initialBounds.Height, _nativeIslandWindow.RasterizationScale);
                 void RefreshDisplayState(bool alwaysRefresh)
                 {
@@ -208,7 +209,7 @@ namespace IslandTaskbar
                         if (!alwaysRefresh && lastDisplay == current) return;
                         _windowController?.RefreshDisplay();
                         var postMoveScale = _nativeIslandWindow.RasterizationScale;
-                        _mainWindow.RefreshDisplayLayout(bounds.Height);
+                        _mainWindow.RefreshDisplayLayout(bounds.Height, bounds.Width);
                         _ = _mainWindow.ControlCenterState.RefreshAsync(CancellationToken.None);
                         lastDisplay = (bounds.X, bounds.Y, bounds.Width, bounds.Height, postMoveScale);
                     }

@@ -101,6 +101,21 @@
 
     <SolidColorBrush x:Key="Accent.Platform" Color="{ThemeResource SystemAccentColor}" />
 
+    <!-- US-027: named accent theme color and brush tokens (zero hardcoded colors in code-behind). -->
+    <Color x:Key="Accent.Default.PrimaryColor">#F9773D</Color>
+    <Color x:Key="Accent.Default.SecondaryColor">#ED936A</Color>
+    <Color x:Key="Accent.Default.PlayStartColor">#FF874C</Color>
+    <Color x:Key="Accent.Default.PlayEndColor">#F56830</Color>
+    <SolidColorBrush x:Key="Accent.Default.Primary" Color="{StaticResource Accent.Default.PrimaryColor}" />
+    <SolidColorBrush x:Key="Accent.Default.Secondary" Color="{StaticResource Accent.Default.SecondaryColor}" />
+
+    <Color x:Key="Accent.Ocean.PrimaryColor">#38BDF8</Color>
+    <Color x:Key="Accent.Ocean.SecondaryColor">#7DD3FC</Color>
+    <Color x:Key="Accent.Ocean.PlayStartColor">#38BDF8</Color>
+    <Color x:Key="Accent.Ocean.PlayEndColor">#0284C7</Color>
+    <SolidColorBrush x:Key="Accent.Ocean.Primary" Color="{StaticResource Accent.Ocean.PrimaryColor}" />
+    <SolidColorBrush x:Key="Accent.Ocean.Secondary" Color="{StaticResource Accent.Ocean.SecondaryColor}" />
+
     <!-- Shape and corner-radius tokens (DESIGN_SYSTEM.md §6, provisional DIP values) -->
     <CornerRadius x:Key="Radius.Control">8</CornerRadius>
     <CornerRadius x:Key="Radius.Card">12</CornerRadius>

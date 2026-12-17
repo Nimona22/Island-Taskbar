@@ -14,6 +14,7 @@ namespace IslandTaskbar.Controllers
         private bool _isInitialized;
         private bool _isDisposed;
         private double _hostScale = 1;
+        private double _requestedHostWidth = IslandPrototypeGeometry.HostWidth;
         private double _requestedHostHeight = IslandPrototypeGeometry.HostHeight;
         private (int X, int Y, int Width, int Height)? _hostBounds;
 
@@ -74,7 +75,7 @@ namespace IslandTaskbar.Controllers
         private (int X, int Y, int Width, int Height) ComputeHostBounds(
             (int X, int Y, int Width, int Height) display, double scale)
         {
-            int width = Math.Min(checked((int)Math.Ceiling(IslandPrototypeGeometry.HostWidth * scale)), display.Width);
+            int width = Math.Min(checked((int)Math.Ceiling(_requestedHostWidth * scale)), display.Width);
             int height = Math.Min(checked((int)Math.Ceiling(_requestedHostHeight * scale)), display.Height);
             return (display.X + (display.Width - width) / 2, display.Y, width, height);
         }
@@ -101,6 +102,7 @@ namespace IslandTaskbar.Controllers
                 || !double.IsFinite(layout.UpperCornerRadius) || layout.UpperCornerRadius < 0
                 || layout.HostHeight is { } requestedHostHeight && (!double.IsFinite(requestedHostHeight) || requestedHostHeight < layout.Height)
                 || layout.MeasuredHostWidth is { } measuredHostWidth && (!double.IsFinite(measuredHostWidth) || measuredHostWidth <= 0)
+                || layout.RequestedHostWidth is { } requestedHostWidth && (!double.IsFinite(requestedHostWidth) || requestedHostWidth <= 0)
                 || layout.Width <= 0 || layout.Height <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(layout), "The surface layout must be finite and positive.");
@@ -109,6 +111,8 @@ namespace IslandTaskbar.Controllers
             // US-014: reject an old DPI measurement before it can resize the current host.
             var previous = _hostBounds;
             double previousScale = _hostScale;
+            _requestedHostWidth = Math.Max(IslandPrototypeGeometry.HostWidth,
+                layout.RequestedHostWidth ?? IslandPrototypeGeometry.HostWidth);
             RefreshDisplay();
             if (layout.RasterizationScale != _hostScale) return;
             double scale = layout.RasterizationScale;

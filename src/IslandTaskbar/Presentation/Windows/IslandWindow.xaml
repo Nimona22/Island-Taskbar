@@ -199,16 +199,13 @@
                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
                     CornerRadius="{StaticResource Radius.Panel}"
-                    Background="{StaticResource Music.Surface}"
                     UseSystemFocusVisuals="True"
                     AutomationProperties.AutomationId="IslandStatusHudButton"
                     AutomationProperties.Name="{x:Bind StatusHudState.AccessibleText, Mode=OneWay}"
                     AutomationProperties.LiveSetting="Polite"
                     ToolTipService.ToolTip="Open Control Center"
                     Click="OnStatusHudClick">
-                <Border BorderBrush="{StaticResource Music.Border}"
-                        BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
-                        CornerRadius="{StaticResource Radius.Panel}"
+                <Border CornerRadius="{StaticResource Radius.Panel}"
                         Padding="{StaticResource StatusHud.Content.Margin}">
                     <Grid ColumnSpacing="{StaticResource Space.Compact}">
                         <Grid.ColumnDefinitions>
