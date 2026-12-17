@@ -33,6 +33,10 @@
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/INetworkStatusService.cs" Link="INetworkStatusService.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/NetworkStatusService.cs" Link="NetworkStatusService.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/NetworkStatusViewModel.cs" Link="NetworkStatusViewModel.cs" />
+    <Compile Include="../../src/IslandTaskbar/Models/PowerStatusSnapshot.cs" Link="PowerStatusSnapshot.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IPowerStatusService.cs" Link="IPowerStatusService.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/PowerStatusService.cs" Link="PowerStatusService.cs" />
+    <Compile Include="../../src/IslandTaskbar/ViewModels/PowerStatusViewModel.cs" Link="PowerStatusViewModel.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/ISystemClock.cs" Link="ISystemClock.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/ClockService.cs" Link="ClockService.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/ClockViewModel.cs" Link="ClockViewModel.cs" />

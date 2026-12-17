@@ -95,6 +95,9 @@ Console.WriteLine($"{checks - beforeAudio} audio checks passed; {checks} total c
 int beforeNetwork = checks;
 await NetworkChecks.RunAsync(Check);
 Console.WriteLine($"{checks - beforeNetwork} network checks passed; {checks} total checks passed.");
+int beforePower = checks;
+await PowerChecks.RunAsync(Check);
+Console.WriteLine($"{checks - beforePower} power checks passed; {checks} total checks passed.");
 await StartupSettingsChecks.RunAsync(Check);
 await FirstRunChecks.RunAsync(Check);
 int beforeTaskbarVm = checks;

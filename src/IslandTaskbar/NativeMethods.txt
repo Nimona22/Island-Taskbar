@@ -114,3 +114,4 @@ EDataFlow
 ERole
 CLSCTX
 DEVICE_STATE
+GetSystemPowerStatus

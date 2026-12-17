@@ -391,11 +391,36 @@
                                Foreground="{StaticResource Music.Text.Secondary}"
                                AutomationProperties.AccessibilityView="Raw" />
                 </Grid>
-                <!-- US-016: network status handoff immediately left of the clock on the row-7 footer. -->
+                <!-- US-017 / US-016: battery and network status handoffs immediately left of the clock on the row-7 footer. -->
                 <StackPanel Grid.Row="7" Grid.Column="1" Orientation="Horizontal"
                             Spacing="{StaticResource Space.Compact}"
                             Margin="{StaticResource Taskbar.Item.Margin}"
                             HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="BatteryStatusButton" Style="{StaticResource PrototypeMusicIconButton}"
+                            Height="{StaticResource Taskbar.Volume.MuteSize}"
+                            VerticalAlignment="Center" UseSystemFocusVisuals="True"
+                            Visibility="{x:Bind PowerState.HasBattery, Mode=OneWay}"
+                            AutomationProperties.AutomationId="TaskbarBatteryStatus"
+                            AutomationProperties.Name="{x:Bind PowerState.AccessibleName, Mode=OneWay}"
+                            IsEnabled="{x:Bind PowerState.CanOpenSettings, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind PowerState.TooltipText, Mode=OneWay}"
+                            Click="OnBatteryStatusClick">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Micro}"
+                                    Margin="{StaticResource Taskbar.Battery.Padding}" VerticalAlignment="Center">
+                            <FontIcon FontFamily="Segoe Fluent Icons"
+                                      Glyph="{x:Bind PowerState.Glyph, Mode=OneWay}"
+                                      FontSize="{StaticResource Taskbar.Volume.IconSize}"
+                                      IsTextScaleFactorEnabled="False"
+                                      VerticalAlignment="Center" />
+                            <TextBlock x:Name="BatteryPercentText"
+                                       Text="{x:Bind PowerState.PercentText, Mode=OneWay}"
+                                       Style="{StaticResource Type.Caption}"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{StaticResource Music.Text.Primary}"
+                                       VerticalAlignment="Center"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                        </StackPanel>
+                    </Button>
                     <Button x:Name="NetworkStatusButton" Style="{StaticResource PrototypeMusicIconButton}"
                             Width="{StaticResource Taskbar.Volume.MuteSize}"
                             Height="{StaticResource Taskbar.Volume.MuteSize}"

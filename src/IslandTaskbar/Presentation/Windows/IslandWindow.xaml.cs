@@ -104,6 +104,7 @@ namespace IslandTaskbar.Presentation.Windows
         internal AudioViewModel AudioState { get; }
         internal ClockViewModel ClockState { get; }
         internal NetworkStatusViewModel NetworkState { get; }
+        internal PowerStatusViewModel PowerState { get; }
         internal SettingsViewModel SettingsState { get; }
         internal IslandViewModel IslandState { get; }
         internal nint NativeWindowHandle => _windowHandle;
@@ -112,7 +113,7 @@ namespace IslandTaskbar.Presentation.Windows
 
         internal IslandWindow(MusicPrototypeViewModel musicState, TaskbarViewModel taskbarState, IslandViewModel islandState,
             ShellExperienceViewModel shellState, AudioViewModel audioState, ClockViewModel clockState,
-            NetworkStatusViewModel networkState, SettingsViewModel settingsState,
+            NetworkStatusViewModel networkState, PowerStatusViewModel powerState, SettingsViewModel settingsState,
             Func<Task> prepareShutdownAsync)
         {
             _prepareShutdownAsync = prepareShutdownAsync;
@@ -123,6 +124,7 @@ namespace IslandTaskbar.Presentation.Windows
             AudioState = audioState;
             ClockState = clockState;
             NetworkState = networkState;
+            PowerState = powerState;
             SettingsState = settingsState;
             InitializeComponent();
             // Window x:Bind normally waits for Activated; this overlay deliberately avoids activation.
@@ -130,6 +132,7 @@ namespace IslandTaskbar.Presentation.Windows
             ShellState.PropertyChanged += OnShellStateChanged;
             AudioState.PropertyChanged += OnAudioStateChanged;
             ClockState.PropertyChanged += OnClockStateChanged;
+            PowerState.PropertyChanged += OnPowerStateChanged;
             SettingsState.ExitRequested += OnSettingsExitRequested;
             ResourceDictionary resources = Application.Current.Resources;
             _notchRadius = ((CornerRadius)resources["Radius.Notch"]).BottomLeft;
@@ -289,6 +292,30 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 // The view model reports expected adapter failures; never let an async click crash the island.
                 Debug.WriteLine($"Network settings click failed: {failure.GetType().Name}.");
+            }
+        }
+
+        private async void OnBatteryStatusClick(object sender, RoutedEventArgs e)
+        {
+            if (_isClosed || _closing) return;
+            try
+            {
+                await PowerState.OpenSettingsAsync(CancellationToken.None);
+            }
+            catch (Exception failure)
+            {
+                // The view model reports expected adapter failures; never let an async click crash the island.
+                Debug.WriteLine($"Power settings click failed: {failure.GetType().Name}.");
+            }
+        }
+
+        private void OnPowerStateChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (_isClosed || _closing) return;
+            if (e.PropertyName == nameof(PowerStatusViewModel.HasBattery) || e.PropertyName == nameof(PowerStatusViewModel.PercentText))
+            {
+                _taskbarMeasureDirty = true;
+                WindowRoot.InvalidateMeasure();
             }
         }
 
@@ -927,6 +954,8 @@ namespace IslandTaskbar.Presentation.Windows
             ClockState.PropertyChanged -= OnClockStateChanged;
             ClockState.Dispose();
             NetworkState.Dispose();
+            PowerState.PropertyChanged -= OnPowerStateChanged;
+            PowerState.Dispose();
             SettingsState.ExitRequested -= OnSettingsExitRequested;
             if (_clockChanges is not null)
             {
