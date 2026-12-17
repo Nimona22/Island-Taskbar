@@ -168,7 +168,8 @@ namespace IslandTaskbar
                 _nativeIslandWindow = new WindowsAppSdkIslandWindowAdapter(_mainWindow, !_mainWindow.UsesOpaqueAppearance);
                 _windowController = new IslandWindowController(_nativeIslandWindow, display);
                 _windowController.Initialize();
-                (int X, int Y, int Width, int Height, double Scale)? lastDisplay = null;
+                var initialBounds = display.GetPrimaryDisplayBounds();
+                var lastDisplay = (initialBounds.X, initialBounds.Y, initialBounds.Width, initialBounds.Height, _nativeIslandWindow.RasterizationScale);
                 _displayRefresh = new DisplayRefreshCoordinator(
                     new Win32DisplayChangeSource(_mainWindow.NativeWindowHandle),
                     callback => dispatcher.TryEnqueue(DispatcherQueuePriority.Low, () => callback()), () =>
@@ -176,12 +177,15 @@ namespace IslandTaskbar
                         if (_shuttingDown || _mainWindow is null) return;
                         try
                         {
+                            if (_taskbarLifecycle is { OwnsVisibility: true })
+                                OnNativeWindowsChanged(this, EventArgs.Empty);
                             var bounds = display.GetPrimaryDisplayBounds();
                             var current = (bounds.X, bounds.Y, bounds.Width, bounds.Height, _nativeIslandWindow!.RasterizationScale);
                             if (lastDisplay == current) return;
                             _windowController?.RefreshDisplay();
+                            var postMoveScale = _nativeIslandWindow.RasterizationScale;
                             _mainWindow.RefreshDisplayLayout(bounds.Height);
-                            lastDisplay = current;
+                            lastDisplay = (bounds.X, bounds.Y, bounds.Width, bounds.Height, postMoveScale);
                         }
                         catch (Exception failure)
                         {

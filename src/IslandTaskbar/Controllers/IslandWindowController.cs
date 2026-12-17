@@ -46,15 +46,37 @@ namespace IslandTaskbar.Controllers
             double scale = _windowAdapter.RasterizationScale;
             if (display.Width <= 0 || display.Height <= 0 || !double.IsFinite(scale) || scale <= 0)
                 throw new InvalidOperationException("The primary display has no usable bounds or DPI.");
-            int width = Math.Min(checked((int)Math.Ceiling(IslandPrototypeGeometry.HostWidth * scale)), display.Width);
-            int height = Math.Min(checked((int)Math.Ceiling(_requestedHostHeight * scale)), display.Height);
-            var bounds = (display.X + (display.Width - width) / 2, display.Y, width, height);
+            var bounds = ComputeHostBounds(display, scale);
             if (_hostBounds != bounds)
             {
-                _windowAdapter.MoveAndResize(bounds.Item1, bounds.Item2, width, height);
+                _windowAdapter.MoveAndResize(bounds.X, bounds.Y, bounds.Width, bounds.Height);
                 _hostBounds = bounds;
+
+                // US-020: moving onto a monitor with a different DPI updates GetDpiForWindow(hwnd);
+                // re-measure and re-center once in the same pass if RasterizationScale changed.
+                double updatedScale = _windowAdapter.RasterizationScale;
+                if (!double.IsFinite(updatedScale) || updatedScale <= 0)
+                    throw new InvalidOperationException("The primary display has no usable bounds or DPI.");
+                if (updatedScale != scale)
+                {
+                    scale = updatedScale;
+                    var updatedBounds = ComputeHostBounds(display, scale);
+                    if (_hostBounds != updatedBounds)
+                    {
+                        _windowAdapter.MoveAndResize(updatedBounds.X, updatedBounds.Y, updatedBounds.Width, updatedBounds.Height);
+                        _hostBounds = updatedBounds;
+                    }
+                }
             }
             _hostScale = scale;
+        }
+
+        private (int X, int Y, int Width, int Height) ComputeHostBounds(
+            (int X, int Y, int Width, int Height) display, double scale)
+        {
+            int width = Math.Min(checked((int)Math.Ceiling(IslandPrototypeGeometry.HostWidth * scale)), display.Width);
+            int height = Math.Min(checked((int)Math.Ceiling(_requestedHostHeight * scale)), display.Height);
+            return (display.X + (display.Width - width) / 2, display.Y, width, height);
         }
 
         public void Dispose()

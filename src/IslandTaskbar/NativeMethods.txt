@@ -126,3 +126,8 @@ IUIAutomationTreeWalker
 TreeScope
 UIA_PROPERTY_ID
 UIA_PATTERN_ID
+EnumDisplayMonitors
+GetMonitorInfo
+MONITORINFO
+MONITORENUMPROC
+HDC
