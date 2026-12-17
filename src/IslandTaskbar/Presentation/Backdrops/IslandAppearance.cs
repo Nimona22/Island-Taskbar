@@ -58,12 +58,12 @@ namespace IslandTaskbar.Presentation.Backdrops
         private void ApplySystemPalette()
         {
             // All surface gradient stops are opaque Window color; no acrylic/translucent fill remains.
-            _palette.Apply(role => Opaque(_settings.UIElementColor(role switch
+            _palette.Apply(role => Opaque(_settings.UIElementColor(ContrastRoleMapping.SystemColor(role) switch
             {
-                ContrastColorRole.Background => UIElementType.Window,
-                ContrastColorRole.Foreground => UIElementType.WindowText,
-                ContrastColorRole.Disabled => UIElementType.GrayText,
-                ContrastColorRole.Highlight => UIElementType.Highlight,
+                ContrastSystemColor.Window => UIElementType.Window,
+                ContrastSystemColor.WindowText => UIElementType.WindowText,
+                ContrastSystemColor.GrayText => UIElementType.GrayText,
+                ContrastSystemColor.Highlight => UIElementType.Highlight,
                 _ => throw new ArgumentOutOfRangeException(nameof(role)),
             })));
             _idleSurface.Background = (Brush)Application.Current.Resources["Surface.IslandFallback"];

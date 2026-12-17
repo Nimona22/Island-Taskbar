@@ -5,6 +5,20 @@ namespace IslandTaskbar.Models
 {
     internal enum ContrastColorRole { Background, Foreground, Disabled, Highlight }
 
+    internal enum ContrastSystemColor { Window, WindowText, GrayText, Highlight }
+
+    internal static class ContrastRoleMapping
+    {
+        internal static ContrastSystemColor SystemColor(ContrastColorRole role) => role switch
+        {
+            ContrastColorRole.Background => ContrastSystemColor.Window,
+            ContrastColorRole.Foreground => ContrastSystemColor.WindowText,
+            ContrastColorRole.Disabled => ContrastSystemColor.GrayText,
+            ContrastColorRole.Highlight => ContrastSystemColor.Highlight,
+            _ => throw new ArgumentOutOfRangeException(nameof(role)),
+        };
+    }
+
     /// <summary>Preserves exact normal values while recoloring shared resource instances.</summary>
     internal sealed class ContrastPalette<T>
     {
@@ -23,8 +37,8 @@ namespace IslandTaskbar.Models
         {
             ["Surface.IslandFallback"] = ContrastColorRole.Background,
             ["Surface.ElevatedFallback"] = ContrastColorRole.Background,
-            ["Surface.ControlHover"] = ContrastColorRole.Background,
-            ["Music.Control.Hover"] = ContrastColorRole.Background,
+            ["Surface.ControlHover"] = ContrastColorRole.Highlight,
+            ["Music.Control.Hover"] = ContrastColorRole.Highlight,
             ["Music.Surface"] = ContrastColorRole.Background,
             ["Music.Play.Surface"] = ContrastColorRole.Background,
             ["Text.Primary"] = ContrastColorRole.Foreground,

@@ -74,6 +74,38 @@ static class HighContrastChecks
             element.Attributes().Any(attribute => attribute.Name.LocalName == "Key" && attribute.Value == key))),
             "every recolored resource key exists in actual product tokens");
 
+        var roles = ContrastPalette<string>.Roles;
+        var hoverKeys = new[] { "Surface.ControlHover", "Music.Control.Hover" };
+        check(hoverKeys.All(key => roles[key] != ContrastColorRole.Background),
+            "control hover and pressed interaction brushes do not resolve to opaque window background");
+        check(hoverKeys.All(key => roles[key] == ContrastColorRole.Highlight) &&
+            ContrastRoleMapping.SystemColor(ContrastColorRole.Highlight) == ContrastSystemColor.Highlight &&
+            ContrastRoleMapping.SystemColor(ContrastColorRole.Highlight) != ContrastRoleMapping.SystemColor(ContrastColorRole.Background),
+            "highlight contrast role maps to a system highlight color distinct from background");
+        check(Enum.GetValues<ContrastColorRole>().Select(ContrastRoleMapping.SystemColor).Distinct().Count() ==
+            Enum.GetValues<ContrastColorRole>().Length,
+            "every contrast role maps to a distinct system color slot");
+        check(roles.Where(entry => entry.Key.Contains("Hover", StringComparison.OrdinalIgnoreCase) ||
+                entry.Key.Contains("Pressed", StringComparison.OrdinalIgnoreCase))
+            .All(entry => entry.Value != ContrastColorRole.Background &&
+                ContrastRoleMapping.SystemColor(entry.Value) != ContrastRoleMapping.SystemColor(ContrastColorRole.Background)),
+            "future hover or pressed tokens cannot silently map back to the background role");
+        var hoverPalette = new ContrastPalette<string>();
+        string normalHover = "#24B37D59";
+        hoverPalette.Add(normalHover, roles["Music.Control.Hover"], value => normalHover = value);
+        hoverPalette.Apply(role => "system-" + ContrastRoleMapping.SystemColor(role));
+        check(normalHover == "system-Highlight" && normalHover != "system-Window",
+            "hover interaction token recolors through its selected semantic contrast role");
+        hoverPalette.Restore();
+        check(normalHover == "#24B37D59",
+            "restoring normal mode preserves the original hover token value");
+        string? TokenColor(string key) => tokenDocument.Root!.Elements()
+            .Where(element => element.Attributes().Any(attribute => attribute.Name.LocalName == "Key" && attribute.Value == key))
+            .Select(element => element.Attributes().FirstOrDefault(attribute => attribute.Name.LocalName == "Color")?.Value)
+            .FirstOrDefault();
+        check(TokenColor("Surface.ControlHover") == "#303039" && TokenColor("Music.Control.Hover") == "#24B37D59",
+            "normal-mode interaction token colors are unchanged");
+
         var latestSource = new Source();
         var latestAppearance = new Appearance();
         var concurrentQueue = new System.Collections.Concurrent.ConcurrentQueue<Action>();
