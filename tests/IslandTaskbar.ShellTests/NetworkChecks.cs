@@ -22,20 +22,38 @@ internal static class NetworkChecks
         var queue = new Queue<Action>();
         var state = new NetworkStatusViewModel(service, queue.Enqueue);
 
-        check(state.Glyph == "\uE870" && state.AccessibleName == "Wi-Fi connected to Home, signal 5 of 5" &&
+        check(state.Glyph == "\uE701" && state.AccessibleName == "Wi-Fi connected to Home, signal 5 of 5" &&
             state.TooltipText == "Wi-Fi connected to Home, signal 5 of 5. Open network settings." &&
             !state.IsBusy && state.CanOpenSettings,
             "network view model exposes initial Wi-Fi name, tooltip and full-signal glyph");
 
-        // Wi-Fi bar mapping, including the clamped zero-signal edge.
-        var barGlyphs = new (int Bars, string Glyph)[] { (4, "\uE86F"), (3, "\uE86E"), (2, "\uE86D"), (1, "\uE86C"), (0, "\uE783") };
+        // Wi-Fi bar mapping, including the 4/5 full fan and zero-signal offline edge.
+        var barGlyphs = new (int Bars, string Glyph)[] { (4, "\uE701"), (3, "\uE874"), (2, "\uE873"), (1, "\uE872"), (0, "\uF384") };
         foreach (var (bars, glyph) in barGlyphs)
         {
             adapter.Push(new NetworkSnapshot(true, NetworkTransportKind.Wifi, NetworkConnectivityKind.Internet, bars, "Home"));
             Drain(queue);
             check(state.Glyph == glyph && state.AccessibleName.Contains("signal " + bars + " of 5", StringComparison.Ordinal),
-                "Wi-Fi signal bars map to a distinct glyph and accessible value: " + bars);
+                "Wi-Fi signal bars map to expected Windows 11 glyph and accessible value: " + bars);
         }
+
+        // Cellular bar mapping across SignalBars1..5 and SignalNotConnected.
+        var cellularGlyphs = new (int Bars, string Glyph)[]
+        {
+            (5, "\uE870"), (4, "\uE86F"), (3, "\uE86E"), (2, "\uE86D"), (1, "\uE86C"), (0, "\uE871")
+        };
+        foreach (var (bars, glyph) in cellularGlyphs)
+        {
+            adapter.Push(new NetworkSnapshot(true, NetworkTransportKind.Cellular, NetworkConnectivityKind.Internet, bars, "Carrier"));
+            Drain(queue);
+            check(state.Glyph == glyph && state.AccessibleName == "Cellular connected to Carrier",
+                "Cellular signal bars map to expected Windows 11 glyph: " + bars);
+        }
+
+        adapter.Push(new NetworkSnapshot(true, NetworkTransportKind.Unknown, NetworkConnectivityKind.Internet, 0, null));
+        Drain(queue);
+        check(state.Glyph == "\uE774" && state.AccessibleName == "Network connected",
+            "unknown connected transport uses the Globe network glyph");
 
         adapter.Push(new NetworkSnapshot(true, NetworkTransportKind.Ethernet, NetworkConnectivityKind.Internet, 0, "Corp"));
         Drain(queue);
@@ -54,32 +72,32 @@ internal static class NetworkChecks
 
         adapter.Push(new NetworkSnapshot(true, NetworkTransportKind.Unknown, NetworkConnectivityKind.Disconnected, 0, null));
         Drain(queue);
-        check(state.Glyph == "\uE783" && state.AccessibleName == "Not connected",
+        check(state.Glyph == "\uF384" && state.AccessibleName == "Not connected",
             "disconnected state is distinct from limited connectivity");
 
         adapter.Push(NetworkSnapshot.Unavailable);
         Drain(queue);
-        check(state.Glyph == "\uE783" && state.AccessibleName == "Network status unavailable" && state.CanOpenSettings,
+        check(state.Glyph == "\uF384" && state.AccessibleName == "Network status unavailable" && state.CanOpenSettings,
             "unavailable network state stays honest and still reaches Windows settings");
 
         // Service normalization: bars clamp and profile whitespace is trimmed.
         adapter.Push(new NetworkSnapshot(true, NetworkTransportKind.Wifi, NetworkConnectivityKind.Internet, 9, "  Home  "));
         Drain(queue);
-        check(state.Glyph == "\uE870" && state.AccessibleName == "Wi-Fi connected to Home, signal 5 of 5",
+        check(state.Glyph == "\uE701" && state.AccessibleName == "Wi-Fi connected to Home, signal 5 of 5",
             "external snapshots clamp signal bars and trim the profile name");
         adapter.Push(new NetworkSnapshot(true, NetworkTransportKind.Wifi, NetworkConnectivityKind.Internet, -3, null));
         Drain(queue);
-        check(state.Glyph == "\uE783" && state.AccessibleName == "Wi-Fi connected, signal 0 of 5",
+        check(state.Glyph == "\uF384" && state.AccessibleName == "Wi-Fi connected, signal 0 of 5",
             "negative external signal bars clamp to zero without inventing a profile");
 
         // Multiple notifications: the oldest queued action must read the newest snapshot.
         adapter.Push(new NetworkSnapshot(true, NetworkTransportKind.Wifi, NetworkConnectivityKind.Internet, 1, "Home"));
         adapter.Push(new NetworkSnapshot(true, NetworkTransportKind.Wifi, NetworkConnectivityKind.Internet, 4, "Home"));
         queue.Dequeue()();
-        check(state.Glyph == "\uE86F" && state.AccessibleName.Contains("signal 4 of 5", StringComparison.Ordinal),
+        check(state.Glyph == "\uE701" && state.AccessibleName.Contains("signal 4 of 5", StringComparison.Ordinal),
             "oldest queued network notification reads the newest service snapshot");
         Drain(queue);
-        check(state.Glyph == "\uE86F", "remaining queued network notifications cannot regress state");
+        check(state.Glyph == "\uE701", "remaining queued network notifications cannot regress state");
 
         // Settings handoff: single-flight guard while the adapter is pending.
         var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);

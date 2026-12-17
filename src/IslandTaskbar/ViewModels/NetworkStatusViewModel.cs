@@ -12,15 +12,19 @@ namespace IslandTaskbar.ViewModels
     /// <summary>UI state for the inline US-016 network status button and Windows settings handoff.</summary>
     internal sealed class NetworkStatusViewModel : INotifyPropertyChanged, IDisposable
     {
-        private const string WifiFullGlyph = "\uE870";
-        private const string WifiOneBarGlyph = "\uE86C";
-        private const string WifiTwoBarsGlyph = "\uE86D";
-        private const string WifiThreeBarsGlyph = "\uE86E";
-        private const string WifiFourBarsGlyph = "\uE86F";
+        private const string WifiFullGlyph = "\uE701";
+        private const string WifiThreeBarsGlyph = "\uE874";
+        private const string WifiTwoBarsGlyph = "\uE873";
+        private const string WifiOneBarGlyph = "\uE872";
+        private const string CellularFiveBarsGlyph = "\uE870";
+        private const string CellularFourBarsGlyph = "\uE86F";
+        private const string CellularThreeBarsGlyph = "\uE86E";
+        private const string CellularTwoBarsGlyph = "\uE86D";
+        private const string CellularOneBarGlyph = "\uE86C";
+        private const string CellularNoSignalGlyph = "\uE871";
         private const string EthernetGlyph = "\uE839";
         private const string LimitedGlyph = "\uE7BA";
-        private const string OfflineGlyph = "\uE783";
-        private const string CellularGlyph = "\uE968";
+        private const string OfflineGlyph = "\uF384";
         private const string NetworkGlyph = "\uE774";
 
         private readonly NetworkStatusService _service;
@@ -119,15 +123,23 @@ namespace IslandTaskbar.ViewModels
             {
                 NetworkTransportKind.Wifi => snapshot.SignalBars switch
                 {
-                    >= 5 => WifiFullGlyph,
-                    4 => WifiFourBarsGlyph,
+                    >= 4 => WifiFullGlyph,
                     3 => WifiThreeBarsGlyph,
                     2 => WifiTwoBarsGlyph,
                     1 => WifiOneBarGlyph,
                     _ => OfflineGlyph
                 },
                 NetworkTransportKind.Ethernet => EthernetGlyph,
-                NetworkTransportKind.Cellular => CellularGlyph,
+                NetworkTransportKind.Cellular => snapshot.SignalBars switch
+                {
+                    >= 5 => CellularFiveBarsGlyph,
+                    4 => CellularFourBarsGlyph,
+                    3 => CellularThreeBarsGlyph,
+                    2 => CellularTwoBarsGlyph,
+                    1 => CellularOneBarGlyph,
+                    0 => CellularNoSignalGlyph,
+                    _ => CellularFiveBarsGlyph
+                },
                 _ => NetworkGlyph
             };
         }
