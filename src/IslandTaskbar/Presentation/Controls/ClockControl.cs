@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace IslandTaskbar.Presentation.Controls
 {
-    /// <summary>A keyboard-readable clock, without implying a calendar action outside R1.</summary>
+    /// <summary>A keyboard-readable clock presenter; Taskbar Mode now wraps clock content in an interactive US-018 Button.</summary>
     public sealed class ClockControl : ContentControl
     {
         protected override AutomationPeer OnCreateAutomationPeer() => new ClockAutomationPeer(this);

@@ -105,6 +105,7 @@ namespace IslandTaskbar.Presentation.Windows
         internal ClockViewModel ClockState { get; }
         internal NetworkStatusViewModel NetworkState { get; }
         internal PowerStatusViewModel PowerState { get; }
+        internal NotificationViewModel NotificationState { get; }
         internal SettingsViewModel SettingsState { get; }
         internal IslandViewModel IslandState { get; }
         internal nint NativeWindowHandle => _windowHandle;
@@ -113,8 +114,8 @@ namespace IslandTaskbar.Presentation.Windows
 
         internal IslandWindow(MusicPrototypeViewModel musicState, TaskbarViewModel taskbarState, IslandViewModel islandState,
             ShellExperienceViewModel shellState, AudioViewModel audioState, ClockViewModel clockState,
-            NetworkStatusViewModel networkState, PowerStatusViewModel powerState, SettingsViewModel settingsState,
-            Func<Task> prepareShutdownAsync)
+            NetworkStatusViewModel networkState, PowerStatusViewModel powerState, NotificationViewModel notificationState,
+            SettingsViewModel settingsState, Func<Task> prepareShutdownAsync)
         {
             _prepareShutdownAsync = prepareShutdownAsync;
             MusicState = musicState;
@@ -125,6 +126,7 @@ namespace IslandTaskbar.Presentation.Windows
             ClockState = clockState;
             NetworkState = networkState;
             PowerState = powerState;
+            NotificationState = notificationState;
             SettingsState = settingsState;
             InitializeComponent();
             // Window x:Bind normally waits for Activated; this overlay deliberately avoids activation.
@@ -133,6 +135,7 @@ namespace IslandTaskbar.Presentation.Windows
             AudioState.PropertyChanged += OnAudioStateChanged;
             ClockState.PropertyChanged += OnClockStateChanged;
             PowerState.PropertyChanged += OnPowerStateChanged;
+            NotificationState.PropertyChanged += OnNotificationStateChanged;
             SettingsState.ExitRequested += OnSettingsExitRequested;
             ResourceDictionary resources = Application.Current.Resources;
             _notchRadius = ((CornerRadius)resources["Radius.Notch"]).BottomLeft;
@@ -319,6 +322,46 @@ namespace IslandTaskbar.Presentation.Windows
             }
         }
 
+        private async void OnClockCalendarClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed || IslandState.Mode != IslandMode.Taskbar) return;
+            bool accepted = await NotificationState.OpenCalendarAndNotificationsAsync();
+            if (_closing || _isClosed) return;
+            if (accepted)
+            {
+                // Windows owns focus, placement and Escape dismissal after the Win+N handoff.
+                _yieldingToShell = true;
+                try { IslandState.Collapse(); }
+                finally { _yieldingToShell = false; }
+            }
+            else if (IslandState.Mode == IslandMode.Taskbar && !NotificationState.IsBusy)
+            {
+                TaskbarClock.Focus(FocusState.Keyboard);
+            }
+        }
+
+        private async void OnNotificationSettingsClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            try
+            {
+                await NotificationState.OpenSettingsAsync();
+            }
+            catch (Exception failure)
+            {
+                // The view model reports expected adapter failures; never let an async click crash the island.
+                Debug.WriteLine($"Notification settings click failed: {failure.GetType().Name}.");
+            }
+        }
+
+        private void OnNotificationStateChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            _taskbarMeasureDirty = true;
+            WindowRoot.InvalidateMeasure();
+            EvaluateAutoDismiss();
+        }
+
         private void OnAudioStateChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (_isClosed || _closing) return;
@@ -358,8 +401,12 @@ namespace IslandTaskbar.Presentation.Windows
                 try { await ShellState.DisposeAsync(); }
                 finally
                 {
-                    try { await TaskbarState.DisposeAsync(); }
-                    finally { await _prepareShutdownAsync(); }
+                    try { await NotificationState.DisposeAsync(); }
+                    finally
+                    {
+                        try { await TaskbarState.DisposeAsync(); }
+                        finally { await _prepareShutdownAsync(); }
+                    }
                 }
             }
             finally { _allowClose = true; Close(); }
@@ -544,7 +591,11 @@ namespace IslandTaskbar.Presentation.Windows
                 _expandedWidth = _expandedMode == IslandMode.Taskbar ? IslandPrototypeGeometry.TaskbarWidth : IslandPrototypeGeometry.ExpandedWidth;
                 _expandedHeight = _expandedMode == IslandMode.Taskbar ? CalculateTaskbarHeight() : IslandPrototypeGeometry.ExpandedHeight;
             }
-            if (IslandState.Mode != IslandMode.Taskbar) ShellState.CancelPending();
+            if (IslandState.Mode != IslandMode.Taskbar)
+            {
+                ShellState.CancelPending();
+                NotificationState.CancelPending();
+            }
             if (IslandState.Mode == IslandMode.Taskbar)
             {
                 _wasMouseDown = false;
@@ -588,7 +639,7 @@ namespace IslandTaskbar.Presentation.Windows
             // A Music/Taskbar change keeps the envelope expanded, but still changes its input owner.
             if (_isExpanded == expanded) return;
             _isExpanded = expanded;
-            if (!expanded && !ShellState.IsBusy && !_yieldingToShell)
+            if (!expanded && !ShellState.IsBusy && !NotificationState.IsBusy && !_yieldingToShell)
             {
                 IslandToggle.Focus(FocusState.Programmatic);
             }
@@ -956,6 +1007,8 @@ namespace IslandTaskbar.Presentation.Windows
             NetworkState.Dispose();
             PowerState.PropertyChanged -= OnPowerStateChanged;
             PowerState.Dispose();
+            NotificationState.PropertyChanged -= OnNotificationStateChanged;
+            _ = NotificationState.DisposeAsync();
             SettingsState.ExitRequested -= OnSettingsExitRequested;
             if (_clockChanges is not null)
             {
@@ -1268,7 +1321,7 @@ namespace IslandTaskbar.Presentation.Windows
         {
             _autoDismissTimer.Stop();
             if (_isClosed || IslandState.Mode != IslandMode.Taskbar) return;
-            if (_isPointerInside || _isPointerPressedInside || _hasKeyboardFocusInside || _isContextMenuOpen || TaskbarState.PickerActive || ShellState.IsBusy) return;
+            if (_isPointerInside || _isPointerPressedInside || _hasKeyboardFocusInside || _isContextMenuOpen || TaskbarState.PickerActive || ShellState.IsBusy || NotificationState.IsBusy) return;
             IslandState.Collapse();
         }
 
@@ -1321,7 +1374,7 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void EvaluateAutoDismiss()
         {
-            if (TaskbarState.PickerActive || ShellState.IsBusy)
+            if (TaskbarState.PickerActive || ShellState.IsBusy || NotificationState.IsBusy)
             {
                 _autoDismissTimer.Stop();
                 return;

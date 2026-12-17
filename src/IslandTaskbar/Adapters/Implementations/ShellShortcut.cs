@@ -10,19 +10,27 @@ namespace IslandTaskbar.Adapters.Implementations
     {
         internal static ShellExperienceResult Send(ShellExperience experience, Func<ShellKeyInput[], uint> send)
         {
-            (int modifier, int key) = experience switch
+            (ushort modifier, ushort key) = experience switch
             {
-                ShellExperience.Start => (0x11, 0x1B), // Ctrl+Esc
-                ShellExperience.Search => (0x5B, 0x53), // Win+S
+                ShellExperience.Start => ((ushort)0x11, (ushort)0x1B), // Ctrl+Esc
+                ShellExperience.Search => ((ushort)0x5B, (ushort)0x53), // Win+S
                 _ => throw new ArgumentOutOfRangeException(nameof(experience))
             };
-            ShellKeyInput[] inputs = { new((ushort)modifier, false), new((ushort)key, false), new((ushort)key, true), new((ushort)modifier, true) };
+            return SendChord(modifier, key, send);
+        }
+
+        internal static ShellExperienceResult SendNotificationCenter(Func<ShellKeyInput[], uint> send) =>
+            SendChord(0x5B, 0x4E, send); // Win+N
+
+        internal static ShellExperienceResult SendChord(ushort modifier, ushort key, Func<ShellKeyInput[], uint> send)
+        {
+            ShellKeyInput[] inputs = { new(modifier, false), new(key, false), new(key, true), new(modifier, true) };
             uint sent = send(inputs);
             if (sent == inputs.Length) return new(ShellExperienceStatus.Accepted);
             if (sent == 0) return new(ShellExperienceStatus.Denied);
             // Do not replay a potentially accepted shortcut or release unrelated physical keys.
-            send(sent == 2 ? new[] { new ShellKeyInput((ushort)key, true), new ShellKeyInput((ushort)modifier, true) }
-                : new[] { new ShellKeyInput((ushort)modifier, true) });
+            send(sent == 2 ? new[] { new ShellKeyInput(key, true), new ShellKeyInput(modifier, true) }
+                : new[] { new ShellKeyInput(modifier, true) });
             return new(ShellExperienceStatus.OutcomeUnknown);
         }
     }

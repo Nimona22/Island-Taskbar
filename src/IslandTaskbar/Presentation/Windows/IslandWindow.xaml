@@ -4,7 +4,6 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:viewModels="using:IslandTaskbar.ViewModels"
-    xmlns:controls="using:IslandTaskbar.Presentation.Controls"
     Title="IslandTaskbar">
     <!-- Phase 3.2: one native drawing/input surface; independent controls inside it. -->
     <Grid x:Name="WindowRoot" LayoutUpdated="OnSurfaceLayoutUpdated" KeyDown="OnPrototypeKeyDown">
@@ -174,6 +173,7 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
@@ -442,14 +442,27 @@
                                       FontSize="{StaticResource Taskbar.Volume.IconSize}"
                                       IsTextScaleFactorEnabled="False" />
                         </Button>
-                        <!-- US-012 / DESIGN_SYSTEM section 5: existing typography/spacing tokens and tabular digits. -->
-                        <controls:ClockControl x:Name="TaskbarClock"
+                        <!-- US-012 / US-018: interactive clock button (Win+N Calendar & Notifications; right-click for Notification settings). -->
+                        <Button x:Name="TaskbarClock"
+                                Style="{StaticResource PrototypeMusicIconButton}"
                                 HorizontalContentAlignment="Stretch"
+                                VerticalAlignment="Center"
                                 IsTabStop="True" UseSystemFocusVisuals="True"
+                                IsEnabled="{x:Bind NotificationState.CanOpen, Mode=OneWay}"
                                 AutomationProperties.AutomationId="TaskbarClock"
                                 AutomationProperties.Name="{x:Bind ClockState.AccessibleName, Mode=OneWay}"
-                                ToolTipService.ToolTip="{x:Bind ClockState.AccessibleName, Mode=OneWay}">
-                            <StackPanel Spacing="{StaticResource Space.Micro}">
+                                AutomationProperties.HelpText="Open Calendar and Notifications (Windows+N). Right-click for Notification settings."
+                                ToolTipService.ToolTip="{x:Bind ClockState.AccessibleName, Mode=OneWay}"
+                                Click="OnClockCalendarClick">
+                            <Button.ContextFlyout>
+                                <MenuFlyout Opening="OnContextFlyoutOpening" Closed="OnContextFlyoutClosed">
+                                    <MenuFlyoutItem Text="Notification settings"
+                                                    IsEnabled="{x:Bind NotificationState.CanOpenSettings, Mode=OneWay}"
+                                                    Click="OnNotificationSettingsClick" />
+                                </MenuFlyout>
+                            </Button.ContextFlyout>
+                            <StackPanel Spacing="{StaticResource Space.Micro}"
+                                        Margin="{StaticResource Taskbar.Battery.Padding}">
                                 <TextBlock x:Name="ClockTimeText" Text="{x:Bind ClockState.TimeText, Mode=OneWay}" TextAlignment="Right" HorizontalAlignment="Right"
                                            Style="{StaticResource Type.ControlLabel}" Typography.NumeralAlignment="Tabular"
                                            Foreground="{StaticResource Music.Text.Primary}" TextWrapping="Wrap"
@@ -458,9 +471,17 @@
                                            Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Secondary}"
                                            TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
                             </StackPanel>
-                        </controls:ClockControl>
+                        </Button>
                     </StackPanel>
                 </Grid>
+                <TextBlock Grid.Row="8" Grid.ColumnSpan="2"
+                           Margin="{StaticResource Taskbar.Item.Margin}"
+                           Text="{x:Bind NotificationState.StatusText, Mode=OneWay}"
+                           Visibility="{x:Bind NotificationState.HasStatus, Mode=OneWay}"
+                           TextWrapping="Wrap" Style="{StaticResource Type.Caption}"
+                           Foreground="{StaticResource Music.Text.Primary}"
+                           AutomationProperties.AutomationId="NotificationStatus"
+                           AutomationProperties.LiveSetting="Polite" />
             </Grid>
             </ScrollViewer>
         </Grid>

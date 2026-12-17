@@ -27,33 +27,41 @@ namespace IslandTaskbar.Adapters.Implementations
             try
             {
                 nint owner = _owner();
-                return await Task.Run(async () =>
-                {
-                    var wait = Stopwatch.StartNew();
-                    while (HasHeldInput())
-                    {
-                        if (wait.ElapsedMilliseconds >= 750) return new ShellExperienceResult(ShellExperienceStatus.Busy);
-                        await Task.Delay(20, cancellationToken).ConfigureAwait(false);
-                    }
-                    cancellationToken.ThrowIfCancellationRequested();
-                    // Never send a shortcut into another app after the user moved away while waiting.
-                    if (owner == 0 || PInvoke.GetForegroundWindow() != (HWND)owner) return new(ShellExperienceStatus.Denied);
-                    return Dispatch(experience);
-                }, cancellationToken).ConfigureAwait(false);
+                return await DispatchShortcutAsync(owner, 0, send => ShellShortcut.Send(experience, send), cancellationToken)
+                    .ConfigureAwait(false);
             }
             finally { Volatile.Write(ref _inFlight, 0); }
         }
 
-        private static bool HasHeldInput()
+        internal static Task<ShellExperienceResult> DispatchShortcutAsync(
+            nint owner,
+            int extraVirtualKey,
+            Func<Func<ShellKeyInput[], uint>, ShellExperienceResult> dispatch,
+            CancellationToken cancellationToken)
+        {
+            return Task.Run(async () =>
+            {
+                var wait = Stopwatch.StartNew();
+                while (HasHeldInput(extraVirtualKey))
+                {
+                    if (wait.ElapsedMilliseconds >= 750) return new ShellExperienceResult(ShellExperienceStatus.Busy);
+                    await Task.Delay(20, cancellationToken).ConfigureAwait(false);
+                }
+                cancellationToken.ThrowIfCancellationRequested();
+                // Never send a shortcut into another app after the user moved away while waiting.
+                if (owner == 0 || PInvoke.GetForegroundWindow() != (HWND)owner) return new(ShellExperienceStatus.Denied);
+                return dispatch(SendNative);
+            }, cancellationToken);
+        }
+
+        private static bool HasHeldInput(int extraVirtualKey)
         {
             // SendInput does not reset keyboard state. Wait for mouse/Enter/Space activation release,
             // and never release a physical modifier belonging to the user.
             foreach (int key in new[] { 0x01, 0x02, 0x04, 0x10, 0x11, 0x12, 0x5B, 0x5C, 0x0D, 0x20, 0x1B, 0x53 })
                 if ((PInvoke.GetAsyncKeyState(key) & 0x8000) != 0) return true;
-            return false;
+            return extraVirtualKey != 0 && (PInvoke.GetAsyncKeyState(extraVirtualKey) & 0x8000) != 0;
         }
-
-        private static ShellExperienceResult Dispatch(ShellExperience experience) => ShellShortcut.Send(experience, SendNative);
 
         private static unsafe uint SendNative(ShellKeyInput[] keys)
         {
