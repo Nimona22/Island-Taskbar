@@ -346,113 +346,121 @@
                            Visibility="{x:Bind TaskbarState.StatusVisibility, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Primary}"
                            AutomationProperties.AutomationId="TaskbarStatus" AutomationProperties.LiveSetting="Polite" />
-                <!-- US-015: inline volume mute, slider, and tabular percentage on the left; clock on the right. -->
-                <Grid Grid.Row="7" Grid.Column="0"
-                      Margin="{StaticResource Taskbar.Item.Margin}"
-                      ColumnSpacing="{StaticResource Space.Compact}"
-                      VerticalAlignment="Center">
+                <!-- US-015 / US-016 / US-017: dedicated row-7 footer grid prevents right-side status width from widening outer Column 1. -->
+                <Grid Grid.Row="7" Grid.ColumnSpan="2"
+                      ColumnSpacing="{StaticResource Space.Micro}">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Button x:Name="VolumeMuteButton" Grid.Column="0"
-                            Style="{StaticResource PrototypeMusicIconButton}"
-                            Width="{StaticResource Taskbar.Volume.MuteSize}"
-                            Height="{StaticResource Taskbar.Volume.MuteSize}"
-                            UseSystemFocusVisuals="True"
-                            IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
-                            AutomationProperties.AutomationId="TaskbarVolumeMute"
-                            AutomationProperties.Name="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
-                            Click="OnVolumeMuteClick">
-                        <FontIcon FontFamily="Segoe Fluent Icons"
-                                  Glyph="{x:Bind AudioState.MuteGlyph, Mode=OneWay}"
-                                  FontSize="{StaticResource Taskbar.Volume.IconSize}"
-                                  IsTextScaleFactorEnabled="False" />
-                    </Button>
-                    <Slider x:Name="VolumeSlider" Grid.Column="1"
-                            Minimum="0" Maximum="100" StepFrequency="1" SmallChange="1" LargeChange="10"
-                            MinWidth="{StaticResource Taskbar.Volume.SliderMinWidth}"
-                            HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                            UseSystemFocusVisuals="True"
-                            IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
-                            Value="{x:Bind AudioState.VolumePercent, Mode=OneWay}"
-                            ValueChanged="OnVolumeSliderValueChanged"
-                            AutomationProperties.AutomationId="TaskbarVolumeSlider"
-                            AutomationProperties.Name="{x:Bind AudioState.AccessibleName, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind AudioState.AccessibleName, Mode=OneWay}" />
-                    <TextBlock x:Name="VolumePercentText" Grid.Column="2"
-                               Text="{x:Bind AudioState.VolumeText, Mode=OneWay}"
-                               MinWidth="{StaticResource Taskbar.Volume.LabelMinWidth}"
-                               VerticalAlignment="Center" TextAlignment="Right"
-                               Style="{StaticResource Type.Caption}"
-                               Typography.NumeralAlignment="Tabular"
-                               Foreground="{StaticResource Music.Text.Secondary}"
-                               AutomationProperties.AccessibilityView="Raw" />
-                </Grid>
-                <!-- US-017 / US-016: battery and network status handoffs immediately left of the clock on the row-7 footer. -->
-                <StackPanel Grid.Row="7" Grid.Column="1" Orientation="Horizontal"
-                            Spacing="{StaticResource Space.Compact}"
-                            Margin="{StaticResource Taskbar.Item.Margin}"
-                            HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button x:Name="BatteryStatusButton" Style="{StaticResource PrototypeMusicIconButton}"
-                            Height="{StaticResource Taskbar.Volume.MuteSize}"
-                            VerticalAlignment="Center" UseSystemFocusVisuals="True"
-                            Visibility="{x:Bind PowerState.HasBattery, Mode=OneWay}"
-                            AutomationProperties.AutomationId="TaskbarBatteryStatus"
-                            AutomationProperties.Name="{x:Bind PowerState.AccessibleName, Mode=OneWay}"
-                            IsEnabled="{x:Bind PowerState.CanOpenSettings, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind PowerState.TooltipText, Mode=OneWay}"
-                            Click="OnBatteryStatusClick">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Micro}"
-                                    Margin="{StaticResource Taskbar.Battery.Padding}" VerticalAlignment="Center">
+                    <!-- US-015: inline volume mute, slider, and tabular percentage on the left; clock on the right. -->
+                    <Grid Grid.Column="0"
+                          Margin="{StaticResource Taskbar.Item.Margin}"
+                          ColumnSpacing="{StaticResource Space.Compact}"
+                          VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="VolumeMuteButton" Grid.Column="0"
+                                Style="{StaticResource PrototypeMusicIconButton}"
+                                Width="{StaticResource Taskbar.Volume.MuteSize}"
+                                Height="{StaticResource Taskbar.Volume.MuteSize}"
+                                UseSystemFocusVisuals="True"
+                                IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
+                                AutomationProperties.AutomationId="TaskbarVolumeMute"
+                                AutomationProperties.Name="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
+                                Click="OnVolumeMuteClick">
                             <FontIcon FontFamily="Segoe Fluent Icons"
-                                      Glyph="{x:Bind PowerState.Glyph, Mode=OneWay}"
+                                      Glyph="{x:Bind AudioState.MuteGlyph, Mode=OneWay}"
                                       FontSize="{StaticResource Taskbar.Volume.IconSize}"
-                                      IsTextScaleFactorEnabled="False"
-                                      VerticalAlignment="Center" />
-                            <TextBlock x:Name="BatteryPercentText"
-                                       Text="{x:Bind PowerState.PercentText, Mode=OneWay}"
-                                       Style="{StaticResource Type.Caption}"
-                                       Typography.NumeralAlignment="Tabular"
-                                       Foreground="{StaticResource Music.Text.Primary}"
-                                       VerticalAlignment="Center"
-                                       AutomationProperties.AccessibilityView="Raw" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="NetworkStatusButton" Style="{StaticResource PrototypeMusicIconButton}"
-                            Width="{StaticResource Taskbar.Volume.MuteSize}"
-                            Height="{StaticResource Taskbar.Volume.MuteSize}"
-                            VerticalAlignment="Center" UseSystemFocusVisuals="True"
-                            AutomationProperties.AutomationId="TaskbarNetworkStatus"
-                            AutomationProperties.Name="{x:Bind NetworkState.AccessibleName, Mode=OneWay}"
-                            IsEnabled="{x:Bind NetworkState.CanOpenSettings, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind NetworkState.TooltipText, Mode=OneWay}"
-                            Click="OnNetworkStatusClick">
-                        <FontIcon FontFamily="Segoe Fluent Icons"
-                                  Glyph="{x:Bind NetworkState.Glyph, Mode=OneWay}"
-                                  FontSize="{StaticResource Taskbar.Volume.IconSize}"
-                                  IsTextScaleFactorEnabled="False" />
-                    </Button>
-                    <!-- US-012 / DESIGN_SYSTEM section 5: existing typography/spacing tokens and tabular digits. -->
-                    <controls:ClockControl x:Name="TaskbarClock"
-                            HorizontalContentAlignment="Stretch"
-                            IsTabStop="True" UseSystemFocusVisuals="True"
-                            AutomationProperties.AutomationId="TaskbarClock"
-                            AutomationProperties.Name="{x:Bind ClockState.AccessibleName, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind ClockState.AccessibleName, Mode=OneWay}">
-                        <StackPanel Spacing="{StaticResource Space.Micro}">
-                            <TextBlock x:Name="ClockTimeText" Text="{x:Bind ClockState.TimeText, Mode=OneWay}" TextAlignment="Right" HorizontalAlignment="Right"
-                                       Style="{StaticResource Type.ControlLabel}" Typography.NumeralAlignment="Tabular"
-                                       Foreground="{StaticResource Music.Text.Primary}" TextWrapping="Wrap"
-                                       AutomationProperties.AccessibilityView="Raw" />
-                            <TextBlock x:Name="ClockDateText" Text="{x:Bind ClockState.DateText, Mode=OneWay}" TextAlignment="Right" HorizontalAlignment="Right"
-                                       Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Secondary}"
-                                       TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-                        </StackPanel>
-                    </controls:ClockControl>
-                </StackPanel>
+                                      IsTextScaleFactorEnabled="False" />
+                        </Button>
+                        <Slider x:Name="VolumeSlider" Grid.Column="1"
+                                Minimum="0" Maximum="100" StepFrequency="1" SmallChange="1" LargeChange="10"
+                                MinWidth="{StaticResource Taskbar.Volume.SliderMinWidth}"
+                                HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                UseSystemFocusVisuals="True"
+                                IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
+                                Value="{x:Bind AudioState.VolumePercent, Mode=OneWay}"
+                                ValueChanged="OnVolumeSliderValueChanged"
+                                AutomationProperties.AutomationId="TaskbarVolumeSlider"
+                                AutomationProperties.Name="{x:Bind AudioState.AccessibleName, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind AudioState.AccessibleName, Mode=OneWay}" />
+                        <TextBlock x:Name="VolumePercentText" Grid.Column="2"
+                                   Text="{x:Bind AudioState.VolumeText, Mode=OneWay}"
+                                   MinWidth="{StaticResource Taskbar.Volume.LabelMinWidth}"
+                                   VerticalAlignment="Center" TextAlignment="Right"
+                                   Style="{StaticResource Type.Caption}"
+                                   Typography.NumeralAlignment="Tabular"
+                                   Foreground="{StaticResource Music.Text.Secondary}"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                    </Grid>
+                    <!-- US-017 / US-016: battery and network status handoffs immediately left of the clock on the row-7 footer. -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                Spacing="{StaticResource Space.Compact}"
+                                Margin="{StaticResource Taskbar.Item.Margin}"
+                                HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="BatteryStatusButton" Style="{StaticResource PrototypeMusicIconButton}"
+                                Height="{StaticResource Taskbar.Volume.MuteSize}"
+                                VerticalAlignment="Center" UseSystemFocusVisuals="True"
+                                Visibility="{x:Bind PowerState.HasBattery, Mode=OneWay}"
+                                AutomationProperties.AutomationId="TaskbarBatteryStatus"
+                                AutomationProperties.Name="{x:Bind PowerState.AccessibleName, Mode=OneWay}"
+                                IsEnabled="{x:Bind PowerState.CanOpenSettings, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind PowerState.TooltipText, Mode=OneWay}"
+                                Click="OnBatteryStatusClick">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Micro}"
+                                        Margin="{StaticResource Taskbar.Battery.Padding}" VerticalAlignment="Center">
+                                <FontIcon FontFamily="Segoe Fluent Icons"
+                                          Glyph="{x:Bind PowerState.Glyph, Mode=OneWay}"
+                                          FontSize="{StaticResource Taskbar.Volume.IconSize}"
+                                          IsTextScaleFactorEnabled="False"
+                                          VerticalAlignment="Center" />
+                                <TextBlock x:Name="BatteryPercentText"
+                                           Text="{x:Bind PowerState.PercentText, Mode=OneWay}"
+                                           Style="{StaticResource Type.Caption}"
+                                           Typography.NumeralAlignment="Tabular"
+                                           Foreground="{StaticResource Music.Text.Primary}"
+                                           VerticalAlignment="Center"
+                                           AutomationProperties.AccessibilityView="Raw" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="NetworkStatusButton" Style="{StaticResource PrototypeMusicIconButton}"
+                                Width="{StaticResource Taskbar.Volume.MuteSize}"
+                                Height="{StaticResource Taskbar.Volume.MuteSize}"
+                                VerticalAlignment="Center" UseSystemFocusVisuals="True"
+                                AutomationProperties.AutomationId="TaskbarNetworkStatus"
+                                AutomationProperties.Name="{x:Bind NetworkState.AccessibleName, Mode=OneWay}"
+                                IsEnabled="{x:Bind NetworkState.CanOpenSettings, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind NetworkState.TooltipText, Mode=OneWay}"
+                                Click="OnNetworkStatusClick">
+                            <FontIcon FontFamily="Segoe Fluent Icons"
+                                      Glyph="{x:Bind NetworkState.Glyph, Mode=OneWay}"
+                                      FontSize="{StaticResource Taskbar.Volume.IconSize}"
+                                      IsTextScaleFactorEnabled="False" />
+                        </Button>
+                        <!-- US-012 / DESIGN_SYSTEM section 5: existing typography/spacing tokens and tabular digits. -->
+                        <controls:ClockControl x:Name="TaskbarClock"
+                                HorizontalContentAlignment="Stretch"
+                                IsTabStop="True" UseSystemFocusVisuals="True"
+                                AutomationProperties.AutomationId="TaskbarClock"
+                                AutomationProperties.Name="{x:Bind ClockState.AccessibleName, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind ClockState.AccessibleName, Mode=OneWay}">
+                            <StackPanel Spacing="{StaticResource Space.Micro}">
+                                <TextBlock x:Name="ClockTimeText" Text="{x:Bind ClockState.TimeText, Mode=OneWay}" TextAlignment="Right" HorizontalAlignment="Right"
+                                           Style="{StaticResource Type.ControlLabel}" Typography.NumeralAlignment="Tabular"
+                                           Foreground="{StaticResource Music.Text.Primary}" TextWrapping="Wrap"
+                                           AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock x:Name="ClockDateText" Text="{x:Bind ClockState.DateText, Mode=OneWay}" TextAlignment="Right" HorizontalAlignment="Right"
+                                           Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Secondary}"
+                                           TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                            </StackPanel>
+                        </controls:ClockControl>
+                    </StackPanel>
+                </Grid>
             </Grid>
             </ScrollViewer>
         </Grid>
