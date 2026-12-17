@@ -3,7 +3,9 @@ using System.Diagnostics;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.IO;
 using System.Numerics;
+using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Text.Json;
@@ -18,6 +20,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
+using Windows.Storage.Streams;
 using Windows.UI.ViewManagement;
 using Windows.System;
 using IslandTaskbar.Models;
@@ -84,6 +87,7 @@ namespace IslandTaskbar.Presentation.Windows
         private bool _measuringTaskbar;
         private bool _taskbarMeasureDirty = true;
         private readonly Dictionary<ListView, (TextBlock Title, FrameworkElement? Sample)> _rowMeasurementProbes = new();
+        private readonly Dictionary<string, BitmapImage> _trayIconCache = new(StringComparer.Ordinal);
         private bool _yieldingToShell;
         private double _textScaleFactor;
         private double _availableDisplayPixels = double.PositiveInfinity;
@@ -106,6 +110,7 @@ namespace IslandTaskbar.Presentation.Windows
         internal NetworkStatusViewModel NetworkState { get; }
         internal PowerStatusViewModel PowerState { get; }
         internal NotificationViewModel NotificationState { get; }
+        internal TrayViewModel TrayState { get; }
         internal SettingsViewModel SettingsState { get; }
         internal IslandViewModel IslandState { get; }
         internal nint NativeWindowHandle => _windowHandle;
@@ -115,7 +120,7 @@ namespace IslandTaskbar.Presentation.Windows
         internal IslandWindow(MusicPrototypeViewModel musicState, TaskbarViewModel taskbarState, IslandViewModel islandState,
             ShellExperienceViewModel shellState, AudioViewModel audioState, ClockViewModel clockState,
             NetworkStatusViewModel networkState, PowerStatusViewModel powerState, NotificationViewModel notificationState,
-            SettingsViewModel settingsState, Func<Task> prepareShutdownAsync)
+            TrayViewModel trayState, SettingsViewModel settingsState, Func<Task> prepareShutdownAsync)
         {
             _prepareShutdownAsync = prepareShutdownAsync;
             MusicState = musicState;
@@ -127,6 +132,7 @@ namespace IslandTaskbar.Presentation.Windows
             NetworkState = networkState;
             PowerState = powerState;
             NotificationState = notificationState;
+            TrayState = trayState;
             SettingsState = settingsState;
             InitializeComponent();
             // Window x:Bind normally waits for Activated; this overlay deliberately avoids activation.
@@ -136,6 +142,8 @@ namespace IslandTaskbar.Presentation.Windows
             ClockState.PropertyChanged += OnClockStateChanged;
             PowerState.PropertyChanged += OnPowerStateChanged;
             NotificationState.PropertyChanged += OnNotificationStateChanged;
+            TrayState.PropertyChanged += OnTrayStateChanged;
+            TrayState.Items.CollectionChanged += OnTrayItemsChanged;
             SettingsState.ExitRequested += OnSettingsExitRequested;
             ResourceDictionary resources = Application.Current.Resources;
             _notchRadius = ((CornerRadius)resources["Radius.Notch"]).BottomLeft;
@@ -250,6 +258,7 @@ namespace IslandTaskbar.Presentation.Windows
 
         internal Task InitializeMediaAsync(CancellationToken cancellationToken) => MusicState.InitializeAsync(cancellationToken);
         internal Task InitializeTaskbarAsync(CancellationToken cancellationToken) => TaskbarState.InitializeAsync(cancellationToken);
+        internal void RefreshTray() => TrayState.Refresh();
 
         internal void SetAvailableDisplayHeight(double pixels) => _availableDisplayPixels = pixels;
 
@@ -360,6 +369,121 @@ namespace IslandTaskbar.Presentation.Windows
             _taskbarMeasureDirty = true;
             WindowRoot.InvalidateMeasure();
             EvaluateAutoDismiss();
+        }
+
+        private void OnTrayStateChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            if (e.PropertyName is nameof(TrayViewModel.HasItems) or nameof(TrayViewModel.HasStatus) or nameof(TrayViewModel.StatusText))
+            {
+                _taskbarMeasureDirty = true;
+                WindowRoot.InvalidateMeasure();
+            }
+            EvaluateAutoDismiss();
+        }
+
+        private void OnTrayItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            _taskbarMeasureDirty = true;
+            WindowRoot.InvalidateMeasure();
+        }
+
+        private async void OnTrayItemClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed || sender is not FrameworkElement { Tag: string itemId }) return;
+            try
+            {
+                await TrayState.InvokeItemAsync(itemId, CancellationToken.None);
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Tray item click failed: {failure.GetType().Name}.");
+            }
+        }
+
+        private async void OnTrayOverflowClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            try
+            {
+                await TrayState.OpenWindowsOverflowAsync(CancellationToken.None);
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Tray overflow click failed: {failure.GetType().Name}.");
+            }
+        }
+
+        private void OnTrayRefreshClick(object sender, RoutedEventArgs e)
+        {
+            if (!_closing && !_isClosed) TrayState.Refresh();
+        }
+
+        private void OnTrayItemIconHostLoaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is Grid host)
+                UpdateTrayItemIconHost(host, host.Tag as TrayItemViewModel ?? host.DataContext as TrayItemViewModel);
+        }
+
+        private void OnTrayItemIconHostDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+        {
+            if (sender is Grid host)
+                UpdateTrayItemIconHost(host, host.Tag as TrayItemViewModel ?? args.NewValue as TrayItemViewModel);
+        }
+
+        private async void UpdateTrayItemIconHost(Grid host, TrayItemViewModel? item)
+        {
+            if (host.Children.Count < 2 || host.Children[0] is not Image image || host.Children[1] is not FontIcon fallback)
+                return;
+
+            BitmapImage? decoded = await TryDecodeTrayIconAsync(item);
+            if (_isClosed || _closing) return;
+            TrayItemViewModel? current = host.Tag as TrayItemViewModel ?? host.DataContext as TrayItemViewModel;
+            if (current is not null && item is not null && !string.Equals(current.Id, item.Id, StringComparison.Ordinal))
+                return;
+
+            if (decoded is not null)
+            {
+                image.Source = decoded;
+                image.Visibility = Visibility.Visible;
+                fallback.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                image.Source = null;
+                image.Visibility = Visibility.Collapsed;
+                fallback.Visibility = Visibility.Visible;
+            }
+        }
+
+        private async Task<BitmapImage?> TryDecodeTrayIconAsync(TrayItemViewModel? item)
+        {
+            if (item is null || !item.HasIconPng || item.IconPng is null || string.IsNullOrEmpty(item.IconHash))
+                return null;
+            if (_trayIconCache.TryGetValue(item.IconHash, out BitmapImage? cached))
+                return cached;
+
+            try
+            {
+                // Bound decoded icon cache size cleanly without GC/working-set hacks (D-017).
+                if (_trayIconCache.Count >= 64) _trayIconCache.Clear();
+                var bitmap = new BitmapImage
+                {
+                    DecodePixelWidth = (int)(double)Application.Current.Resources["Taskbar.Tray.DecodeWidth"]
+                };
+                using var stream = new InMemoryRandomAccessStream();
+                await stream.WriteAsync(item.IconPng.AsBuffer());
+                stream.Seek(0);
+                await bitmap.SetSourceAsync(stream);
+                _trayIconCache[item.IconHash] = bitmap;
+                return bitmap;
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Tray icon PNG decode failed: {failure.GetType().Name}.");
+                return null;
+            }
         }
 
         private void OnAudioStateChanged(object? sender, PropertyChangedEventArgs e)
@@ -600,6 +724,7 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 _wasMouseDown = false;
                 _outsideClickTimer.Start();
+                TrayState.Refresh();
             }
             else
             {
@@ -1009,6 +1134,10 @@ namespace IslandTaskbar.Presentation.Windows
             PowerState.Dispose();
             NotificationState.PropertyChanged -= OnNotificationStateChanged;
             _ = NotificationState.DisposeAsync();
+            TrayState.PropertyChanged -= OnTrayStateChanged;
+            TrayState.Items.CollectionChanged -= OnTrayItemsChanged;
+            TrayState.Dispose();
+            _trayIconCache.Clear();
             SettingsState.ExitRequested -= OnSettingsExitRequested;
             if (_clockChanges is not null)
             {
@@ -1321,7 +1450,7 @@ namespace IslandTaskbar.Presentation.Windows
         {
             _autoDismissTimer.Stop();
             if (_isClosed || IslandState.Mode != IslandMode.Taskbar) return;
-            if (_isPointerInside || _isPointerPressedInside || _hasKeyboardFocusInside || _isContextMenuOpen || TaskbarState.PickerActive || ShellState.IsBusy || NotificationState.IsBusy) return;
+            if (_isPointerInside || _isPointerPressedInside || _hasKeyboardFocusInside || _isContextMenuOpen || TaskbarState.PickerActive || ShellState.IsBusy || NotificationState.IsBusy || TrayState.IsBusy) return;
             IslandState.Collapse();
         }
 
@@ -1374,7 +1503,7 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void EvaluateAutoDismiss()
         {
-            if (TaskbarState.PickerActive || ShellState.IsBusy || NotificationState.IsBusy)
+            if (TaskbarState.PickerActive || ShellState.IsBusy || NotificationState.IsBusy || TrayState.IsBusy)
             {
                 _autoDismissTimer.Stop();
                 return;

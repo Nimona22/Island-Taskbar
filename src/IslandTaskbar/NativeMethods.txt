@@ -115,3 +115,14 @@ ERole
 CLSCTX
 DEVICE_STATE
 GetSystemPowerStatus
+FindWindow
+CUIAutomation8
+IUIAutomation
+IUIAutomationElement
+IUIAutomationElementArray
+IUIAutomationCondition
+IUIAutomationInvokePattern
+IUIAutomationTreeWalker
+TreeScope
+UIA_PROPERTY_ID
+UIA_PATTERN_ID

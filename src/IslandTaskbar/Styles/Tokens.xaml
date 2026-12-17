@@ -53,6 +53,10 @@
     <x:Double x:Key="Taskbar.Volume.LabelMinWidth">40</x:Double>
     <!-- US-017: inline Taskbar Mode battery status button, DIP. -->
     <Thickness x:Key="Taskbar.Battery.Padding">6,0,6,0</Thickness>
+    <!-- US-019: inline Taskbar Mode system tray strip, DIP. -->
+    <x:Double x:Key="Taskbar.Tray.ButtonSize">28</x:Double>
+    <x:Double x:Key="Taskbar.Tray.IconSize">16</x:Double>
+    <x:Double x:Key="Taskbar.Tray.DecodeWidth">32</x:Double>
     <SolidColorBrush x:Key="Music.Text.Primary" Color="#F5F5F7" />
     <SolidColorBrush x:Key="Music.Text.Secondary" Color="#A8A8B3" />
     <SolidColorBrush x:Key="Music.Waveform.Fill" Color="#F9773D" />

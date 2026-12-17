@@ -80,7 +80,13 @@ internal static class TaskbarViewModelChecks
         await CheckSyncPinsInitFailureCancelsWindowsInitAndCleansUpAsync(check);
         await CheckSuccessfulInitAndNormalDisposalRemainUnchangedAsync(check);
         await CheckConcurrentDisposalIsExactlyOnceAsync(check);
+        await CheckReentrantDisposalDuringCancellationSharesTaskAsync(check);
+        await CheckDisposalObservesPublishedInitializationAsync(check);
+        await CheckInitializeAfterDisposalDoesNotStartServicesAsync(check);
         await CheckCancellationCallbackFailureIsPreservedAsync(check);
+        await CheckCancellationCallbackOperationCanceledIsPreservedAsync(check);
+        await CheckUnrelatedCanceledTokenAfterLinkedCancelIsFailureAsync(check);
+        await CheckRequestedCallerCancellationRemainsExpectedAsync(check);
         await CheckMultipleInitFailuresRemainObservableAsync(check);
         await CheckUnexpectedCancellationIsNotSuppressedAsync(check);
     }
@@ -484,6 +490,124 @@ internal static class TaskbarViewModelChecks
             "disposal after completion returns the same cached completed result without re-disposing");
     }
 
+    private static async Task CheckReentrantDisposalDuringCancellationSharesTaskAsync(Action<bool, string> check)
+    {
+        var order = new List<string>();
+        var windowsEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reentered = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var callbackRegistering = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskbarViewModel? vm = null;
+
+        var windowSystem = new FakeWindowSystem(order)
+        {
+            EnumerateHandler = async token =>
+            {
+                token.Register(() =>
+                {
+                    // The outer DisposeAsync has published the disposal task and is executing _lifetime.Cancel().
+                    // Re-enter DisposeAsync from the cancellation callback; the old check-then-assign code
+                    // would start a second disposal here.
+                    reentered.TrySetResult(vm!.DisposeAsync().AsTask());
+                });
+                windowsEntered.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return Array.Empty<RunningWindow>();
+            }
+        };
+        var pins = new FakePinManagerService(order)
+        {
+            InitializeHandler = async token =>
+            {
+                if (!windowsEntered.Task.Wait(BoundedWait)) throw new TimeoutException("Window enumeration did not start.");
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return FakePinManagerService.EmptyLoadResult;
+            }
+        };
+        var applications = new FakeApplicationLauncherService(order);
+        vm = new TaskbarViewModel(new WindowManagerService(windowSystem), pins, applications, new DispatcherQueue());
+
+        Task initTask = vm.InitializeAsync(CancellationToken.None);
+        await windowsEntered.Task.WaitAsync(BoundedWait);
+        ValueTask outerValue = vm.DisposeAsync();
+        Task outer = outerValue.AsTask();
+        Task inner = await reentered.Task.WaitAsync(BoundedWait);
+        await outer.WaitAsync(BoundedWait);
+
+        check(ReferenceEquals(outer, inner) &&
+            applications.DisposeCalls == 1 && pins.DisposeCalls == 1 && windowSystem.DisposeCalls == 1 &&
+            order.SequenceEqual(new[] { "applications", "pins", "windows" }),
+            "reentrant disposal from a cancellation callback shares the outer disposal task and disposes services exactly once");
+    }
+
+    private static async Task CheckDisposalObservesPublishedInitializationAsync(Action<bool, string> check)
+    {
+        var order = new List<string>();
+        var windowsEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pinsEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePins = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancellationObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var windowSystem = new FakeWindowSystem(order)
+        {
+            EnumerateHandler = async token =>
+            {
+                token.Register(() => cancellationObserved.TrySetResult());
+                windowsEntered.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return Array.Empty<RunningWindow>();
+            }
+        };
+        var pins = new FakePinManagerService(order)
+        {
+            InitializeHandler = async token =>
+            {
+                pinsEntered.TrySetResult();
+                // Deliberately not tied to the cancellation token: disposal must await this initialization
+                // task rather than proceeding to service cleanup.
+                await releasePins.Task;
+                return FakePinManagerService.EmptyLoadResult;
+            }
+        };
+        var applications = new FakeApplicationLauncherService(order);
+        var vm = new TaskbarViewModel(new WindowManagerService(windowSystem), pins, applications, new DispatcherQueue());
+
+        Task initTask = vm.InitializeAsync(CancellationToken.None);
+        await Task.WhenAll(windowsEntered.Task, pinsEntered.Task).WaitAsync(BoundedWait);
+        Task disposeTask = vm.DisposeAsync().AsTask();
+        await cancellationObserved.Task.WaitAsync(BoundedWait);
+        bool waitedForInitialization = !disposeTask.IsCompleted &&
+            applications.DisposeCalls == 0 && pins.DisposeCalls == 0 && windowSystem.DisposeCalls == 0;
+
+        releasePins.TrySetResult();
+        await disposeTask.WaitAsync(BoundedWait);
+
+        check(waitedForInitialization && initTask.IsCompletedSuccessfully &&
+            applications.DisposeCalls == 1 && pins.DisposeCalls == 1 && windowSystem.DisposeCalls == 1 &&
+            order.SequenceEqual(new[] { "applications", "pins", "windows" }),
+            "disposal that begins after initialization publication observes and awaits the published initialization task");
+    }
+
+    private static async Task CheckInitializeAfterDisposalDoesNotStartServicesAsync(Action<bool, string> check)
+    {
+        var order = new List<string>();
+        var windowSystem = new FakeWindowSystem(order);
+        var pins = new FakePinManagerService(order);
+        var applications = new FakeApplicationLauncherService(order);
+        var vm = new TaskbarViewModel(new WindowManagerService(windowSystem), pins, applications, new DispatcherQueue());
+
+        await vm.DisposeAsync().AsTask().WaitAsync(BoundedWait);
+        var initialDisposeCalls = (windowSystem.DisposeCalls, pins.DisposeCalls, applications.DisposeCalls);
+        Task late = vm.InitializeAsync(CancellationToken.None);
+        Exception? observed = null;
+        try { await late.WaitAsync(BoundedWait); }
+        catch (Exception ex) { observed = ex; }
+
+        check(windowSystem.InitializeCalls == 0 && pins.InitializeCalls == 0 &&
+            initialDisposeCalls == (1, 1, 1) &&
+            (windowSystem.DisposeCalls, pins.DisposeCalls, applications.DisposeCalls) == initialDisposeCalls &&
+            late.IsFaulted && observed is ObjectDisposedException,
+            "initialization attempted after disposal is rejected without starting services or re-disposing them");
+    }
+
     private static async Task CheckCancellationCallbackFailureIsPreservedAsync(Action<bool, string> check)
     {
         var order = new List<string>();
@@ -536,6 +660,145 @@ internal static class TaskbarViewModelChecks
         check(order.SequenceEqual(new[] { "applications", "pins", "windows" }) &&
             applications.DisposeCalls == 1 && pins.DisposeCalls == 1 && windowSystem.DisposeCalls == 1,
             "cancellation callback failure does not prevent ordered exactly-once service cleanup");
+    }
+
+    private static async Task CheckCancellationCallbackOperationCanceledIsPreservedAsync(Action<bool, string> check)
+    {
+        var order = new List<string>();
+        var windowsEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var foreignSource = new CancellationTokenSource();
+        foreignSource.Cancel();
+        var callbackFailure = new OperationCanceledException("cancellation callback threw OCE", foreignSource.Token);
+        var syncFailure = new InvalidOperationException("synchronous pins initialization throw");
+
+        var windowSystem = new FakeWindowSystem(order)
+        {
+            EnumerateHandler = async token =>
+            {
+                token.Register(() => throw callbackFailure);
+                windowsEntered.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return Array.Empty<RunningWindow>();
+            }
+        };
+        var pins = new FakePinManagerService(order)
+        {
+            InitializeHandler = token =>
+            {
+                if (!windowsEntered.Task.Wait(BoundedWait)) throw new TimeoutException("Window enumeration did not start.");
+                token.ThrowIfCancellationRequested();
+                throw syncFailure;
+            }
+        };
+        var applications = new FakeApplicationLauncherService(order);
+        var vm = new TaskbarViewModel(new WindowManagerService(windowSystem), pins, applications, new DispatcherQueue());
+
+        Task initTask = vm.InitializeAsync(CancellationToken.None);
+        await windowsEntered.Task.WaitAsync(BoundedWait);
+        Exception? initObserved = null;
+        try { await initTask.WaitAsync(BoundedWait); }
+        catch (Exception ex) { initObserved = ex; }
+
+        Exception? disposeObserved = null;
+        try { await vm.DisposeAsync().AsTask().WaitAsync(BoundedWait); }
+        catch (Exception ex) { disposeObserved = ex; }
+
+        bool BothPreserved(Exception? failure)
+        {
+            var aggregate = failure as AggregateException;
+            return aggregate is not null && aggregate.InnerExceptions.Count == 2 &&
+                ReferenceEquals(aggregate.InnerExceptions[0], syncFailure) &&
+                ReferenceEquals(aggregate.InnerExceptions[1], callbackFailure);
+        }
+
+        check(BothPreserved(initObserved) && BothPreserved(disposeObserved),
+            "cancellation callback throwing OperationCanceledException is preserved alongside the original initialization failure");
+        check(order.SequenceEqual(new[] { "applications", "pins", "windows" }) &&
+            applications.DisposeCalls == 1 && pins.DisposeCalls == 1 && windowSystem.DisposeCalls == 1,
+            "cancellation callback OCE does not prevent ordered exactly-once service cleanup");
+    }
+
+    private static async Task CheckUnrelatedCanceledTokenAfterLinkedCancelIsFailureAsync(Action<bool, string> check)
+    {
+        var order = new List<string>();
+        var pinsRegistered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var foreignSource = new CancellationTokenSource();
+        foreignSource.Cancel();
+        var unrelated = new OperationCanceledException("unrelated token canceled", foreignSource.Token);
+
+        var windowSystem = new FakeWindowSystem(order);
+        var pins = new FakePinManagerService(order)
+        {
+            InitializeHandler = token =>
+            {
+                var completion = new TaskCompletionSource<PinsLoadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+                token.Register(() => completion.TrySetException(unrelated));
+                pinsRegistered.TrySetResult();
+                return completion.Task;
+            }
+        };
+        var applications = new FakeApplicationLauncherService(order);
+        var vm = new TaskbarViewModel(new WindowManagerService(windowSystem), pins, applications, new DispatcherQueue());
+
+        Task initTask = vm.InitializeAsync(CancellationToken.None);
+        await pinsRegistered.Task.WaitAsync(BoundedWait);
+        // Disposal cancels the linked token; the pins task then faults with an OCE for a different canceled token.
+        Exception? disposeObserved = null;
+        try { await vm.DisposeAsync().AsTask().WaitAsync(BoundedWait); }
+        catch (Exception ex) { disposeObserved = ex; }
+
+        check(ReferenceEquals(disposeObserved, unrelated) &&
+            !initTask.IsCanceled &&
+            (ReferenceEquals(initTask.Exception?.InnerException, unrelated) ||
+             initTask.Exception?.InnerExceptions.Contains(unrelated) == true),
+            "unrelated canceled token fault after linked cancellation is preserved as a failure");
+        check(applications.DisposeCalls == 1 && pins.DisposeCalls == 1 && windowSystem.DisposeCalls == 1 &&
+            order.SequenceEqual(new[] { "applications", "pins", "windows" }),
+            "unrelated cancellation failure still allows ordered exactly-once service cleanup");
+    }
+
+    private static async Task CheckRequestedCallerCancellationRemainsExpectedAsync(Action<bool, string> check)
+    {
+        var order = new List<string>();
+        var windowsEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pinsEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var caller = new CancellationTokenSource();
+        var windowSystem = new FakeWindowSystem(order)
+        {
+            EnumerateHandler = async token =>
+            {
+                windowsEntered.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return Array.Empty<RunningWindow>();
+            }
+        };
+        var pins = new FakePinManagerService(order)
+        {
+            InitializeHandler = async token =>
+            {
+                pinsEntered.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return FakePinManagerService.EmptyLoadResult;
+            }
+        };
+        var applications = new FakeApplicationLauncherService(order);
+        var vm = new TaskbarViewModel(new WindowManagerService(windowSystem), pins, applications, new DispatcherQueue());
+
+        Task initTask = vm.InitializeAsync(caller.Token);
+        await Task.WhenAll(windowsEntered.Task, pinsEntered.Task).WaitAsync(BoundedWait);
+        caller.Cancel();
+        Exception? initObserved = null;
+        try { await initTask.WaitAsync(BoundedWait); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { initObserved = ex; }
+        Exception? disposeObserved = null;
+        try { await vm.DisposeAsync().AsTask().WaitAsync(BoundedWait); }
+        catch (Exception ex) { disposeObserved = ex; }
+
+        check(initTask.IsCanceled && initObserved is null && disposeObserved is null &&
+            applications.DisposeCalls == 1 && pins.DisposeCalls == 1 && windowSystem.DisposeCalls == 1 &&
+            order.SequenceEqual(new[] { "applications", "pins", "windows" }),
+            "requested caller cancellation remains expected and disposal completes cleanly");
     }
 
     private static async Task CheckMultipleInitFailuresRemainObservableAsync(Action<bool, string> check)
@@ -598,7 +861,6 @@ internal static class TaskbarViewModelChecks
         check(initTask.IsFaulted && initObserved is TaskCanceledException &&
             initTask.Exception?.InnerException is TaskCanceledException,
             "initialization cancellation without a requested cancellation is reported as an unexpected failure");
-
         Exception? disposeObserved = null;
         try { await vm.DisposeAsync().AsTask().WaitAsync(BoundedWait); }
         catch (Exception ex) { disposeObserved = ex; }

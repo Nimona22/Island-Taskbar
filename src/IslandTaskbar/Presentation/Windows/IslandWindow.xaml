@@ -176,6 +176,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Spacing="{StaticResource Space.Micro}">
                     <Grid ColumnSpacing="{StaticResource Space.Compact}">
@@ -346,8 +347,80 @@
                            Visibility="{x:Bind TaskbarState.StatusVisibility, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Primary}"
                            AutomationProperties.AutomationId="TaskbarStatus" AutomationProperties.LiveSetting="Polite" />
-                <!-- US-015 / US-016 / US-017: dedicated row-7 footer grid prevents right-side status width from widening outer Column 1. -->
-                <Grid Grid.Row="7" Grid.ColumnSpan="2"
+                <!-- US-019 (D-018): inline zero-injection system tray strip above footer; right-click menus via Windows overflow fallback. -->
+                <StackPanel x:Name="SystemTraySection" Grid.Row="7" Grid.ColumnSpan="2"
+                            Spacing="{StaticResource Space.Micro}"
+                            Margin="{StaticResource Taskbar.Item.Margin}"
+                            Visibility="{x:Bind TrayState.HasItems, Mode=OneWay}">
+                    <Border Height="1" Background="{StaticResource Divider.Subtle}" />
+                    <Grid ColumnSpacing="{StaticResource Space.Compact}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="System tray" VerticalAlignment="Center"
+                                   Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Primary}"
+                                   AutomationProperties.AutomationId="SystemTrayHeading" />
+                        <Button x:Name="TrayOverflowButton" Grid.Column="1" Style="{StaticResource PrototypeIconButton}"
+                                UseSystemFocusVisuals="True"
+                                IsEnabled="{x:Bind TrayState.CanInteract, Mode=OneWay}"
+                                AutomationProperties.AutomationId="TaskbarTrayOverflow"
+                                AutomationProperties.Name="More tray options"
+                                ToolTipService.ToolTip="Open Windows tray overflow for right-click menus"
+                                Click="OnTrayOverflowClick">
+                            <Button.ContextFlyout>
+                                <MenuFlyout Opening="OnContextFlyoutOpening" Closed="OnContextFlyoutClosed">
+                                    <MenuFlyoutItem Text="Refresh tray" Click="OnTrayRefreshClick" />
+                                </MenuFlyout>
+                            </Button.ContextFlyout>
+                            <TextBlock Text="More tray options" Margin="{StaticResource Taskbar.Battery.Padding}"
+                                       Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Secondary}" />
+                        </Button>
+                    </Grid>
+                    <ItemsRepeater x:Name="TrayItemsRepeater" ItemsSource="{x:Bind TrayState.Items}">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout Orientation="Horizontal"
+                                               MinItemWidth="{StaticResource Taskbar.Tray.ButtonSize}"
+                                               MinItemHeight="{StaticResource Taskbar.Tray.ButtonSize}"
+                                               MinColumnSpacing="{StaticResource Space.Micro}"
+                                               MinRowSpacing="{StaticResource Space.Micro}"
+                                               ItemsStretch="None" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="viewModels:TrayItemViewModel">
+                                <Button Style="{StaticResource PrototypeMusicIconButton}"
+                                        Width="{StaticResource Taskbar.Tray.ButtonSize}"
+                                        Height="{StaticResource Taskbar.Tray.ButtonSize}"
+                                        UseSystemFocusVisuals="True"
+                                        AutomationProperties.AutomationId="{x:Bind AutomationId}"
+                                        AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind Tooltip, Mode=OneWay}"
+                                        Tag="{x:Bind Id, Mode=OneWay}"
+                                        Click="OnTrayItemClick">
+                                    <Grid Width="{StaticResource Taskbar.Tray.IconSize}"
+                                          Height="{StaticResource Taskbar.Tray.IconSize}"
+                                          Tag="{x:Bind}"
+                                          Loaded="OnTrayItemIconHostLoaded"
+                                          DataContextChanged="OnTrayItemIconHostDataContextChanged">
+                                        <Image Stretch="Uniform" Visibility="Collapsed" />
+                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE737;"
+                                                  FontSize="{StaticResource Taskbar.Volume.IconSize}"
+                                                  Foreground="{StaticResource Music.Text.Secondary}"
+                                                  IsTextScaleFactorEnabled="False" />
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                    <TextBlock Text="{x:Bind TrayState.StatusText, Mode=OneWay}"
+                               Visibility="{x:Bind TrayState.HasStatus, Mode=OneWay}"
+                               TextWrapping="Wrap" Style="{StaticResource Type.Caption}"
+                               Foreground="{StaticResource Music.Text.Primary}"
+                               AutomationProperties.AutomationId="TrayStatus"
+                               AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <!-- US-015 / US-016 / US-017: dedicated row-8 footer grid prevents right-side status width from widening outer Column 1. -->
+                <Grid Grid.Row="8" Grid.ColumnSpan="2"
                       ColumnSpacing="{StaticResource Space.Micro}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -474,7 +547,7 @@
                         </Button>
                     </StackPanel>
                 </Grid>
-                <TextBlock Grid.Row="8" Grid.ColumnSpan="2"
+                <TextBlock Grid.Row="9" Grid.ColumnSpan="2"
                            Margin="{StaticResource Taskbar.Item.Margin}"
                            Text="{x:Bind NotificationState.StatusText, Mode=OneWay}"
                            Visibility="{x:Bind NotificationState.HasStatus, Mode=OneWay}"

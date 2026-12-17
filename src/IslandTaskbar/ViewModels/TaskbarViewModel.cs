@@ -52,9 +52,15 @@ namespace IslandTaskbar.ViewModels
 
         public Task InitializeAsync(CancellationToken cancellationToken)
         {
-            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            Task initialization = completion.Task;
-            _initialization = initialization;
+            TaskCompletionSource completion;
+            Task initialization;
+            lock (_disposalGate)
+            {
+                if (_disposed) return Task.FromException(new ObjectDisposedException(nameof(TaskbarViewModel)));
+                completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                initialization = completion.Task;
+                _initialization = initialization;
+            }
             _ = InitializeCoreAsync(cancellationToken, completion);
             return initialization;
         }
@@ -65,7 +71,9 @@ namespace IslandTaskbar.ViewModels
             {
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
                 var failures = new List<Exception>();
-                void RecordFailure(Exception failure) => AddFailure(failures, failure, linked.Token);
+                bool expectedCancellation = false;
+                void RecordFailure(Exception failure) => expectedCancellation |= AddFailure(failures, failure, linked.Token);
+                void RecordCallbackFailure(Exception failure) => RecordAllFailures(failures, failure);
 
                 Task windowsInit = _windows.InitializeAsync(linked.Token);
                 Task? pinsInit = null;
@@ -76,17 +84,17 @@ namespace IslandTaskbar.ViewModels
                     try { linked.Cancel(); }
                     catch (AggregateException cancellationFailures)
                     {
-                        foreach (Exception inner in cancellationFailures.InnerExceptions) RecordFailure(inner);
+                        foreach (Exception inner in cancellationFailures.InnerExceptions) RecordCallbackFailure(inner);
                     }
-                    catch (Exception cancellationFailure) { RecordFailure(cancellationFailure); }
+                    catch (Exception cancellationFailure) { RecordCallbackFailure(cancellationFailure); }
                 }
 
                 Task combined = pinsInit is null ? windowsInit : Task.WhenAll(windowsInit, pinsInit);
                 try { await combined.ConfigureAwait(true); }
                 catch (Exception) { /* Observed individually below. */ }
 
-                CollectTaskFailures(windowsInit, failures, linked.Token);
-                if (pinsInit is not null) CollectTaskFailures(pinsInit, failures, linked.Token);
+                expectedCancellation |= CollectTaskFailures(windowsInit, failures, linked.Token);
+                if (pinsInit is not null) expectedCancellation |= CollectTaskFailures(pinsInit, failures, linked.Token);
 
                 if (failures.Count > 0)
                 {
@@ -94,7 +102,7 @@ namespace IslandTaskbar.ViewModels
                     else completion.TrySetException(new AggregateException(failures));
                     return;
                 }
-                if (windowsInit.IsCanceled || (pinsInit?.IsCanceled ?? false))
+                if (expectedCancellation || windowsInit.IsCanceled || (pinsInit?.IsCanceled ?? false))
                 {
                     completion.TrySetCanceled();
                     return;
@@ -108,36 +116,66 @@ namespace IslandTaskbar.ViewModels
             }
         }
 
-        private static void AddFailure(List<Exception> failures, Exception failure, CancellationToken cancellationToken)
+        private static bool AddFailure(List<Exception> failures, Exception failure, CancellationToken requestedToken)
         {
             if (failure is AggregateException aggregate)
             {
+                bool expected = false;
                 foreach (Exception inner in aggregate.Flatten().InnerExceptions)
-                    AddFailure(failures, inner, cancellationToken);
-                return;
+                    expected |= AddFailure(failures, inner, requestedToken);
+                return expected;
             }
             if (failure is OperationCanceledException canceled)
             {
-                // Only cancellation carrying a requested, canceled token is expected. An unrelated or
+                // Only cancellation attributed to the requested token is expected. An unrelated or
                 // unexpected cancellation failure is preserved as a real failure.
-                if (!(cancellationToken.IsCancellationRequested && canceled.CancellationToken.IsCancellationRequested))
-                    failures.Add(failure);
+                if (requestedToken.IsCancellationRequested && canceled.CancellationToken == requestedToken)
+                    return true;
+                failures.Add(failure);
+                return false;
+            }
+            failures.Add(failure);
+            return false;
+        }
+
+        private static void RecordAllFailures(List<Exception> failures, Exception failure)
+        {
+            if (failure is AggregateException aggregate)
+            {
+                foreach (Exception inner in aggregate.Flatten().InnerExceptions) failures.Add(inner);
                 return;
             }
             failures.Add(failure);
         }
 
-        private static void CollectTaskFailures(Task task, List<Exception> failures, CancellationToken cancellationToken)
+        private static bool CollectTaskFailures(Task task, List<Exception> failures, CancellationToken requestedToken)
         {
+            bool expectedCancellation = false;
             if (task.IsFaulted && task.Exception is not null)
             {
                 foreach (Exception failure in task.Exception.InnerExceptions)
-                    AddFailure(failures, failure, cancellationToken);
+                    expectedCancellation |= AddFailure(failures, failure, requestedToken);
             }
-            else if (task.IsCanceled && !cancellationToken.IsCancellationRequested)
+            else if (task.IsCanceled)
             {
-                failures.Add(new TaskCanceledException("Initialization was canceled without a requested cancellation."));
+                OperationCanceledException? canceled = CaptureTaskCancellation(task);
+                if (requestedToken.IsCancellationRequested && canceled is not null &&
+                    canceled.CancellationToken == requestedToken)
+                    expectedCancellation = true;
+                else
+                    failures.Add(canceled ?? new TaskCanceledException("Initialization was canceled without a requested cancellation."));
             }
+            return expectedCancellation;
+        }
+
+        private static OperationCanceledException? CaptureTaskCancellation(Task task)
+        {
+            try
+            {
+                task.GetAwaiter().GetResult();
+                return null;
+            }
+            catch (OperationCanceledException canceled) { return canceled; }
         }
 
         private void OnWindowsChanged(object? sender, EventArgs e) => _dispatcher.TryEnqueue(() =>
@@ -352,11 +390,13 @@ namespace IslandTaskbar.ViewModels
         {
             TaskCompletionSource completion;
             Task disposal;
+            Task? initialization;
             lock (_disposalGate)
             {
                 if (_disposal is not null) return new(_disposal);
                 _disposed = true;
                 _windows.Changed -= OnWindowsChanged; _pins.Changed -= OnPinsChanged;
+                initialization = _initialization;
                 completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 disposal = completion.Task;
                 _disposal = disposal;
@@ -364,11 +404,11 @@ namespace IslandTaskbar.ViewModels
             Exception? cancelFailure = null;
             try { _lifetime.Cancel(); }
             catch (Exception failure) { cancelFailure = failure; }
-            _ = DisposeServicesAsync(completion, cancelFailure);
+            _ = DisposeServicesAsync(completion, initialization, cancelFailure);
             return new(disposal);
         }
 
-        private async Task DisposeServicesAsync(TaskCompletionSource completion, Exception? cancelFailure)
+        private async Task DisposeServicesAsync(TaskCompletionSource completion, Task? initialization, Exception? cancelFailure)
         {
             try
             {
@@ -376,10 +416,10 @@ namespace IslandTaskbar.ViewModels
                 void Record(Exception failure) => RecordFailure(failures, failure);
                 if (cancelFailure is not null) Record(cancelFailure);
 
-                if (_initialization is not null)
+                if (initialization is not null)
                 {
-                    try { await _initialization.ConfigureAwait(true); }
-                    catch (OperationCanceledException) when (_initialization.IsCanceled) { }
+                    try { await initialization.ConfigureAwait(true); }
+                    catch (OperationCanceledException) when (initialization.IsCanceled) { }
                     catch (Exception failure) { Record(failure); }
                 }
                 if (_commandDrained is not null)

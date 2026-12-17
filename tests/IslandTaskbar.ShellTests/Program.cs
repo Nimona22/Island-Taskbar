@@ -101,6 +101,9 @@ Console.WriteLine($"{checks - beforePower} power checks passed; {checks} total c
 int beforeNotification = checks;
 await NotificationChecks.RunAsync(Check);
 Console.WriteLine($"{checks - beforeNotification} notification checks passed; {checks} total checks passed.");
+int beforeTray = checks;
+await TrayChecks.RunAsync(Check);
+Console.WriteLine($"{checks - beforeTray} tray checks passed; {checks} total checks passed.");
 await StartupSettingsChecks.RunAsync(Check);
 await FirstRunChecks.RunAsync(Check);
 int beforeTaskbarVm = checks;
