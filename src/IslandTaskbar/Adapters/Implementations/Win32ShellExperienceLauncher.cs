@@ -21,7 +21,7 @@ namespace IslandTaskbar.Adapters.Implementations
         public async Task<ShellExperienceResult> OpenAsync(ShellExperience experience, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (experience is not (ShellExperience.Start or ShellExperience.Search)) throw new ArgumentOutOfRangeException(nameof(experience));
+            if (experience is not (ShellExperience.Start or ShellExperience.Search or ShellExperience.QuickSettings)) throw new ArgumentOutOfRangeException(nameof(experience));
             if (Interlocked.CompareExchange(ref _inFlight, 1, 0) != 0) return new(ShellExperienceStatus.Busy);
             // Capture the HWND on the caller's UI context. The worker never reads a XAML object.
             try

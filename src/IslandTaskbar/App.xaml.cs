@@ -160,6 +160,11 @@ namespace IslandTaskbar
                         Debug.WriteLine("Tray refresh rejected by the shutting-down UI dispatcher.");
                 }),
                 new SettingsViewModel(new SettingsService(settingsStore, new WindowsStartupRegistration())),
+                new ControlCenterViewModel(new ControlCenterService(new WinRTControlCenterService(() => _mainWindow?.NativeWindowHandle ?? 0)), callback =>
+                {
+                    if (!dispatcher.TryEnqueue(() => callback()))
+                        Debug.WriteLine("Control Center refresh rejected by the shutting-down UI dispatcher.");
+                }),
                 RestoreNativeTaskbarAsync);
             _mainWindow.Closed += OnMainWindowClosed;
             _mainWindow.SurfaceLayoutChanged += OnSurfaceLayoutChanged;
@@ -188,6 +193,7 @@ namespace IslandTaskbar
                         _windowController?.RefreshDisplay();
                         var postMoveScale = _nativeIslandWindow.RasterizationScale;
                         _mainWindow.RefreshDisplayLayout(bounds.Height);
+                        _ = _mainWindow.ControlCenterState.RefreshAsync(CancellationToken.None);
                         lastDisplay = (bounds.X, bounds.Y, bounds.Width, bounds.Height, postMoveScale);
                     }
                     catch (Exception failure)
@@ -201,6 +207,7 @@ namespace IslandTaskbar
                     if (_shuttingDown || _mainWindow is null) return;
                     _mainWindow.RefreshTray();
                     clockViewModel.Refresh();
+                    _ = _mainWindow.ControlCenterState.RefreshAsync(CancellationToken.None);
                     RefreshDisplayState(alwaysRefresh: true);
                 }
                 _displayRefresh = new DisplayRefreshCoordinator(

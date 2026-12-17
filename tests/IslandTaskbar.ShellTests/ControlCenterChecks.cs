@@ -1,0 +1,265 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using IslandTaskbar.Adapters.Implementations;
+using IslandTaskbar.Adapters.Interfaces;
+using IslandTaskbar.Models;
+using IslandTaskbar.Services;
+using IslandTaskbar.ViewModels;
+
+internal static class ControlCenterChecks
+{
+    internal static async Task RunAsync(Action<bool, string> check)
+    {
+        var payloads = new List<ShellKeyInput[]>();
+        uint Send(ShellKeyInput[] inputs) { payloads.Add(inputs); return (uint)inputs.Length; }
+
+        check(ShellShortcut.Send(ShellExperience.QuickSettings, Send).Status == ShellExperienceStatus.Accepted
+            && payloads.Single().SequenceEqual(new ShellKeyInput[] { new(0x5B, false), new(0x41, false), new(0x41, true), new(0x5B, true) }),
+            "Quick Settings sends one balanced Win+A chord");
+
+        payloads.Clear();
+        check(ShellShortcut.SendQuickSettings(Send).Status == ShellExperienceStatus.Accepted
+            && payloads.Single().SequenceEqual(new ShellKeyInput[] { new(0x5B, false), new(0x41, false), new(0x41, true), new(0x5B, true) }),
+            "SendQuickSettings delegates cleanly to Win+A shortcut");
+
+        foreach (uint inserted in new uint[] { 0, 1, 2, 3 })
+        {
+            payloads.Clear();
+            var result = ShellShortcut.SendQuickSettings(inputs =>
+            {
+                payloads.Add(inputs);
+                return payloads.Count == 1 ? inserted : (uint)inputs.Length;
+            });
+            check(result.Status == (inserted == 0 ? ShellExperienceStatus.Denied : ShellExperienceStatus.OutcomeUnknown),
+                $"Quick Settings {inserted}/4 native input reports denied/uncertain cleanly");
+            check(inserted == 0 ? payloads.Count == 1 : payloads.Count == 2
+                && payloads[1].SequenceEqual(inserted == 2
+                    ? new[] { new ShellKeyInput(0x41, true), new ShellKeyInput(0x5B, true) }
+                    : new[] { new ShellKeyInput(0x5B, true) }),
+                $"Quick Settings {inserted}/4 input releases only inserted prefix");
+        }
+
+        // IslandViewModel Control Center mode & UpdateMedia protection
+        var island = new IslandViewModel();
+        island.OpenControlCenter();
+        check(island.Mode == IslandMode.ControlCenter, "OpenControlCenter transitions IslandViewModel to ControlCenter");
+        island.UpdateMedia("session-1", playing: true, hasSession: true, dismissalPending: false);
+        check(island.Mode == IslandMode.ControlCenter, "Control Center mode is not yanked to Music Mode on incoming media session");
+        island.OpenTaskbar();
+        check(island.Mode == IslandMode.Taskbar, "OpenTaskbar switches cleanly from Control Center to Taskbar");
+        island.OpenControlCenter();
+        island.Collapse();
+        check(island.Mode == IslandMode.Idle, "Collapse returns from Control Center to Idle");
+
+        // Honest unsupported capabilities + Settings handoff fallback
+        var unsupportedAdapter = new FakeControlCenterAdapter
+        {
+            State = new ControlCenterSnapshot(
+                true,
+                new RadioControlState(false, false, false, RadioCapabilityStatus.Unsupported, "No Wi-Fi adapter detected"),
+                new RadioControlState(false, false, false, RadioCapabilityStatus.Unsupported, "No Bluetooth radio detected"),
+                BrightnessState.Unsupported)
+        };
+        var dispatched = new Queue<Action>();
+        using (var service = new ControlCenterService(unsupportedAdapter))
+        using (var vm = new ControlCenterViewModel(service, action => dispatched.Enqueue(action)))
+        {
+            check(!vm.HasWifiRadio && !vm.CanToggleWifi && vm.WifiActionLabel == "Settings"
+                && vm.WifiStatusText == "No Wi-Fi adapter detected",
+                "unsupported Wi-Fi exposes honest unavailable status and Settings fallback");
+            check(!vm.HasBluetoothRadio && !vm.CanToggleBluetooth && vm.BluetoothActionLabel == "Settings"
+                && vm.BluetoothStatusText == "No Bluetooth radio detected",
+                "unsupported Bluetooth exposes honest unavailable status and Settings fallback");
+            check(!vm.HasBrightness && vm.BrightnessText == string.Empty,
+                "unsupported DDC/CI monitor brightness hides slider cleanly");
+
+            check(await vm.ToggleWifiOrOpenSettingsAsync()
+                && unsupportedAdapter.OpenedTargets.SequenceEqual(new[] { ControlCenterTarget.WifiSettings }),
+                "unsupported Wi-Fi card action opens Windows Wi-Fi settings without radio mutation");
+            check(await vm.ToggleBluetoothOrOpenSettingsAsync()
+                && unsupportedAdapter.OpenedTargets.Last() == ControlCenterTarget.BluetoothSettings,
+                "unsupported Bluetooth card action opens Windows Bluetooth settings");
+            check(!await vm.SetBrightnessAsync(50) && vm.HasStatus,
+                "brightness write when unsupported reports honest status cleanly");
+        }
+
+        // Full interactive Control Center capabilities (supported radios + DDC/CI brightness + Win+A + clamping)
+        var activeAdapter = new FakeControlCenterAdapter
+        {
+            State = new ControlCenterSnapshot(
+                true,
+                new RadioControlState(true, true, true, RadioCapabilityStatus.Available, "On"),
+                new RadioControlState(true, true, false, RadioCapabilityStatus.Available, "Off"),
+                new BrightnessState(true, 60, 0, 100))
+        };
+        var propertyEvents = new List<string?>();
+        using (var service = new ControlCenterService(activeAdapter))
+        using (var vm = new ControlCenterViewModel(service, action => action()))
+        {
+            ((INotifyPropertyChanged)vm).PropertyChanged += (_, args) => propertyEvents.Add(args.PropertyName);
+
+            check(vm.HasWifiRadio && vm.CanToggleWifi && vm.IsWifiOn && vm.WifiActionLabel == "Turn off",
+                "supported Wi-Fi radio projects On state");
+            check(vm.HasBluetoothRadio && vm.CanToggleBluetooth && !vm.IsBluetoothOn && vm.BluetoothActionLabel == "Turn on",
+                "supported Bluetooth radio projects Off state");
+            check(vm.HasBrightness && Math.Abs(vm.BrightnessPercent - 60) < 0.01 && vm.BrightnessText == "60%",
+                "supported DDC/CI monitor exposes brightness percent and label");
+
+            check(await vm.ToggleWifiOrOpenSettingsAsync() && !vm.IsWifiOn && vm.WifiActionLabel == "Turn on",
+                "toggling supported Wi-Fi flips real state Off and raises notifications");
+            check(await vm.ToggleBluetoothOrOpenSettingsAsync() && vm.IsBluetoothOn && vm.BluetoothActionLabel == "Turn off",
+                "toggling supported Bluetooth flips real state On");
+
+            check(await vm.SetBrightnessAsync(145) && Math.Abs(vm.BrightnessPercent - 100) < 0.01 && activeAdapter.LastBrightness == 100,
+                "ControlCenterService clamps brightness percent into 0..100 cleanly");
+            check(await vm.SetBrightnessAsync(-20) && Math.Abs(vm.BrightnessPercent - 0) < 0.01 && activeAdapter.LastBrightness == 0,
+                "ControlCenterService clamps negative brightness percent to 0");
+
+            // Overlapping single-flight command guard
+            var pending = new TaskCompletionSource<ShellExperienceResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            activeAdapter.PendingQuickSettings = pending;
+            var quickTask = vm.OpenQuickSettingsAsync();
+            check(vm.IsBusy && !vm.CanInteract && !await vm.OpenSettingsAsync(ControlCenterTarget.DisplaySettings),
+                "single-flight guard blocks overlapping Control Center actions while busy");
+            pending.SetResult(new ShellExperienceResult(ShellExperienceStatus.Accepted));
+            check(await quickTask && !vm.IsBusy && vm.CanInteract && !vm.HasStatus,
+                "accepted Win+A quick settings releases busy gate with clean status");
+            activeAdapter.PendingQuickSettings = null;
+
+            // All supported settings URIs
+            var targets = new[]
+            {
+                ControlCenterTarget.WifiSettings,
+                ControlCenterTarget.BluetoothSettings,
+                ControlCenterTarget.DisplaySettings,
+                ControlCenterTarget.NightLightSettings,
+                ControlCenterTarget.PowerSettings,
+                ControlCenterTarget.SoundSettings
+            };
+            foreach (ControlCenterTarget target in targets)
+                check(await vm.OpenSettingsAsync(target), $"OpenSettingsAsync supports {target}");
+
+            // AccessDenied / COMException resilience
+            activeAdapter.NextRadioAccessStatus = RadioCapabilityStatus.AccessDenied;
+            check(!await vm.SetWifiAsync(true) && vm.HasStatus && vm.StatusText.Contains("permission"),
+                "access-denied radio change surfaces clear Settings permission guidance");
+
+            activeAdapter.NextException = new COMException("Simulated WinRT COM failure");
+            check(!await vm.OpenQuickSettingsAsync() && !vm.IsBusy && vm.HasStatus,
+                "Quick Settings COM failure sets status cleanly and releases busy gate");
+            activeAdapter.NextException = null;
+
+            // Async background adapter update notification through ViewModel
+            activeAdapter.PushState(new ControlCenterSnapshot(
+                true,
+                new RadioControlState(true, true, true, RadioCapabilityStatus.Available, "On"),
+                new RadioControlState(true, true, true, RadioCapabilityStatus.Available, "On"),
+                new BrightnessState(true, 82, 0, 100)));
+            check(Math.Abs(vm.BrightnessPercent - 82) < 0.01 && propertyEvents.Contains(nameof(ControlCenterViewModel.BrightnessPercent)),
+                "external adapter Changed notifications marshal updated brightness and radio properties");
+        }
+
+        // Disposal safety
+        var disposedService = new ControlCenterService(new FakeControlCenterAdapter());
+        var disposedVm = new ControlCenterViewModel(disposedService, action => action());
+        disposedVm.Dispose();
+        check(!await disposedVm.SetWifiAsync(true) && !await disposedVm.OpenQuickSettingsAsync(),
+            "disposed ControlCenterViewModel rejects subsequent commands without throwing");
+    }
+
+    private sealed class FakeControlCenterAdapter : IControlCenterService
+    {
+        public ControlCenterSnapshot State { get; set; } = ControlCenterSnapshot.Initial;
+        public List<ControlCenterTarget> OpenedTargets { get; } = new();
+        public int? LastBrightness { get; private set; }
+        public RadioCapabilityStatus NextRadioAccessStatus { get; set; } = RadioCapabilityStatus.Available;
+        public Exception? NextException { get; set; }
+        public TaskCompletionSource<ShellExperienceResult>? PendingQuickSettings { get; set; }
+
+        public ControlCenterSnapshot Current => State;
+        public event EventHandler? Changed;
+
+        public void PushState(ControlCenterSnapshot next)
+        {
+            State = next;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        public Task RefreshAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Changed?.Invoke(this, EventArgs.Empty);
+            return Task.CompletedTask;
+        }
+
+        public Task<RadioControlState> SetWifiAsync(bool enabled, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (NextException is not null) throw NextException;
+            RadioControlState next = State.Wifi;
+            if (NextRadioAccessStatus == RadioCapabilityStatus.AccessDenied)
+            {
+                next = next with { CanToggle = false, AccessStatus = RadioCapabilityStatus.AccessDenied, Detail = "Windows Settings" };
+            }
+            else if (next.IsSupported && next.CanToggle)
+            {
+                next = next with { IsOn = enabled, Detail = enabled ? "On" : "Off" };
+            }
+            State = State with { Wifi = next };
+            Changed?.Invoke(this, EventArgs.Empty);
+            return Task.FromResult(next);
+        }
+
+        public Task<RadioControlState> SetBluetoothAsync(bool enabled, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (NextException is not null) throw NextException;
+            RadioControlState next = State.Bluetooth;
+            if (NextRadioAccessStatus == RadioCapabilityStatus.AccessDenied)
+            {
+                next = next with { CanToggle = false, AccessStatus = RadioCapabilityStatus.AccessDenied, Detail = "Windows Settings" };
+            }
+            else if (next.IsSupported && next.CanToggle)
+            {
+                next = next with { IsOn = enabled, Detail = enabled ? "On" : "Off" };
+            }
+            State = State with { Bluetooth = next };
+            Changed?.Invoke(this, EventArgs.Empty);
+            return Task.FromResult(next);
+        }
+
+        public Task<BrightnessState> SetBrightnessAsync(int percent, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            LastBrightness = percent;
+            BrightnessState next = State.Brightness.IsSupported
+                ? State.Brightness with { Percent = percent }
+                : BrightnessState.Unsupported;
+            State = State with { Brightness = next };
+            Changed?.Invoke(this, EventArgs.Empty);
+            return Task.FromResult(next);
+        }
+
+        public Task<bool> OpenSettingsAsync(ControlCenterTarget target, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (NextException is not null) throw NextException;
+            OpenedTargets.Add(target);
+            return Task.FromResult(true);
+        }
+
+        public async Task<ShellExperienceResult> OpenQuickSettingsAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (NextException is not null) throw NextException;
+            if (PendingQuickSettings is not null)
+                return await PendingQuickSettings.Task.WaitAsync(cancellationToken);
+            return new ShellExperienceResult(ShellExperienceStatus.Accepted);
+        }
+
+        public void Dispose()
+        {
+            Changed = null;
+        }
+    }
+}

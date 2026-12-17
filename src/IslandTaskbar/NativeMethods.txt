@@ -147,3 +147,12 @@ WAVEFORMATEXTENSIBLE
 AUDCLNT_SHAREMODE
 AUDCLNT_STREAMFLAGS_LOOPBACK
 _AUDCLNT_BUFFERFLAGS
+MonitorFromWindow
+MONITOR_FROM_FLAGS
+GetNumberOfPhysicalMonitorsFromHMONITOR
+GetPhysicalMonitorsFromHMONITOR
+GetMonitorCapabilities
+GetMonitorBrightness
+SetMonitorBrightness
+DestroyPhysicalMonitors
+PHYSICAL_MONITOR

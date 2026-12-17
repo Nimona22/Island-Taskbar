@@ -1,4 +1,4 @@
 namespace IslandTaskbar.Models
 {
-    internal enum IslandMode { Idle, Music, Taskbar }
+    internal enum IslandMode { Idle, Music, Taskbar, ControlCenter }
 }

@@ -26,6 +26,11 @@
     <Compile Include="../../src/IslandTaskbar/Models/ShellExperience*.cs" Link="Models/%(Filename)%(Extension)" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IShellExperienceLauncher.cs" Link="IShellExperienceLauncher.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/ShellExperienceViewModel.cs" Link="ShellExperienceViewModel.cs" />
+    <Compile Include="../../src/IslandTaskbar/ViewModels/IslandViewModel.cs" Link="IslandViewModel.cs" />
+    <Compile Include="../../src/IslandTaskbar/Models/ControlCenterSnapshot.cs" Link="ControlCenterSnapshot.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IControlCenterService.cs" Link="IControlCenterService.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/ControlCenterService.cs" Link="ControlCenterService.cs" />
+    <Compile Include="../../src/IslandTaskbar/ViewModels/ControlCenterViewModel.cs" Link="ControlCenterViewModel.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/ClockSnapshot.cs" Link="ClockSnapshot.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/AudioSnapshot.cs" Link="AudioSnapshot.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IAudioService.cs" Link="IAudioService.cs" />

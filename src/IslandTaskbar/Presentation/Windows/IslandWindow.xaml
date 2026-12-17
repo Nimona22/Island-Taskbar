@@ -361,6 +361,13 @@
                     </ListView.ItemTemplate>
                 </ListView>
                 <StackPanel Grid.Row="4" Grid.Column="1" Grid.RowSpan="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="4,0,0,0">
+                    <Button x:Name="TaskbarOpenControlCenterButton" Style="{StaticResource PrototypeMusicIconButton}" Width="{StaticResource Music.Collapse.Size}"
+                            Height="{StaticResource Music.Control.Height}" VerticalAlignment="Center"
+                            Foreground="{StaticResource Music.Text.Primary}" UseSystemFocusVisuals="True"
+                            AutomationProperties.AutomationId="TaskbarOpenControlCenter" AutomationProperties.Name="Open Control Center"
+                            ToolTipService.ToolTip="Control Center" Click="OnOpenControlCenterClick">
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9E9;" FontSize="{StaticResource Music.Control.IconSize}" IsTextScaleFactorEnabled="False" />
+                    </Button>
                     <Button Grid.Column="0" Style="{StaticResource PrototypeMusicIconButton}" Width="{StaticResource Music.Collapse.Size}"
                             Height="{StaticResource Music.Control.Height}" VerticalAlignment="Center"
                             IsEnabled="{x:Bind MusicState.HasSession, Mode=OneWay}" Foreground="{StaticResource Music.Text.Primary}"
@@ -588,6 +595,398 @@
                            AutomationProperties.AutomationId="NotificationStatus"
                            AutomationProperties.LiveSetting="Polite" />
             </Grid>
+            </ScrollViewer>
+            <ScrollViewer x:Name="ControlCenterScrollViewer" Visibility="Collapsed"
+                          HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Auto"
+                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
+                          IsTabStop="False">
+                <Grid x:Name="ControlCenterContent" Visibility="Collapsed" Opacity="0"
+                      Margin="{StaticResource Taskbar.Content.Margin}" VerticalAlignment="Top"
+                      RowSpacing="{StaticResource Space.Compact}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <!-- Row 0: Header -->
+                    <Grid Grid.Row="0" ColumnSpacing="{StaticResource Space.Compact}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Control Center" VerticalAlignment="Center"
+                                   Style="{StaticResource Type.ControlLabel}" Foreground="{StaticResource Music.Text.Primary}"
+                                   AutomationProperties.AutomationId="ControlCenterHeading" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.Micro}">
+                            <Button x:Name="ControlCenterOpenTaskbarButton" Style="{StaticResource PrototypeMusicIconButton}"
+                                    Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}"
+                                    UseSystemFocusVisuals="True" Foreground="{StaticResource Music.Text.Primary}"
+                                    AutomationProperties.AutomationId="ControlCenterOpenTaskbar" AutomationProperties.Name="Back to Taskbar Mode"
+                                    ToolTipService.ToolTip="Taskbar Mode" Click="OnOpenTaskbarClick">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE72B;" FontSize="{StaticResource Music.Control.IconSize}" IsTextScaleFactorEnabled="False" />
+                            </Button>
+                            <Button x:Name="ControlCenterCollapseButton" Style="{StaticResource PrototypeMusicIconButton}"
+                                    Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}"
+                                    UseSystemFocusVisuals="True" Foreground="{StaticResource Music.Text.Secondary}"
+                                    AutomationProperties.AutomationId="ControlCenterCollapse" AutomationProperties.Name="Return Control Center to idle notch"
+                                    ToolTipService.ToolTip="Return to idle" Click="OnCollapseClick">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE70E;" FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <!-- Row 1: 2x2 Bento Grid -->
+                    <Grid Grid.Row="1" RowSpacing="{StaticResource Space.Compact}" ColumnSpacing="{StaticResource Space.Compact}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <!-- Card (0,0): Network / Wi-Fi -->
+                        <Border Grid.Row="0" Grid.Column="0"
+                                Background="{StaticResource Surface.ElevatedFallback}"
+                                BorderBrush="{StaticResource Border.Subtle}"
+                                BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
+                                CornerRadius="{StaticResource Radius.Card}"
+                                Padding="{StaticResource ControlCenter.Card.Padding}"
+                                MinHeight="{StaticResource ControlCenter.Card.MinHeight}">
+                            <Grid RowSpacing="{StaticResource Space.Micro}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid ColumnSpacing="{StaticResource Space.Micro}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="{x:Bind NetworkState.Glyph, Mode=OneWay}"
+                                              FontSize="{StaticResource ControlCenter.Icon.Size}" VerticalAlignment="Center"
+                                              Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
+                                    <TextBlock Grid.Column="1" Text="Wi-Fi / Network" VerticalAlignment="Center"
+                                               Style="{StaticResource Type.ControlLabel}" Foreground="{StaticResource Text.Primary}"
+                                               TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                    <Button Grid.Column="2" Style="{StaticResource PrototypeMusicIconButton}"
+                                            Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Collapse.Size}"
+                                            UseSystemFocusVisuals="True" IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                            AutomationProperties.AutomationId="ControlCenterWifiSettings" AutomationProperties.Name="Open Wi-Fi and network settings"
+                                            ToolTipService.ToolTip="Wi-Fi settings" Click="OnControlCenterWifiSettingsClick">
+                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE713;" FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
+                                    </Button>
+                                </Grid>
+                                <Button Grid.Row="1" Style="{StaticResource PrototypeIconButton}"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
+                                        Padding="{StaticResource Taskbar.Battery.Padding}" UseSystemFocusVisuals="True"
+                                        IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                        AutomationProperties.AutomationId="ControlCenterWifiToggle"
+                                        AutomationProperties.Name="{x:Bind ControlCenterState.WifiAccessibleName, Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind NetworkState.TooltipText, Mode=OneWay}"
+                                        Click="OnControlCenterWifiClick">
+                                    <Grid ColumnSpacing="{StaticResource Space.Compact}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind ControlCenterState.WifiStatusText, Mode=OneWay}" VerticalAlignment="Center"
+                                                   Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Primary}"
+                                                   TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                        <TextBlock Grid.Column="1" Text="{x:Bind ControlCenterState.WifiActionLabel, Mode=OneWay}" VerticalAlignment="Center"
+                                                   Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Secondary}" />
+                                    </Grid>
+                                </Button>
+                            </Grid>
+                        </Border>
+                        <!-- Card (0,1): Bluetooth -->
+                        <Border Grid.Row="0" Grid.Column="1"
+                                Background="{StaticResource Surface.ElevatedFallback}"
+                                BorderBrush="{StaticResource Border.Subtle}"
+                                BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
+                                CornerRadius="{StaticResource Radius.Card}"
+                                Padding="{StaticResource ControlCenter.Card.Padding}"
+                                MinHeight="{StaticResource ControlCenter.Card.MinHeight}">
+                            <Grid RowSpacing="{StaticResource Space.Micro}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid ColumnSpacing="{StaticResource Space.Micro}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE702;"
+                                              FontSize="{StaticResource ControlCenter.Icon.Size}" VerticalAlignment="Center"
+                                              Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
+                                    <TextBlock Grid.Column="1" Text="Bluetooth" VerticalAlignment="Center"
+                                               Style="{StaticResource Type.ControlLabel}" Foreground="{StaticResource Text.Primary}"
+                                               TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                    <Button Grid.Column="2" Style="{StaticResource PrototypeMusicIconButton}"
+                                            Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Collapse.Size}"
+                                            UseSystemFocusVisuals="True" IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                            AutomationProperties.AutomationId="ControlCenterBluetoothSettings" AutomationProperties.Name="Open Bluetooth settings"
+                                            ToolTipService.ToolTip="Bluetooth settings" Click="OnControlCenterBluetoothSettingsClick">
+                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE713;" FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
+                                    </Button>
+                                </Grid>
+                                <Button Grid.Row="1" Style="{StaticResource PrototypeIconButton}"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
+                                        Padding="{StaticResource Taskbar.Battery.Padding}" UseSystemFocusVisuals="True"
+                                        IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                        AutomationProperties.AutomationId="ControlCenterBluetoothToggle"
+                                        AutomationProperties.Name="{x:Bind ControlCenterState.BluetoothAccessibleName, Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind ControlCenterState.BluetoothAccessibleName, Mode=OneWay}"
+                                        Click="OnControlCenterBluetoothClick">
+                                    <Grid ColumnSpacing="{StaticResource Space.Compact}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind ControlCenterState.BluetoothStatusText, Mode=OneWay}" VerticalAlignment="Center"
+                                                   Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Primary}"
+                                                   TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                        <TextBlock Grid.Column="1" Text="{x:Bind ControlCenterState.BluetoothActionLabel, Mode=OneWay}" VerticalAlignment="Center"
+                                                   Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Secondary}" />
+                                    </Grid>
+                                </Button>
+                            </Grid>
+                        </Border>
+                        <!-- Card (1,0): Display & Night light -->
+                        <Border Grid.Row="1" Grid.Column="0"
+                                Background="{StaticResource Surface.ElevatedFallback}"
+                                BorderBrush="{StaticResource Border.Subtle}"
+                                BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
+                                CornerRadius="{StaticResource Radius.Card}"
+                                Padding="{StaticResource ControlCenter.Card.Padding}"
+                                MinHeight="{StaticResource ControlCenter.Card.MinHeight}">
+                            <Grid RowSpacing="{StaticResource Space.Micro}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Micro}">
+                                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE7F4;"
+                                              FontSize="{StaticResource ControlCenter.Icon.Size}" VerticalAlignment="Center"
+                                              Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
+                                    <TextBlock Text="Display" VerticalAlignment="Center"
+                                               Style="{StaticResource Type.ControlLabel}" Foreground="{StaticResource Text.Primary}" />
+                                </StackPanel>
+                                <Grid Grid.Row="1" ColumnSpacing="{StaticResource Space.Micro}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Style="{StaticResource PrototypeIconButton}" HorizontalAlignment="Stretch"
+                                            MinHeight="{StaticResource ControlCenter.Action.MinHeight}" UseSystemFocusVisuals="True"
+                                            IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                            AutomationProperties.AutomationId="ControlCenterDisplaySettings" AutomationProperties.Name="Open Display settings"
+                                            ToolTipService.ToolTip="Display settings" Click="OnControlCenterDisplaySettingsClick">
+                                        <TextBlock Text="Display" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Primary}" />
+                                    </Button>
+                                    <Button Grid.Column="1" Style="{StaticResource PrototypeIconButton}" HorizontalAlignment="Stretch"
+                                            MinHeight="{StaticResource ControlCenter.Action.MinHeight}" UseSystemFocusVisuals="True"
+                                            IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                            AutomationProperties.AutomationId="ControlCenterNightLight" AutomationProperties.Name="Open Night light settings"
+                                            ToolTipService.ToolTip="Night light settings" Click="OnControlCenterNightLightClick">
+                                        <TextBlock Text="Night light" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Primary}" />
+                                    </Button>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <!-- Card (1,1): Power & Quick Settings -->
+                        <Border Grid.Row="1" Grid.Column="1"
+                                Background="{StaticResource Surface.ElevatedFallback}"
+                                BorderBrush="{StaticResource Border.Subtle}"
+                                BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
+                                CornerRadius="{StaticResource Radius.Card}"
+                                Padding="{StaticResource ControlCenter.Card.Padding}"
+                                MinHeight="{StaticResource ControlCenter.Card.MinHeight}">
+                            <Grid RowSpacing="{StaticResource Space.Micro}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid ColumnSpacing="{StaticResource Space.Micro}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE7E8;"
+                                              FontSize="{StaticResource ControlCenter.Icon.Size}" VerticalAlignment="Center"
+                                              Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
+                                    <TextBlock Grid.Column="1" Text="Power &amp; Shell" VerticalAlignment="Center"
+                                               Style="{StaticResource Type.ControlLabel}" Foreground="{StaticResource Text.Primary}"
+                                               TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource Space.Micro}"
+                                                Visibility="{x:Bind PowerState.HasBattery, Mode=OneWay}">
+                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="{x:Bind PowerState.Glyph, Mode=OneWay}"
+                                                  FontSize="{StaticResource Type.Caption.Size}" VerticalAlignment="Center"
+                                                  Foreground="{StaticResource Text.Secondary}" IsTextScaleFactorEnabled="False" />
+                                        <TextBlock Text="{x:Bind PowerState.PercentText, Mode=OneWay}" VerticalAlignment="Center"
+                                                   Style="{StaticResource Type.Caption}" Typography.NumeralAlignment="Tabular"
+                                                   Foreground="{StaticResource Text.Secondary}" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Grid.Row="1" ColumnSpacing="{StaticResource Space.Micro}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Style="{StaticResource PrototypeIconButton}" HorizontalAlignment="Stretch"
+                                            MinHeight="{StaticResource ControlCenter.Action.MinHeight}" UseSystemFocusVisuals="True"
+                                            IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                            AutomationProperties.AutomationId="ControlCenterPowerSettings" AutomationProperties.Name="Open Power and sleep settings"
+                                            ToolTipService.ToolTip="{x:Bind PowerState.TooltipText, Mode=OneWay}" Click="OnControlCenterPowerSettingsClick">
+                                        <TextBlock Text="Power" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Primary}" />
+                                    </Button>
+                                    <Button Grid.Column="1" Style="{StaticResource PrototypeIconButton}" HorizontalAlignment="Stretch"
+                                            MinHeight="{StaticResource ControlCenter.Action.MinHeight}" UseSystemFocusVisuals="True"
+                                            IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                            AutomationProperties.AutomationId="ControlCenterQuickSettings" AutomationProperties.Name="Open Windows Quick Settings (Windows+A)"
+                                            ToolTipService.ToolTip="Windows Quick Settings (Win+A)" Click="OnControlCenterQuickSettingsClick">
+                                        <TextBlock Text="Win+A" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Primary}" />
+                                    </Button>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                    <!-- Row 2: Conditional Display Brightness Slider (DDC/CI supported only) -->
+                    <Border Grid.Row="2"
+                            Visibility="{x:Bind ControlCenterState.HasBrightness, Mode=OneWay}"
+                            Background="{StaticResource Surface.ElevatedFallback}"
+                            BorderBrush="{StaticResource Border.Subtle}"
+                            BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
+                            CornerRadius="{StaticResource Radius.Card}"
+                            Padding="{StaticResource ControlCenter.Card.Padding}">
+                        <Grid ColumnSpacing="{StaticResource Space.Compact}" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE706;"
+                                      FontSize="{StaticResource ControlCenter.Icon.Size}" VerticalAlignment="Center"
+                                      Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
+                            <Slider x:Name="BrightnessSlider" Grid.Column="1"
+                                    Minimum="0" Maximum="100" StepFrequency="1" SmallChange="5" LargeChange="10"
+                                    HorizontalAlignment="Stretch" VerticalAlignment="Center" UseSystemFocusVisuals="True"
+                                    IsEnabled="{x:Bind ControlCenterState.HasBrightness, Mode=OneWay}"
+                                    Value="{x:Bind ControlCenterState.BrightnessPercent, Mode=OneWay}"
+                                    ValueChanged="OnBrightnessSliderValueChanged"
+                                    AutomationProperties.AutomationId="ControlCenterBrightnessSlider"
+                                    AutomationProperties.Name="{x:Bind ControlCenterState.BrightnessAccessibleName, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind ControlCenterState.BrightnessAccessibleName, Mode=OneWay}" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{x:Bind ControlCenterState.BrightnessText, Mode=OneWay}"
+                                       MinWidth="{StaticResource Taskbar.Volume.LabelMinWidth}"
+                                       VerticalAlignment="Center" TextAlignment="Right"
+                                       Style="{StaticResource Type.Caption}" Typography.NumeralAlignment="Tabular"
+                                       Foreground="{StaticResource Text.Secondary}"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                        </Grid>
+                    </Border>
+                    <!-- Row 3: Master Volume + Mute + Sound Settings -->
+                    <Border Grid.Row="3"
+                            Background="{StaticResource Surface.ElevatedFallback}"
+                            BorderBrush="{StaticResource Border.Subtle}"
+                            BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
+                            CornerRadius="{StaticResource Radius.Card}"
+                            Padding="{StaticResource ControlCenter.Card.Padding}">
+                        <Grid ColumnSpacing="{StaticResource Space.Compact}" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Button Style="{StaticResource PrototypeMusicIconButton}"
+                                    Width="{StaticResource Taskbar.Volume.MuteSize}" Height="{StaticResource Taskbar.Volume.MuteSize}"
+                                    UseSystemFocusVisuals="True" IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
+                                    AutomationProperties.AutomationId="ControlCenterVolumeMute"
+                                    AutomationProperties.Name="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
+                                    Click="OnVolumeMuteClick">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="{x:Bind AudioState.MuteGlyph, Mode=OneWay}"
+                                          FontSize="{StaticResource Taskbar.Volume.IconSize}" IsTextScaleFactorEnabled="False" />
+                            </Button>
+                            <Slider x:Name="ControlCenterVolumeSlider" Grid.Column="1"
+                                    Minimum="0" Maximum="100" StepFrequency="1" SmallChange="1" LargeChange="10"
+                                    HorizontalAlignment="Stretch" VerticalAlignment="Center" UseSystemFocusVisuals="True"
+                                    IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
+                                    Value="{x:Bind AudioState.VolumePercent, Mode=OneWay}"
+                                    ValueChanged="OnVolumeSliderValueChanged"
+                                    AutomationProperties.AutomationId="ControlCenterVolumeSlider"
+                                    AutomationProperties.Name="{x:Bind AudioState.AccessibleName, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind AudioState.AccessibleName, Mode=OneWay}" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{x:Bind AudioState.VolumeText, Mode=OneWay}"
+                                       MinWidth="{StaticResource Taskbar.Volume.LabelMinWidth}"
+                                       VerticalAlignment="Center" TextAlignment="Right"
+                                       Style="{StaticResource Type.Caption}" Typography.NumeralAlignment="Tabular"
+                                       Foreground="{StaticResource Text.Secondary}"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                            <Button Grid.Column="3" Style="{StaticResource PrototypeMusicIconButton}"
+                                    Width="{StaticResource Taskbar.Volume.MuteSize}" Height="{StaticResource Taskbar.Volume.MuteSize}"
+                                    UseSystemFocusVisuals="True" IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                    AutomationProperties.AutomationId="ControlCenterSoundSettings" AutomationProperties.Name="Open Sound settings"
+                                    ToolTipService.ToolTip="Sound settings" Click="OnControlCenterSoundSettingsClick">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE713;" FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
+                            </Button>
+                        </Grid>
+                    </Border>
+                    <!-- Row 4: Now Playing Quick Link -->
+                    <Button Grid.Row="4"
+                            Visibility="{x:Bind MusicState.HasSession, Mode=OneWay}"
+                            Style="{StaticResource PrototypeIconButton}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                            Padding="{StaticResource ControlCenter.Card.Padding}"
+                            UseSystemFocusVisuals="True"
+                            AutomationProperties.AutomationId="ControlCenterOpenMusic"
+                            AutomationProperties.Name="{x:Bind MusicState.TrackTitle, Mode=OneWay}"
+                            ToolTipService.ToolTip="Open Music Mode"
+                            Click="OnOpenMusicClick">
+                        <Grid ColumnSpacing="{StaticResource Space.Compact}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8D6;"
+                                      FontSize="{StaticResource ControlCenter.Icon.Size}" VerticalAlignment="Center"
+                                      Foreground="{StaticResource Music.Waveform.Fill}" IsTextScaleFactorEnabled="False" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind MusicState.TrackTitle, Mode=OneWay}"
+                                           Style="{StaticResource Type.ControlLabel}" Foreground="{StaticResource Text.Primary}"
+                                           TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                <TextBlock Text="{x:Bind MusicState.TrackArtist, Mode=OneWay}"
+                                           Visibility="{x:Bind MusicState.HasArtist, Mode=OneWay}"
+                                           Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Secondary}"
+                                           TextTrimming="CharacterEllipsis" MaxLines="1" />
+                            </StackPanel>
+                            <FontIcon Grid.Column="2" FontFamily="Segoe Fluent Icons" Glyph="&#xE76C;"
+                                      FontSize="{StaticResource Type.Caption.Size}" VerticalAlignment="Center"
+                                      Foreground="{StaticResource Text.Secondary}" IsTextScaleFactorEnabled="False" />
+                        </Grid>
+                    </Button>
+                    <!-- Row 5: Status / Feedback -->
+                    <TextBlock Grid.Row="5"
+                               Text="{x:Bind ControlCenterState.StatusText, Mode=OneWay}"
+                               Visibility="{x:Bind ControlCenterState.HasStatus, Mode=OneWay}"
+                               TextWrapping="Wrap" Style="{StaticResource Type.Caption}"
+                               Foreground="{StaticResource Text.Primary}"
+                               AutomationProperties.AutomationId="ControlCenterStatus"
+                               AutomationProperties.LiveSetting="Polite" />
+                </Grid>
             </ScrollViewer>
         </Grid>
     </Grid>
