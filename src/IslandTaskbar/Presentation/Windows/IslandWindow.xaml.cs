@@ -100,6 +100,9 @@ namespace IslandTaskbar.Presentation.Windows
         private long _surfaceProbeSequence;
         private HighContrastCoordinator? _appearanceCoordinator;
         private bool _useOpaqueAppearance;
+        private BitmapImage? _fallbackArtwork;
+        private string? _currentArtworkKey;
+        private long _artworkGeneration;
 
         internal event EventHandler<IslandSurfaceLayoutEventArgs>? SurfaceLayoutChanged;
         internal MusicPrototypeViewModel MusicState { get; }
@@ -149,19 +152,17 @@ namespace IslandTaskbar.Presentation.Windows
             _notchRadius = ((CornerRadius)resources["Radius.Notch"]).BottomLeft;
             _expandedRadius = ((CornerRadius)resources["Radius.Island"]).BottomLeft;
             _durationMilliseconds = (double)resources["Motion.Standard"];
-            ExpandedContent.Margin = new Thickness((double)resources["Space.Major"], 0,
-                (double)resources["Space.Major"], 0);
             // A glass-inspired highlight using existing palette tokens, without implying desktop blur.
             var glass = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
             glass.GradientStops.Add(new GradientStop { Offset = 0, Color = Windows.UI.Color.FromArgb(20, 255, 255, 255) });
             glass.GradientStops.Add(new GradientStop { Offset = 1, Color = Windows.UI.Color.FromArgb(5, 0, 0, 0) });
             IdleSurface.Background = glass;
             _rotationSeconds = (double)resources["Music.Artwork.RotationSeconds"];
-            var artwork = new BitmapImage(new Uri("ms-appx:///Assets/PrototypeAlbum.png"))
+            _fallbackArtwork = new BitmapImage(new Uri("ms-appx:///Assets/PrototypeAlbum.png"))
             {
                 DecodePixelWidth = (int)(double)resources["Music.Artwork.DecodeWidth"]
             };
-            AlbumDisc.Fill = new ImageBrush { ImageSource = artwork, Stretch = Stretch.UniformToFill };
+            AlbumDisc.Fill = new ImageBrush { ImageSource = _fallbackArtwork, Stretch = Stretch.UniformToFill };
             double center = (double)resources["Music.Ring.Size"] / 2;
             for (int line = 0; line < 24; line++)
             {
@@ -540,7 +541,63 @@ namespace IslandTaskbar.Presentation.Windows
         {
             if (_isClosed) return;
             IslandState.UpdateMedia(MusicState.SessionId, MusicState.IsPlaying, MusicState.HasSession, MusicState.IsSessionTransitioning);
+            _ = UpdateAlbumArtworkAsync();
             UpdateVisualTimer();
+        }
+
+        private async Task UpdateAlbumArtworkAsync()
+        {
+            if (_isClosed) return;
+            string? targetKey = MusicState.ThumbnailKey;
+            if (string.Equals(_currentArtworkKey, targetKey, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _currentArtworkKey = targetKey;
+            long generation = ++_artworkGeneration;
+            ReadOnlyMemory<byte> payload = MusicState.ThumbnailBytes;
+            if (payload.IsEmpty || string.IsNullOrEmpty(targetKey))
+            {
+                SetAlbumArtwork(_fallbackArtwork);
+                return;
+            }
+
+            try
+            {
+                var bitmap = new BitmapImage
+                {
+                    DecodePixelWidth = (int)(double)Application.Current.Resources["Music.Artwork.DecodeWidth"]
+                };
+                using var stream = new InMemoryRandomAccessStream();
+                await stream.WriteAsync(payload.ToArray().AsBuffer());
+                if (_isClosed || generation != _artworkGeneration) return;
+                stream.Seek(0);
+                await bitmap.SetSourceAsync(stream);
+                if (_isClosed || generation != _artworkGeneration) return;
+                SetAlbumArtwork(bitmap);
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Album artwork decode failed: {failure.GetType().Name}.");
+                if (!_isClosed && generation == _artworkGeneration)
+                {
+                    SetAlbumArtwork(_fallbackArtwork);
+                }
+            }
+        }
+
+        private void SetAlbumArtwork(ImageSource? source)
+        {
+            if (source is null) return;
+            if (AlbumDisc.Fill is ImageBrush brush)
+            {
+                brush.ImageSource = source;
+            }
+            else
+            {
+                AlbumDisc.Fill = new ImageBrush { ImageSource = source, Stretch = Stretch.UniformToFill };
+            }
         }
 
         private void OnIslandToggleClick(object sender, RoutedEventArgs e)
@@ -1146,6 +1203,8 @@ namespace IslandTaskbar.Presentation.Windows
                 _clockChanges = null;
             }
             Bindings.StopTracking();
+            ++_artworkGeneration;
+            _fallbackArtwork = null;
             MusicState.MediaStateChanged -= OnMediaStateChanged;
             MusicState.Dispose();
             IslandState.PropertyChanged -= OnModeChanged;

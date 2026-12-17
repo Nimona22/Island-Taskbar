@@ -38,8 +38,13 @@ namespace IslandTaskbar.ViewModels
         public bool CanTogglePlayback => !_busy && _snapshot.Session?.Supports(MediaCommand.TogglePlayback) == true;
         public bool CanPrevious => !_busy && _snapshot.Session?.CanPrevious == true;
         public bool CanNext => !_busy && _snapshot.Session?.CanNext == true;
+        public string TrackTitle => MediaTrackMetadata.ResolveDisplayTitle(_snapshot);
+        public string TrackArtist => MediaTrackMetadata.ResolveDisplayArtist(_snapshot);
+        public bool HasArtist => !string.IsNullOrEmpty(TrackArtist);
+        public ReadOnlyMemory<byte> ThumbnailBytes => HasSession ? (_snapshot.Session?.Metadata?.ThumbnailBytes ?? default) : default;
+        public string? ThumbnailKey => HasSession ? _snapshot.Session?.Metadata?.ThumbnailKey : null;
         public string StatusText => _commandStatus ?? _snapshot.UnavailableReason ??
-            (HasSession ? $"{_snapshot.Session!.State}; waveform is illustrative" :
+            (HasSession ? $"{_snapshot.Session!.State}; {TrackTitle}" :
                 IsSessionTransitioning ? "Waiting for media session" : "No active media session");
         public string PlayPauseName => IsPlaying ? "Pause media" : "Play media";
         public string PlayPauseGlyph => IsPlaying ? "\uE769" : "\uE768";
@@ -106,7 +111,8 @@ namespace IslandTaskbar.ViewModels
         private void NotifyState()
         {
             foreach (string property in new[] { nameof(IsPlaying), nameof(HasSession), nameof(IsSessionTransitioning), nameof(SessionId),
-                nameof(CanTogglePlayback), nameof(CanPrevious), nameof(CanNext), nameof(StatusText),
+                nameof(CanTogglePlayback), nameof(CanPrevious), nameof(CanNext), nameof(TrackTitle), nameof(TrackArtist),
+                nameof(HasArtist), nameof(ThumbnailBytes), nameof(ThumbnailKey), nameof(StatusText),
                 nameof(PlayPauseName), nameof(PlayPauseGlyph) })
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
         }

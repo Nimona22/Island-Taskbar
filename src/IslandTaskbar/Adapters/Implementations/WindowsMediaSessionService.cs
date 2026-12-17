@@ -1,20 +1,36 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.Media.Control;
+using Windows.Storage.Streams;
 using IslandTaskbar.Adapters.Interfaces;
 using IslandTaskbar.Models;
 
 namespace IslandTaskbar.Adapters.Implementations
 {
-    /// <summary>Event-driven GSMTC adapter. Does not request artwork or other media properties.</summary>
+    /// <summary>Event-driven GSMTC adapter with bounded, generation-guarded track metadata and artwork reads (US-022).</summary>
     internal sealed class WindowsMediaSessionService : IMediaSessionService
     {
-        private sealed record TrackedSession(string Id, GlobalSystemMediaTransportControlsSession Session);
+        private sealed class TrackedSession
+        {
+            internal string Id { get; }
+            internal GlobalSystemMediaTransportControlsSession Session { get; }
+            internal MediaTrackMetadata Metadata { get; set; } = MediaTrackMetadata.Empty;
+            internal long MetadataGeneration { get; set; }
+            internal bool Removed { get; set; }
+
+            internal TrackedSession(string id, GlobalSystemMediaTransportControlsSession session)
+            {
+                Id = id;
+                Session = session;
+            }
+        }
+        private const int MaxThumbnailBytes = 2 * 1024 * 1024;
         private readonly object _gate = new();
         private static readonly Guid IUnknownId = new("00000000-0000-0000-C000-000000000046");
         private const string CurrentSessionAlias = "$windows-current";
@@ -62,9 +78,21 @@ namespace IslandTaskbar.Adapters.Implementations
         private void OnCurrentSessionChanged(GlobalSystemMediaTransportControlsSessionManager sender, CurrentSessionChangedEventArgs args) => Refresh();
         private void OnPlaybackInfoChanged(GlobalSystemMediaTransportControlsSession sender, PlaybackInfoChangedEventArgs args) => Refresh();
         private void OnTimelinePropertiesChanged(GlobalSystemMediaTransportControlsSession sender, TimelinePropertiesChangedEventArgs args) => Refresh();
+        private void OnMediaPropertiesChanged(GlobalSystemMediaTransportControlsSession sender, MediaPropertiesChangedEventArgs args)
+        {
+            TrackedSession? target;
+            lock (_gate)
+            {
+                if (_disposed || _manager is null) return;
+                target = _tracked.FirstOrDefault(entry => SameSession(entry.Session, sender));
+            }
+            if (target is not null) RequestMetadataRefresh(target);
+            else Refresh();
+        }
 
         private void Refresh()
         {
+            var addedSessions = new List<TrackedSession>();
             lock (_gate)
             {
                 if (_disposed || _manager is null) return;
@@ -79,7 +107,9 @@ namespace IslandTaskbar.Adapters.Implementations
                     foreach (var session in available)
                     {
                         if (_tracked.Any(entry => SameSession(entry.Session, session))) continue;
-                        _tracked.Add(SubscribeSession(session));
+                        var added = SubscribeSession(session);
+                        _tracked.Add(added);
+                        addedSessions.Add(added);
                     }
                     var states = new List<MediaSessionState>();
                     foreach (var entry in _tracked)
@@ -131,13 +161,21 @@ namespace IslandTaskbar.Adapters.Implementations
                 }
             }
             SessionsChanged?.Invoke(this, EventArgs.Empty);
+            foreach (var added in addedSessions)
+            {
+                RequestMetadataRefresh(added);
+            }
         }
 
         private TrackedSession SubscribeSession(GlobalSystemMediaTransportControlsSession session)
         {
             session.PlaybackInfoChanged += OnPlaybackInfoChanged;
             var tracked = new TrackedSession((++_nextId).ToString(System.Globalization.CultureInfo.InvariantCulture), session);
-            try { session.TimelinePropertiesChanged += OnTimelinePropertiesChanged; }
+            try
+            {
+                session.TimelinePropertiesChanged += OnTimelinePropertiesChanged;
+                session.MediaPropertiesChanged += OnMediaPropertiesChanged;
+            }
             catch
             {
                 // Do not retain a partially subscribed session; a later refresh can retry it.
@@ -145,6 +183,94 @@ namespace IslandTaskbar.Adapters.Implementations
                 throw;
             }
             return tracked;
+        }
+
+        private void RequestMetadataRefresh(TrackedSession entry)
+        {
+            long generation;
+            lock (_gate)
+            {
+                if (_disposed || entry.Removed) return;
+                generation = ++entry.MetadataGeneration;
+            }
+            _ = FetchMetadataAsync(entry, generation);
+        }
+
+        private async Task FetchMetadataAsync(TrackedSession entry, long generation)
+        {
+            try
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                var properties = await entry.Session.TryGetMediaPropertiesAsync()
+                    .AsTask(timeout.Token).ConfigureAwait(false);
+                if (!IsCurrentGeneration(entry, generation)) return;
+
+                string? title = properties?.Title;
+                string? artist = properties?.Artist;
+                byte[]? thumbnailBytes = null;
+
+                if (properties?.Thumbnail is { } thumbnailRef)
+                {
+                    try
+                    {
+                        using var stream = await thumbnailRef.OpenReadAsync()
+                            .AsTask(timeout.Token).ConfigureAwait(false);
+                        if (!IsCurrentGeneration(entry, generation)) return;
+                        thumbnailBytes = await ReadBoundedThumbnailAsync(stream, timeout.Token).ConfigureAwait(false);
+                    }
+                    catch (Exception failure) when (IsMediaOrCancellationFailure(failure))
+                    {
+                        ReportFailure("Read GSMTC track thumbnail", failure);
+                    }
+                }
+
+                if (!IsCurrentGeneration(entry, generation)) return;
+                var metadata = MediaTrackMetadata.Create(title, artist, thumbnailBytes);
+                bool updated = false;
+                lock (_gate)
+                {
+                    if (_disposed || entry.Removed || entry.MetadataGeneration != generation) return;
+                    if (!Equals(entry.Metadata, metadata))
+                    {
+                        entry.Metadata = metadata;
+                        _sessions = _sessions
+                            .Select(state => state.Id == entry.Id ? state with { Metadata = metadata } : state)
+                            .ToArray();
+                        updated = true;
+                    }
+                }
+                if (updated) SessionsChanged?.Invoke(this, EventArgs.Empty);
+            }
+            catch (Exception failure) when (IsMediaOrCancellationFailure(failure))
+            {
+                ReportFailure("Read GSMTC media properties", failure);
+            }
+        }
+
+        private bool IsCurrentGeneration(TrackedSession entry, long generation)
+        {
+            lock (_gate)
+            {
+                return !_disposed && !entry.Removed && entry.MetadataGeneration == generation;
+            }
+        }
+
+        private static async Task<byte[]?> ReadBoundedThumbnailAsync(IRandomAccessStreamWithContentType stream, CancellationToken token)
+        {
+            if (stream.Size == 0 || stream.Size > MaxThumbnailBytes) return null;
+            using var netStream = stream.AsStreamForRead();
+            using var memory = new MemoryStream((int)Math.Min(stream.Size, MaxThumbnailBytes));
+            byte[] buffer = new byte[16 * 1024];
+            int total = 0;
+            while (true)
+            {
+                int read = await netStream.ReadAsync(buffer, token).ConfigureAwait(false);
+                if (read <= 0) break;
+                total += read;
+                if (total > MaxThumbnailBytes) return null;
+                memory.Write(buffer, 0, read);
+            }
+            return memory.Length > 0 ? memory.ToArray() : null;
         }
 
         private static bool SameSession(GlobalSystemMediaTransportControlsSession left,
@@ -184,7 +310,7 @@ namespace IslandTaskbar.Adapters.Implementations
             }
             return new MediaSessionState(entry.Id, entry.Session.SourceAppUserModelId, state,
                 controls.IsPlayEnabled, controls.IsPauseEnabled, controls.IsPlayPauseToggleEnabled,
-                controls.IsPreviousEnabled, controls.IsNextEnabled);
+                controls.IsPreviousEnabled, controls.IsNextEnabled, entry.Metadata);
         }
 
         public async Task<MediaCommandResult> ExecuteAsync(string id, MediaCommand command, CancellationToken cancellationToken)
@@ -242,15 +368,21 @@ namespace IslandTaskbar.Adapters.Implementations
 
         private static bool IsMediaFailure(Exception failure) => failure is COMException
             or UnauthorizedAccessException or InvalidOperationException;
+        private static bool IsMediaOrCancellationFailure(Exception failure) =>
+            IsMediaFailure(failure) || failure is OperationCanceledException;
         private static void ReportFailure(string operation, Exception failure) =>
             Debug.WriteLine($"{operation}: {failure.GetType().Name} (0x{failure.HResult:X8}).");
 
         private void Unsubscribe(TrackedSession entry)
         {
+            entry.Removed = true;
+            entry.MetadataGeneration++;
             try { entry.Session.PlaybackInfoChanged -= OnPlaybackInfoChanged; }
             catch (Exception failure) when (IsMediaFailure(failure)) { ReportFailure("Unsubscribe GSMTC session", failure); }
             try { entry.Session.TimelinePropertiesChanged -= OnTimelinePropertiesChanged; }
             catch (Exception failure) when (IsMediaFailure(failure)) { ReportFailure("Unsubscribe GSMTC timeline", failure); }
+            try { entry.Session.MediaPropertiesChanged -= OnMediaPropertiesChanged; }
+            catch (Exception failure) when (IsMediaFailure(failure)) { ReportFailure("Unsubscribe GSMTC media properties", failure); }
         }
 
         public void Dispose()

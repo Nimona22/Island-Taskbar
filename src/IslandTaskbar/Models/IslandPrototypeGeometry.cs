@@ -7,8 +7,8 @@ namespace IslandTaskbar.Models
     {
         internal const double NotchWidth = 88;
         internal const double NotchHeight = 26;
-        internal const double ExpandedWidth = 320;
-        internal const double ExpandedHeight = 68;
+        internal const double ExpandedWidth = 380;
+        internal const double ExpandedHeight = 72;
         internal const double ShoulderInset = 12;
         internal const double TaskbarWidth = 420;
         // Phase 5.1 host accommodates multi-row Taskbar Mode; native regions still exclude all margins.

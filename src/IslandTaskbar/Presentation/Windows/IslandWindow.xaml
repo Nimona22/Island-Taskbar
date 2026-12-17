@@ -81,38 +81,65 @@
             <Path x:Name="MusicSurfaceRim" Stroke="{StaticResource Music.Border}"
                   StrokeThickness="1" IsHitTestVisible="False" Visibility="Collapsed" />
 
-            <Grid x:Name="ExpandedContent" ColumnSpacing="{StaticResource Space.Compact}"
+            <Grid x:Name="ExpandedContent" Margin="{StaticResource Music.Content.Margin}"
+                  ColumnSpacing="{StaticResource Space.Compact}"
                   VerticalAlignment="Center" Opacity="0" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Grid Width="{StaticResource Music.Ring.Size}" Height="{StaticResource Music.Ring.Size}"
+                <Grid Grid.Column="0" Width="{StaticResource Music.Ring.Size}" Height="{StaticResource Music.Ring.Size}"
                       IsHitTestVisible="False">
                     <Canvas x:Name="IllustrativeRing" Width="{StaticResource Music.Ring.Size}"
                             Height="{StaticResource Music.Ring.Size}" RenderTransformOrigin="0.5,0.5" />
                     <Ellipse x:Name="AlbumDisc" Width="{StaticResource Music.Artwork.Size}"
                              Height="{StaticResource Music.Artwork.Size}"
+                             AutomationProperties.AutomationId="AlbumDisc"
+                             AutomationProperties.Name="Album artwork"
                              Stroke="{StaticResource Music.Border}" StrokeThickness="1"
                              RenderTransformOrigin="0.5,0.5" />
                 </Grid>
-                <Grid Grid.Column="1" Width="{StaticResource Music.Waveform.Width}"
+                <StackPanel Grid.Column="1" VerticalAlignment="Center"
+                            Spacing="{StaticResource Music.Metadata.Spacing}">
+                    <TextBlock x:Name="TrackTitleText"
+                               Text="{x:Bind MusicState.TrackTitle, Mode=OneWay}"
+                               MaxLines="1" TextTrimming="CharacterEllipsis"
+                               Style="{StaticResource Type.ControlLabel}"
+                               Foreground="{StaticResource Music.Text.Primary}"
+                               AutomationProperties.AutomationId="MusicTrackTitle"
+                               AutomationProperties.Name="{x:Bind MusicState.TrackTitle, Mode=OneWay}"
+                               ToolTipService.ToolTip="{x:Bind MusicState.TrackTitle, Mode=OneWay}" />
+                    <TextBlock x:Name="TrackArtistText"
+                               Text="{x:Bind MusicState.TrackArtist, Mode=OneWay}"
+                               Visibility="{x:Bind MusicState.HasArtist, Mode=OneWay}"
+                               MaxLines="1" TextTrimming="CharacterEllipsis"
+                               Style="{StaticResource Type.Caption}"
+                               Foreground="{StaticResource Music.Text.Secondary}"
+                               AutomationProperties.AutomationId="MusicTrackArtist"
+                               AutomationProperties.Name="{x:Bind MusicState.TrackArtist, Mode=OneWay}"
+                               ToolTipService.ToolTip="{x:Bind MusicState.TrackArtist, Mode=OneWay}" />
+                </StackPanel>
+                <Grid Grid.Column="2" Width="{StaticResource Music.Waveform.Width}"
                       Height="{StaticResource Music.Ring.Size}">
                     <StackPanel x:Name="IllustrativeWaveform" Orientation="Horizontal"
                                 Spacing="{StaticResource Music.Waveform.BarGap}"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Height="{StaticResource Music.Waveform.Height}" IsHitTestVisible="False" />
-                    <TextBlock x:Name="MusicStatus" Text="Demo"
+                                Height="{StaticResource Music.Waveform.Height}"
+                                AutomationProperties.AutomationId="IllustrativeWaveform"
+                                IsHitTestVisible="False" />
+                    <TextBlock x:Name="MusicStatus" Text=""
                                AutomationProperties.AutomationId="MusicPrototypeStatus"
                                AutomationProperties.Name="{x:Bind MusicState.StatusText, Mode=OneWay}"
-                               ToolTipService.ToolTip="Illustrative waveform and artwork; live media controls"
+                               ToolTipService.ToolTip="{x:Bind MusicState.StatusText, Mode=OneWay}"
                                Style="{StaticResource Type.Caption}"
                                Foreground="{StaticResource Music.Text.Secondary}"
-                               HorizontalAlignment="Center" VerticalAlignment="Bottom" />
+                               HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
+                               IsHitTestVisible="False" />
                 </Grid>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
                             Spacing="{StaticResource Space.Micro}">
                     <Button x:Name="PreviousButton" Style="{StaticResource PrototypeMusicIconButton}"
                             Width="{StaticResource Music.Control.Size}" Height="{StaticResource Music.Control.Height}"
@@ -146,7 +173,7 @@
                                   FontSize="{StaticResource Music.Control.IconSize}" />
                     </Button>
                 </StackPanel>
-                <Button x:Name="CollapseButton" Grid.Column="3" Style="{StaticResource PrototypeMusicIconButton}"
+                <Button x:Name="CollapseButton" Grid.Column="4" Style="{StaticResource PrototypeMusicIconButton}"
                         Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Collapse.Size}"
                         VerticalAlignment="Center" Foreground="{StaticResource Music.Text.Secondary}"
                         AutomationProperties.AutomationId="IslandPrototypeCollapse"

@@ -85,6 +85,7 @@ internal static class TaskbarViewModelChecks
         await CheckInitializeAfterDisposalDoesNotStartServicesAsync(check);
         await CheckCancellationCallbackFailureIsPreservedAsync(check);
         await CheckCancellationCallbackOperationCanceledIsPreservedAsync(check);
+        await CheckMultipleCancellationCallbackFailuresArePreservedAsync(check);
         await CheckUnrelatedCanceledTokenAfterLinkedCancelIsFailureAsync(check);
         await CheckRequestedCallerCancellationRemainsExpectedAsync(check);
         await CheckMultipleInitFailuresRemainObservableAsync(check);
@@ -720,6 +721,62 @@ internal static class TaskbarViewModelChecks
         check(order.SequenceEqual(new[] { "applications", "pins", "windows" }) &&
             applications.DisposeCalls == 1 && pins.DisposeCalls == 1 && windowSystem.DisposeCalls == 1,
             "cancellation callback OCE does not prevent ordered exactly-once service cleanup");
+    }
+
+    private static async Task CheckMultipleCancellationCallbackFailuresArePreservedAsync(Action<bool, string> check)
+    {
+        var order = new List<string>();
+        var windowsEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var callbackFailureOne = new ApplicationException("first cancellation callback failed");
+        var callbackFailureTwo = new InvalidOperationException("second cancellation callback failed");
+        var syncFailure = new InvalidOperationException("synchronous pins initialization throw");
+
+        var windowSystem = new FakeWindowSystem(order)
+        {
+            EnumerateHandler = async token =>
+            {
+                token.Register(() => throw callbackFailureOne);
+                token.Register(() => throw callbackFailureTwo);
+                windowsEntered.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return Array.Empty<RunningWindow>();
+            }
+        };
+        var pins = new FakePinManagerService(order)
+        {
+            InitializeHandler = token =>
+            {
+                if (!windowsEntered.Task.Wait(BoundedWait)) throw new TimeoutException("Window enumeration did not start.");
+                token.ThrowIfCancellationRequested();
+                throw syncFailure;
+            }
+        };
+        var applications = new FakeApplicationLauncherService(order);
+        var vm = new TaskbarViewModel(new WindowManagerService(windowSystem), pins, applications, new DispatcherQueue());
+
+        Task initTask = vm.InitializeAsync(CancellationToken.None);
+        await windowsEntered.Task.WaitAsync(BoundedWait);
+        Exception? initObserved = null;
+        try { await initTask.WaitAsync(BoundedWait); }
+        catch (Exception ex) { initObserved = ex; }
+
+        Exception? disposeObserved = null;
+        try { await vm.DisposeAsync().AsTask().WaitAsync(BoundedWait); }
+        catch (Exception ex) { disposeObserved = ex; }
+
+        bool AllPreserved(Exception? failure)
+        {
+            IReadOnlyCollection<Exception> inner = failure is AggregateException aggregate
+                ? aggregate.Flatten().InnerExceptions
+                : failure is null ? Array.Empty<Exception>() : new[] { failure };
+            return inner.Contains(syncFailure) && inner.Contains(callbackFailureOne) && inner.Contains(callbackFailureTwo);
+        }
+
+        check(AllPreserved(initObserved) && AllPreserved(disposeObserved),
+            "multiple cancellation callback exceptions are all preserved alongside the original initialization failure");
+        check(order.SequenceEqual(new[] { "applications", "pins", "windows" }) &&
+            applications.DisposeCalls == 1 && pins.DisposeCalls == 1 && windowSystem.DisposeCalls == 1,
+            "multiple cancellation callback failures do not prevent ordered exactly-once service cleanup");
     }
 
     private static async Task CheckUnrelatedCanceledTokenAfterLinkedCancelIsFailureAsync(Action<bool, string> check)
