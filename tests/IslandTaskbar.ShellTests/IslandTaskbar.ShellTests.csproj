@@ -13,6 +13,7 @@
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IHighContrastSource.cs" Link="IHighContrastSource.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IIslandAppearance.cs" Link="IIslandAppearance.cs" />
     <None Include="../../src/IslandTaskbar/Styles/Tokens.xaml" Link="DisplayTokens.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/IslandTaskbar/Presentation/Windows/IslandWindow.xaml" Link="IslandWindow.xaml" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../src/IslandTaskbar/Services/DisplayRefreshCoordinator.cs" Link="DisplayRefreshCoordinator.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IShellLifecycleSource.cs" Link="IShellLifecycleSource.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/ShellLifecycleCoordinator.cs" Link="ShellLifecycleCoordinator.cs" />

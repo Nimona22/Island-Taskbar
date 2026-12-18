@@ -106,6 +106,27 @@ static class HighContrastChecks
         check(TokenColor("Surface.ControlHover") == "#303039" && TokenColor("Music.Control.Hover") == "#24B37D59",
             "normal-mode interaction token colors are unchanged");
 
+        var windowDocument = System.Xml.Linq.XDocument.Load(Path.Combine(AppContext.BaseDirectory, "IslandWindow.xaml"));
+        var hcAdjustments = windowDocument.Descendants()
+            .Where(element => element.Attributes().Any(attribute => attribute.Name.LocalName == "HighContrastAdjustment"))
+            .ToList();
+        var interactionWash = windowDocument.Descendants()
+            .FirstOrDefault(element => element.Attributes().Any(attribute => attribute.Name.LocalName == "Name" && attribute.Value == "InteractionWash"));
+        check(interactionWash != null &&
+            interactionWash.Attributes().FirstOrDefault(attribute => attribute.Name.LocalName == "HighContrastAdjustment")?.Value == "None",
+            "InteractionWash explicitly opts out of automatic High Contrast adjustment");
+        check(hcAdjustments.Count == 1 && ReferenceEquals(hcAdjustments[0], interactionWash),
+            "HighContrastAdjustment is applied only to the InteractionWash Border");
+        string? StateWashOpacity(string stateName) => windowDocument.Descendants()
+            .FirstOrDefault(element => element.Name.LocalName == "VisualState" &&
+                element.Attributes().Any(attribute => attribute.Name.LocalName == "Name" && attribute.Value == stateName))?
+            .Descendants()
+            .FirstOrDefault(element => element.Name.LocalName == "Setter" &&
+                element.Attributes().Any(attribute => attribute.Name.LocalName == "Target" && attribute.Value == "InteractionWash.Opacity"))?
+            .Attributes().FirstOrDefault(attribute => attribute.Name.LocalName == "Value")?.Value;
+        check(StateWashOpacity("PointerOver") == "0.35" && StateWashOpacity("Pressed") == "0.65",
+            "PointerOver and Pressed InteractionWash opacity setters retain 0.35 and 0.65");
+
         var latestSource = new Source();
         var latestAppearance = new Appearance();
         var concurrentQueue = new System.Collections.Concurrent.ConcurrentQueue<Action>();

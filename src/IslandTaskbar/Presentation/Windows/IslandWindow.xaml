@@ -44,7 +44,8 @@
                                 </VisualStateManager.VisualStateGroups>
                                 <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" />
                                 <Border x:Name="InteractionWash" Background="{TemplateBinding Tag}"
-                                        CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
+                                        CornerRadius="{TemplateBinding CornerRadius}" Opacity="0"
+                                        HighContrastAdjustment="None" />
                                 <ContentPresenter x:Name="ContentHost" Content="{TemplateBinding Content}"
                                                   HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                   VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
