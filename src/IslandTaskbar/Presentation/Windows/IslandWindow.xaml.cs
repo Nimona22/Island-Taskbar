@@ -25,12 +25,9 @@ using Windows.UI.ViewManagement;
 using Windows.System;
 using IslandTaskbar.Models;
 using IslandTaskbar.Adapters.Interfaces;
-using IslandTaskbar.Adapters.Implementations;
 using IslandTaskbar.Services;
 using IslandTaskbar.ViewModels;
 using IslandTaskbar.Presentation.Backdrops;
-using Windows.Win32;
-using Windows.Win32.Foundation;
 using WinRT.Interop;
 
 namespace IslandTaskbar.Presentation.Windows
@@ -87,6 +84,7 @@ namespace IslandTaskbar.Presentation.Windows
         private bool _allowClose;
         private bool _closing;
         private readonly Func<Task> _prepareShutdownAsync;
+        private readonly IPointerInputProbe _pointerInputProbe;
         private bool _measuringTaskbar;
         private bool _taskbarMeasureDirty = true;
         private readonly Dictionary<ListView, (TextBlock Title, FrameworkElement? Sample)> _rowMeasurementProbes = new();
@@ -142,9 +140,12 @@ namespace IslandTaskbar.Presentation.Windows
             NetworkStatusViewModel networkState, PowerStatusViewModel powerState, NotificationViewModel notificationState,
             TrayViewModel trayState, SettingsViewModel settingsState, ControlCenterViewModel controlCenterState,
             SystemActivityViewModel systemActivityState, StatusHudViewModel statusHudState,
-            Func<Task> prepareShutdownAsync)
+            Func<Task> prepareShutdownAsync, IPointerInputProbe pointerInputProbe,
+            Func<nint, IHighContrastSource> createHighContrastSource,
+            Func<nint, IIslandBackdropEffects> createBackdropEffects)
         {
             _prepareShutdownAsync = prepareShutdownAsync;
+            _pointerInputProbe = pointerInputProbe;
             MusicState = musicState;
             TaskbarState = taskbarState;
             IslandState = islandState;
@@ -254,9 +255,9 @@ namespace IslandTaskbar.Presentation.Windows
             PinnedAppsListView.ContainerContentChanging += OnContainerContentChanging;
             RunningWindowsListView.ContainerContentChanging += OnContainerContentChanging;
             ApplyProgress(0);
-            var contrastSource = new WindowsHighContrastSource(_windowHandle);
+            var contrastSource = createHighContrastSource(_windowHandle);
             var appearance = new IslandAppearance(this, IdleSurface, contrastSource,
-                new WindowsIslandBackdropEffects(_windowHandle),
+                createBackdropEffects(_windowHandle),
                 callback =>
                 {
                     if (!DispatcherQueue.TryEnqueue(() => callback()))
@@ -469,18 +470,25 @@ namespace IslandTaskbar.Presentation.Windows
         private async void OnClockCalendarClick(object sender, RoutedEventArgs e)
         {
             if (_closing || _isClosed || IslandState.Mode != IslandMode.Taskbar) return;
-            bool accepted = await NotificationState.OpenCalendarAndNotificationsAsync();
-            if (_closing || _isClosed) return;
-            if (accepted)
+            try
             {
-                // Windows owns focus, placement and Escape dismissal after the Win+N handoff.
-                _yieldingToShell = true;
-                try { IslandState.Collapse(); }
-                finally { _yieldingToShell = false; }
+                bool accepted = await NotificationState.OpenCalendarAndNotificationsAsync();
+                if (_closing || _isClosed) return;
+                if (accepted)
+                {
+                    // Windows owns focus, placement and Escape dismissal after the Win+N handoff.
+                    _yieldingToShell = true;
+                    try { IslandState.Collapse(); }
+                    finally { _yieldingToShell = false; }
+                }
+                else if (IslandState.Mode == IslandMode.Taskbar && !NotificationState.IsBusy)
+                {
+                    TaskbarClock.Focus(FocusState.Keyboard);
+                }
             }
-            else if (IslandState.Mode == IslandMode.Taskbar && !NotificationState.IsBusy)
+            catch (Exception failure)
             {
-                TaskbarClock.Focus(FocusState.Keyboard);
+                Debug.WriteLine($"Clock calendar click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
             }
         }
 
@@ -1010,81 +1018,130 @@ namespace IslandTaskbar.Presentation.Windows
         private async void OnStartupToggleToggled(object sender, RoutedEventArgs e)
         {
             if (sender is not ToggleSwitch toggle) return;
-            toggle.IsEnabled = false;
-            await SettingsState.SetLaunchOnLoginAsync(toggle.IsOn);
-            toggle.IsOn = SettingsState.LaunchOnLogin;
-            toggle.IsEnabled = SettingsState.CanChangeStartup;
-            if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+            try
+            {
+                toggle.IsEnabled = false;
+                await SettingsState.SetLaunchOnLoginAsync(toggle.IsOn);
+                toggle.IsOn = SettingsState.LaunchOnLogin;
+                toggle.IsEnabled = SettingsState.CanChangeStartup;
+                if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Startup toggle failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
         }
 
         private async void OnWaveformToggleToggled(object sender, RoutedEventArgs e)
         {
             if (sender is not ToggleSwitch toggle) return;
-            toggle.IsEnabled = false;
-            await SettingsState.SetAudioReactiveWaveformAsync(toggle.IsOn);
-            toggle.IsOn = SettingsState.AudioReactiveWaveform;
-            toggle.IsEnabled = SettingsState.CanChangeWaveform;
-            MusicState.SetVisualizerEnabled(SettingsState.AudioReactiveWaveform);
-            UpdateVisualTimer();
-            if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+            try
+            {
+                toggle.IsEnabled = false;
+                await SettingsState.SetAudioReactiveWaveformAsync(toggle.IsOn);
+                toggle.IsOn = SettingsState.AudioReactiveWaveform;
+                toggle.IsEnabled = SettingsState.CanChangeWaveform;
+                MusicState.SetVisualizerEnabled(SettingsState.AudioReactiveWaveform);
+                UpdateVisualTimer();
+                if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Waveform toggle failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
         }
 
         private async void OnStatusPopupsToggleToggled(object sender, RoutedEventArgs e)
         {
             if (sender is not ToggleSwitch toggle) return;
-            toggle.IsEnabled = false;
-            await SettingsState.SetStatusPopupsAsync(toggle.IsOn);
-            toggle.IsOn = SettingsState.StatusPopups;
-            toggle.IsEnabled = SettingsState.CanChangeStatusPopups;
-            StatusHudState.SetEnabled(SettingsState.StatusPopups);
-            if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+            try
+            {
+                toggle.IsEnabled = false;
+                await SettingsState.SetStatusPopupsAsync(toggle.IsOn);
+                toggle.IsOn = SettingsState.StatusPopups;
+                toggle.IsEnabled = SettingsState.CanChangeStatusPopups;
+                StatusHudState.SetEnabled(SettingsState.StatusPopups);
+                if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Status popups toggle failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
         }
 
         private async void OnAccentThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (sender is not ComboBox combo || combo.SelectedItem is not ComboBoxItem { Tag: AccentTheme theme }) return;
-            combo.IsEnabled = false;
-            await SettingsState.SetAccentThemeAsync(theme);
-            combo.IsEnabled = SettingsState.CanChangeCustomization;
-            ApplyCustomization(new CustomizationSettings(SettingsState.AccentTheme, SettingsState.TaskbarWidth, SettingsState.AutoDismissDelayMs));
-            if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+            try
+            {
+                combo.IsEnabled = false;
+                await SettingsState.SetAccentThemeAsync(theme);
+                combo.IsEnabled = SettingsState.CanChangeCustomization;
+                ApplyCustomization(new CustomizationSettings(SettingsState.AccentTheme, SettingsState.TaskbarWidth, SettingsState.AutoDismissDelayMs));
+                if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Accent theme selection failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
         }
 
         private async void OnTaskbarWidthSelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (sender is not ComboBox combo || combo.SelectedItem is not ComboBoxItem { Tag: TaskbarWidthMode widthMode }) return;
-            combo.IsEnabled = false;
-            await SettingsState.SetTaskbarWidthAsync(widthMode);
-            combo.IsEnabled = SettingsState.CanChangeCustomization;
-            ApplyCustomization(new CustomizationSettings(SettingsState.AccentTheme, SettingsState.TaskbarWidth, SettingsState.AutoDismissDelayMs));
-            if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+            try
+            {
+                combo.IsEnabled = false;
+                await SettingsState.SetTaskbarWidthAsync(widthMode);
+                combo.IsEnabled = SettingsState.CanChangeCustomization;
+                ApplyCustomization(new CustomizationSettings(SettingsState.AccentTheme, SettingsState.TaskbarWidth, SettingsState.AutoDismissDelayMs));
+                if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Taskbar width selection failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
         }
 
         private async void OnAutoDismissDelaySelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (sender is not ComboBox combo || combo.SelectedItem is not ComboBoxItem { Tag: int delayMs }) return;
-            combo.IsEnabled = false;
-            await SettingsState.SetAutoDismissDelayMsAsync(delayMs);
-            combo.IsEnabled = SettingsState.CanChangeCustomization;
-            ApplyCustomization(new CustomizationSettings(SettingsState.AccentTheme, SettingsState.TaskbarWidth, SettingsState.AutoDismissDelayMs));
-            if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+            try
+            {
+                combo.IsEnabled = false;
+                await SettingsState.SetAutoDismissDelayMsAsync(delayMs);
+                combo.IsEnabled = SettingsState.CanChangeCustomization;
+                ApplyCustomization(new CustomizationSettings(SettingsState.AccentTheme, SettingsState.TaskbarWidth, SettingsState.AutoDismissDelayMs));
+                if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Auto-dismiss delay selection failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
         }
 
         private async void OnMusicWaveformFlyoutToggleClick(object sender, RoutedEventArgs e)
         {
             if (_closing || _isClosed) return;
-            bool nextEnabled = !MusicState.IsVisualizerEnabled;
-            await SettingsState.InitializeAsync();
-            if (SettingsState.CanChangeWaveform)
+            try
             {
-                await SettingsState.SetAudioReactiveWaveformAsync(nextEnabled);
-                MusicState.SetVisualizerEnabled(SettingsState.AudioReactiveWaveform);
+                bool nextEnabled = !MusicState.IsVisualizerEnabled;
+                await SettingsState.InitializeAsync();
+                if (SettingsState.CanChangeWaveform)
+                {
+                    await SettingsState.SetAudioReactiveWaveformAsync(nextEnabled);
+                    MusicState.SetVisualizerEnabled(SettingsState.AudioReactiveWaveform);
+                }
+                else
+                {
+                    MusicState.SetVisualizerEnabled(nextEnabled);
+                }
+                UpdateVisualTimer();
             }
-            else
+            catch (Exception failure)
             {
-                MusicState.SetVisualizerEnabled(nextEnabled);
+                Debug.WriteLine($"Music waveform flyout toggle failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
             }
-            UpdateVisualTimer();
         }
 
         private void OnSettingsExitClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
@@ -1094,8 +1151,16 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void OnSettingsExitRequested(object? sender, EventArgs e) => _settingsExitRequested = true;
 
-        private async void OnStartClick(object sender, RoutedEventArgs e) => await OpenShellAsync(ShellExperience.Start);
-        private async void OnSearchClick(object sender, RoutedEventArgs e) => await OpenShellAsync(ShellExperience.Search);
+        private async void OnStartClick(object sender, RoutedEventArgs e)
+        {
+            try { await OpenShellAsync(ShellExperience.Start); }
+            catch (Exception failure) { Debug.WriteLine($"Start click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
+        }
+        private async void OnSearchClick(object sender, RoutedEventArgs e)
+        {
+            try { await OpenShellAsync(ShellExperience.Search); }
+            catch (Exception failure) { Debug.WriteLine($"Search click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
+        }
 
         private async Task OpenShellAsync(ShellExperience experience)
         {
@@ -1150,50 +1215,58 @@ namespace IslandTaskbar.Presentation.Windows
 
         private async void OnControlCenterWifiClick(object sender, RoutedEventArgs e)
         {
-            if (!_closing && !_isClosed)
-                await ControlCenterState.ToggleWifiOrOpenSettingsAsync(CancellationToken.None);
+            if (_closing || _isClosed) return;
+            try { await ControlCenterState.ToggleWifiOrOpenSettingsAsync(CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Control Center Wi-Fi click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
         }
 
         private async void OnControlCenterWifiSettingsClick(object sender, RoutedEventArgs e)
         {
-            if (!_closing && !_isClosed)
-                await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.WifiSettings, CancellationToken.None);
+            if (_closing || _isClosed) return;
+            try { await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.WifiSettings, CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Control Center Wi-Fi settings click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
         }
 
         private async void OnControlCenterBluetoothClick(object sender, RoutedEventArgs e)
         {
-            if (!_closing && !_isClosed)
-                await ControlCenterState.ToggleBluetoothOrOpenSettingsAsync(CancellationToken.None);
+            if (_closing || _isClosed) return;
+            try { await ControlCenterState.ToggleBluetoothOrOpenSettingsAsync(CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Control Center Bluetooth click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
         }
 
         private async void OnControlCenterBluetoothSettingsClick(object sender, RoutedEventArgs e)
         {
-            if (!_closing && !_isClosed)
-                await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.BluetoothSettings, CancellationToken.None);
+            if (_closing || _isClosed) return;
+            try { await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.BluetoothSettings, CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Control Center Bluetooth settings click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
         }
 
         private async void OnControlCenterDisplaySettingsClick(object sender, RoutedEventArgs e)
         {
-            if (!_closing && !_isClosed)
-                await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.DisplaySettings, CancellationToken.None);
+            if (_closing || _isClosed) return;
+            try { await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.DisplaySettings, CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Control Center display settings click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
         }
 
         private async void OnControlCenterNightLightClick(object sender, RoutedEventArgs e)
         {
-            if (!_closing && !_isClosed)
-                await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.NightLightSettings, CancellationToken.None);
+            if (_closing || _isClosed) return;
+            try { await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.NightLightSettings, CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Control Center night light click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
         }
 
         private async void OnControlCenterPowerSettingsClick(object sender, RoutedEventArgs e)
         {
-            if (!_closing && !_isClosed)
-                await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.PowerSettings, CancellationToken.None);
+            if (_closing || _isClosed) return;
+            try { await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.PowerSettings, CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Control Center power settings click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
         }
 
         private async void OnControlCenterSoundSettingsClick(object sender, RoutedEventArgs e)
         {
-            if (!_closing && !_isClosed)
-                await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.SoundSettings, CancellationToken.None);
+            if (_closing || _isClosed) return;
+            try { await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.SoundSettings, CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Control Center sound settings click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
         }
 
         private void OnBrightnessSliderValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
@@ -1204,13 +1277,20 @@ namespace IslandTaskbar.Presentation.Windows
         private async void OnControlCenterQuickSettingsClick(object sender, RoutedEventArgs e)
         {
             if (_closing || _isClosed || IslandState.Mode != IslandMode.ControlCenter) return;
-            bool accepted = await ControlCenterState.OpenQuickSettingsAsync(CancellationToken.None);
-            if (_closing || _isClosed) return;
-            if (accepted)
+            try
             {
-                _yieldingToShell = true;
-                try { IslandState.Collapse(); }
-                finally { _yieldingToShell = false; }
+                bool accepted = await ControlCenterState.OpenQuickSettingsAsync(CancellationToken.None);
+                if (_closing || _isClosed) return;
+                if (accepted)
+                {
+                    _yieldingToShell = true;
+                    try { IslandState.Collapse(); }
+                    finally { _yieldingToShell = false; }
+                }
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Control Center quick settings click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
             }
         }
         private void OnContextFlyoutOpening(object? sender, object e)
@@ -1226,16 +1306,23 @@ namespace IslandTaskbar.Presentation.Windows
 
         private async void OnWindowFlyoutOpening(object? sender, object e)
         {
-            OnContextFlyoutOpening(sender, e);
-            if (sender is MenuFlyout flyout && flyout.Items[0] is MenuFlyoutItem { Tag: RunningWindowItemViewModel window } action)
+            try
             {
-                action.IsEnabled = false;
-                action.Text = "Checking application…";
-                action.Visibility = Visibility.Visible;
-                bool canPin = await TaskbarState.CanPinWindowAsync(window);
-                if (_isClosed || _closing) return;
-                action.IsEnabled = canPin;
-                action.Text = canPin ? "Pin application" : "Pinning unavailable for this window";
+                OnContextFlyoutOpening(sender, e);
+                if (sender is MenuFlyout flyout && flyout.Items[0] is MenuFlyoutItem { Tag: RunningWindowItemViewModel window } action)
+                {
+                    action.IsEnabled = false;
+                    action.Text = "Checking application…";
+                    action.Visibility = Visibility.Visible;
+                    bool canPin = await TaskbarState.CanPinWindowAsync(window);
+                    if (_isClosed || _closing) return;
+                    action.IsEnabled = canPin;
+                    action.Text = canPin ? "Pin application" : "Pinning unavailable for this window";
+                }
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Window flyout opening failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
             }
         }
 
@@ -1380,17 +1467,20 @@ namespace IslandTaskbar.Presentation.Windows
 
         private async void OnPlayPauseClick(object sender, RoutedEventArgs e)
         {
-            await MusicState.ExecuteAsync(MediaCommand.TogglePlayback, CancellationToken.None);
+            try { await MusicState.ExecuteAsync(MediaCommand.TogglePlayback, CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Play/pause click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
         }
 
         private async void OnPreviousClick(object sender, RoutedEventArgs e)
         {
-            await MusicState.ExecuteAsync(MediaCommand.Previous, CancellationToken.None);
+            try { await MusicState.ExecuteAsync(MediaCommand.Previous, CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Previous click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
         }
 
         private async void OnNextClick(object sender, RoutedEventArgs e)
         {
-            await MusicState.ExecuteAsync(MediaCommand.Next, CancellationToken.None);
+            try { await MusicState.ExecuteAsync(MediaCommand.Next, CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Next click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
         }
 
         private void PrepareMusicMotion()
@@ -1817,47 +1907,104 @@ namespace IslandTaskbar.Presentation.Windows
 
         private async void OnRunningWindowClick(object sender, RoutedEventArgs e)
         {
-            if (sender is FrameworkElement { DataContext: RunningWindowItemViewModel entry })
+            try
             {
-                bool switched = await TaskbarState.ActivateAsync(entry, CancellationToken.None);
-                if (switched && !_isClosed && IslandState.Mode == IslandMode.Taskbar)
+                if (sender is FrameworkElement { DataContext: RunningWindowItemViewModel entry })
                 {
-                    IslandState.Collapse();
+                    bool switched = await TaskbarState.ActivateAsync(entry, CancellationToken.None);
+                    if (switched && !_isClosed && IslandState.Mode == IslandMode.Taskbar)
+                    {
+                        IslandState.Collapse();
+                    }
                 }
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Running window click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
             }
         }
 
         private async void OnPinnedAppClick(object sender, RoutedEventArgs e)
         {
-            if (sender is FrameworkElement { DataContext: PinnedAppItemViewModel pin })
-                await TaskbarState.LaunchAsync(pin);
+            try
+            {
+                if (sender is FrameworkElement { DataContext: PinnedAppItemViewModel pin })
+                    await TaskbarState.LaunchAsync(pin);
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Pinned app click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
         }
 
-        private async void OnAddApplicationClick(object sender, RoutedEventArgs e) => await TaskbarState.AddApplicationAsync();
-        private async void OnReloadPinsClick(object sender, RoutedEventArgs e) => await TaskbarState.ReloadPinsAsync();
+        private async void OnAddApplicationClick(object sender, RoutedEventArgs e)
+        {
+            try { await TaskbarState.AddApplicationAsync(); }
+            catch (Exception failure) { Debug.WriteLine($"Add application click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
+        }
+        private async void OnReloadPinsClick(object sender, RoutedEventArgs e)
+        {
+            try { await TaskbarState.ReloadPinsAsync(); }
+            catch (Exception failure) { Debug.WriteLine($"Reload pins click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
+        }
         private async void OnUnpinClick(object sender, RoutedEventArgs e)
         {
-            if (sender is FrameworkElement { Tag: PinnedAppItemViewModel pin })
+            try
             {
-                await TaskbarState.UnpinAsync(pin);
-                if (!_isClosed && !_closing) AddApplicationButton.Focus(FocusState.Keyboard);
+                if (sender is FrameworkElement { Tag: PinnedAppItemViewModel pin })
+                {
+                    await TaskbarState.UnpinAsync(pin);
+                    if (!_isClosed && !_closing) AddApplicationButton.Focus(FocusState.Keyboard);
+                }
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Unpin click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
             }
         }
         private async void OnMoveEarlierClick(object sender, RoutedEventArgs e)
         {
-            if (sender is FrameworkElement { Tag: PinnedAppItemViewModel pin }) { await TaskbarState.MoveAsync(pin, -1); FocusPin(pin); }
+            try
+            {
+                if (sender is FrameworkElement { Tag: PinnedAppItemViewModel pin }) { await TaskbarState.MoveAsync(pin, -1); FocusPin(pin); }
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Move earlier click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
         }
         private async void OnMoveLaterClick(object sender, RoutedEventArgs e)
         {
-            if (sender is FrameworkElement { Tag: PinnedAppItemViewModel pin }) { await TaskbarState.MoveAsync(pin, 1); FocusPin(pin); }
+            try
+            {
+                if (sender is FrameworkElement { Tag: PinnedAppItemViewModel pin }) { await TaskbarState.MoveAsync(pin, 1); FocusPin(pin); }
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Move later click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
         }
         private async void OnRetryAvailabilityClick(object sender, RoutedEventArgs e)
         {
-            if (sender is FrameworkElement { Tag: PinnedAppItemViewModel pin }) await TaskbarState.RetryAvailabilityAsync(pin);
+            try
+            {
+                if (sender is FrameworkElement { Tag: PinnedAppItemViewModel pin }) await TaskbarState.RetryAvailabilityAsync(pin);
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Retry availability click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
         }
         private async void OnPinWindowClick(object sender, RoutedEventArgs e)
         {
-            if (sender is FrameworkElement { Tag: RunningWindowItemViewModel window }) await TaskbarState.PinWindowAsync(window);
+            try
+            {
+                if (sender is FrameworkElement { Tag: RunningWindowItemViewModel window }) await TaskbarState.PinWindowAsync(window);
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Pin window click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
         }
 
         private void OnRunningWindowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -2115,9 +2262,7 @@ namespace IslandTaskbar.Presentation.Windows
                 _outsideClickTimer.Stop();
                 return;
             }
-            bool isDown = (PInvoke.GetAsyncKeyState(0x01) & 0x8000) != 0
-                || (PInvoke.GetAsyncKeyState(0x02) & 0x8000) != 0
-                || (PInvoke.GetAsyncKeyState(0x04) & 0x8000) != 0;
+            bool isDown = _pointerInputProbe.IsAnyMouseButtonDown();
             bool newPress = isDown && !_wasMouseDown;
             _wasMouseDown = isDown;
 
@@ -2127,11 +2272,10 @@ namespace IslandTaskbar.Presentation.Windows
             // countdown from the inside/outside transitions.
             bool nowInside = _isPointerInside;
             if (_windowHandle != 0 && _lastLayout is not null
-                && PInvoke.GetCursorPos(out var pt)
-                && PInvoke.ScreenToClient((HWND)_windowHandle, ref pt))
+                && _pointerInputProbe.TryGetClientCursorPosition(_windowHandle, out int clientX, out int clientY))
             {
-                double x = pt.X / _lastLayout.RasterizationScale;
-                double y = pt.Y / _lastLayout.RasterizationScale;
+                double x = clientX / _lastLayout.RasterizationScale;
+                double y = clientY / _lastLayout.RasterizationScale;
                 nowInside = _lastLayout.Outline is { Count: >= 3 } outline
                     ? IslandSurfaceOutline.Contains(outline, x - _lastLayout.Left, y - _lastLayout.Top)
                     : _lastLayout.Outline is null

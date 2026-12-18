@@ -74,7 +74,7 @@ namespace IslandTaskbar.Adapters.Implementations
             }
             catch (Exception error)
             {
-                Debug.WriteLine($"Windows display notification failed: {error}");
+                Debug.WriteLine($"Windows display notification failed: {error.GetType().Name} (0x{error.HResult:X8}).");
             }
             return PInvoke.DefSubclassProc(window, message, wParam, lParam);
         }

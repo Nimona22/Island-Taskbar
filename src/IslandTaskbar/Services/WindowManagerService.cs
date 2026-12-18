@@ -124,7 +124,7 @@ namespace IslandTaskbar.Services
 
         private void ReportFailure(Exception failure)
         {
-            Debug.WriteLine($"Window discovery failed: {failure.Message}");
+            Debug.WriteLine($"Window discovery failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
             lock (_gate)
             {
                 if (_disposed) return;

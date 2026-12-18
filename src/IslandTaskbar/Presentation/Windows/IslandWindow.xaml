@@ -150,7 +150,8 @@
                             IsEnabled="{x:Bind MusicState.CanPrevious, Mode=OneWay}"
                             ToolTipService.ToolTip="Previous track" Click="OnPreviousClick">
                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE892;"
-                                  FontSize="{StaticResource Music.Control.IconSize}" />
+                                  FontSize="{StaticResource Music.Control.IconSize}"
+                                  IsTextScaleFactorEnabled="False" />
                     </Button>
                     <Button x:Name="PlayPauseButton" Style="{StaticResource PrototypeMusicIconButton}"
                             Width="{StaticResource Music.Play.Size}" Height="{StaticResource Music.Play.Size}"
@@ -161,7 +162,8 @@
                             AutomationProperties.HelpText="{x:Bind MusicState.StatusText, Mode=OneWay}"
                             ToolTipService.ToolTip="{x:Bind MusicState.PlayPauseName, Mode=OneWay}" Click="OnPlayPauseClick">
                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="{x:Bind MusicState.PlayPauseGlyph, Mode=OneWay}"
-                                  FontSize="{StaticResource Music.Control.IconSize}" />
+                                  FontSize="{StaticResource Music.Control.IconSize}"
+                                  IsTextScaleFactorEnabled="False" />
                     </Button>
                     <Button x:Name="NextButton" Style="{StaticResource PrototypeMusicIconButton}"
                             Width="{StaticResource Music.Control.Size}" Height="{StaticResource Music.Control.Height}"
@@ -171,7 +173,8 @@
                             IsEnabled="{x:Bind MusicState.CanNext, Mode=OneWay}"
                             ToolTipService.ToolTip="Next track" Click="OnNextClick">
                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE893;"
-                                  FontSize="{StaticResource Music.Control.IconSize}" />
+                                  FontSize="{StaticResource Music.Control.IconSize}"
+                                  IsTextScaleFactorEnabled="False" />
                     </Button>
                 </StackPanel>
                 <Button x:Name="CollapseButton" Grid.Column="4" Style="{StaticResource PrototypeMusicIconButton}"
@@ -191,7 +194,8 @@
                         </MenuFlyout>
                     </Button.ContextFlyout>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE70E;"
-                              FontSize="{StaticResource Type.Caption.Size}" />
+                              FontSize="{StaticResource Type.Caption.Size}"
+                              IsTextScaleFactorEnabled="False" />
                 </Button>
             </Grid>
             <!-- US-026: temporary top-edge status HUD. Never a panel mode; no outside-click blocker. -->

@@ -181,7 +181,10 @@ namespace IslandTaskbar
                         if (!dispatcher.TryEnqueue(() => callback()))
                             Debug.WriteLine("Status HUD refresh rejected by the shutting-down UI dispatcher.");
                     }),
-                RestoreNativeTaskbarAsync);
+                RestoreNativeTaskbarAsync,
+                new Win32PointerInputProbe(),
+                handle => new WindowsHighContrastSource(handle),
+                handle => new WindowsIslandBackdropEffects(handle));
             _mainWindow.Closed += OnMainWindowClosed;
             _mainWindow.SurfaceLayoutChanged += OnSurfaceLayoutChanged;
 

@@ -30,10 +30,12 @@
                            AutomationProperties.LiveSetting="Polite" />
             </Border>
             <Button x:Name="ContinueButton" Click="OnContinue" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    UseSystemFocusVisuals="True"
                     AutomationProperties.AutomationId="FirstRunContinueButton" AutomationProperties.Name="Start IslandTaskbar">
                 <TextBlock Text="Start IslandTaskbar" TextWrapping="Wrap" />
             </Button>
             <Button x:Name="CancelButton" Click="OnCancel" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    UseSystemFocusVisuals="True"
                     AutomationProperties.AutomationId="FirstRunCancelButton" AutomationProperties.Name="Cancel">
                 <TextBlock Text="Cancel" TextWrapping="Wrap" />
             </Button>

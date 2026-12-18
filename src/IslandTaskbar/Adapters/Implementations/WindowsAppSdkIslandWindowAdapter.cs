@@ -74,7 +74,7 @@ namespace IslandTaskbar.Adapters.Implementations
                 new WindowsIslandBackdropEffects(_windowHandle).SetEnabled(
                     _enableBackdropEffects && !new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast);
             }
-            catch (Exception error) { Debug.WriteLine($"Initial frame backdrop configuration failed: {error}"); }
+            catch (Exception error) { Debug.WriteLine($"Initial frame backdrop configuration failed: {error.GetType().Name} (0x{error.HResult:X8})."); }
 
             if (UpdateWindowStyle(hwnd, WINDOW_LONG_PTR_INDEX.GWL_STYLE, 0, (nint)WINDOW_STYLE.WS_DLGFRAME))
             {

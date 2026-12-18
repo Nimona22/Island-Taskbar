@@ -65,7 +65,7 @@ namespace IslandTaskbar.Services
             catch (Exception error)
             {
                 channel.Release();
-                Debug.WriteLine($"{kind} dispatch failed: {error}");
+                Debug.WriteLine($"{kind} dispatch failed: {error.GetType().Name} (0x{error.HResult:X8}).");
                 return;
             }
 
