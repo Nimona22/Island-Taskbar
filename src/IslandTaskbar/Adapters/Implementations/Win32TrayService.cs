@@ -36,21 +36,6 @@ namespace IslandTaskbar.Adapters.Implementations
         private Thread? _worker;
         private int _disposed;
 
-        internal bool IsWorkerStarted
-        {
-            get { lock (_workerGate) return _worker is not null; }
-        }
-
-        internal int WorkerThreadId
-        {
-            get { lock (_workerGate) return _worker?.ManagedThreadId ?? 0; }
-        }
-
-        internal ApartmentState WorkerApartmentState
-        {
-            get { lock (_workerGate) return _worker?.GetApartmentState() ?? ApartmentState.Unknown; }
-        }
-
         public Task<TraySnapshot> RefreshAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();

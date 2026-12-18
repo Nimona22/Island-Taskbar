@@ -191,7 +191,7 @@ internal static class TrayChecks
                 "unopened tray view model does not start adapter refreshes");
         }
         check(unopenedAdapter.RefreshCalls == 0 && unopenedAdapter.Disposed,
-            "unopened tray adapter disposes cleanly without starting its MTA UIA worker");
+            "unopened tray adapter disposes cleanly with zero refreshes");
     }
 
     private sealed class FakeTrayService : ITrayService
