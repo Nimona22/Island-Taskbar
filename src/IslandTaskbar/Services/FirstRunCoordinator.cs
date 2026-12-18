@@ -32,7 +32,7 @@ internal sealed class FirstRunCoordinator
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or SecurityException or JsonException or InvalidDataException)
             {
                 // Consent applies to this launch even if storage/revision checks prevent remembering it.
-                Debug.WriteLine($"First-run acknowledgement could not be saved; it will be requested again: {error}");
+                Debug.WriteLine($"First-run acknowledgement could not be saved; it will be requested again: {error.GetType().Name} (0x{error.HResult:X8}).");
             }
         }
         return true;

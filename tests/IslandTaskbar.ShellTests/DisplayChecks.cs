@@ -73,42 +73,53 @@ static class DisplayChecks
                 $"{scale * 100}% actual icon and interaction tokens retain usable physical extents");
         }
 
-        // Measured caption cases representing 100%, 150%, and 200% text scaling.
+        // Pure-function checks using synthetic caption-height cases (not actual Windows measurements).
+        double minItemHeight = Token("Taskbar.Item.Height");
+        double dominatedRow = TaskbarRowSizing.GetRowHeight(new[] { 40.0, 38.0 }, minItemHeight);
+        check(minItemHeight == 46.0 && dominatedRow == 46.0,
+            "synthetic caption-height case {40,38} is dominated by Taskbar.Item.Height minimum 46");
+
         var textScaleCases = new[]
         {
-            (Label: "100%", Measured: new[] { 56.0, 62.0, 58.0 }, ExpectedRow: 62.0, Budget: 220.0),
-            (Label: "150%", Measured: new[] { 68.0, 92.0, 74.0 }, ExpectedRow: 92.0, Budget: 220.0),
-            (Label: "200%", Measured: new[] { 80.0, 118.0, 96.0 }, ExpectedRow: 118.0, Budget: 260.0),
+            (Label: "100%", Heights: new[] { 56.0, 62.0, 58.0 }, ExpectedRow: 62.0, Budget: 220.0),
+            (Label: "150%", Heights: new[] { 68.0, 92.0, 74.0 }, ExpectedRow: 92.0, Budget: 220.0),
+            (Label: "200%", Heights: new[] { 80.0, 118.0, 96.0 }, ExpectedRow: 118.0, Budget: 260.0),
         };
-        double minItemHeight = Token("Taskbar.Item.Height");
         foreach (var tc in textScaleCases)
         {
-            double cellHeight = TaskbarRowSizing.GetRowHeight(tc.Measured, minItemHeight);
-            check(cellHeight == tc.ExpectedRow && cellHeight == tc.Measured.Max(),
-                $"{tc.Label} text scaling tallest item sets uniform ItemsWrapGrid cell height");
+            double cellHeight = TaskbarRowSizing.GetRowHeight(tc.Heights, minItemHeight);
+            check(cellHeight == tc.ExpectedRow && cellHeight == tc.Heights.Max(),
+                $"{tc.Label} synthetic caption-height tallest item sets uniform ItemsWrapGrid cell height");
+            double expectedPins = cellHeight;
+            double expectedWindows = Math.Min(cellHeight * 3, tc.Budget - cellHeight);
             var vpFit = TaskbarRowSizing.GetViewportHeights(cellHeight, cellHeight * 3, cellHeight, cellHeight, tc.Budget);
-            check(vpFit.Pins >= 0 && vpFit.Windows >= 0 && vpFit.Pins + vpFit.Windows <= tc.Budget,
-                $"{tc.Label} text scaling viewport heights stay non-negative and within budget");
+            check(vpFit.Pins == expectedPins && vpFit.Windows == expectedWindows
+                && vpFit.Pins > 0 && vpFit.Windows >= 0 && vpFit.Pins + vpFit.Windows <= tc.Budget,
+                $"{tc.Label} synthetic caption-height viewport matches exact fit (pins=1 cell, windows=min(3 cells, remaining))");
             var vpTight = TaskbarRowSizing.GetViewportHeights(cellHeight * 2, cellHeight * 2, cellHeight, cellHeight, cellHeight * 1.5);
-            check(vpTight.Pins >= 0 && vpTight.Windows >= 0 && vpTight.Pins == cellHeight && vpTight.Windows == cellHeight,
-                $"{tc.Label} text scaling tight viewport retains non-negative minimum rows for outer scroller (D-013)");
+            check(vpTight.Pins == cellHeight && vpTight.Windows == cellHeight && vpTight.Pins > 0 && vpTight.Windows > 0,
+                $"{tc.Label} synthetic caption-height tight viewport retains exact minimum rows for outer scroller (D-013)");
         }
 
+        // XAML structural checks only (not desktop integration tests).
         var windowDoc = System.Xml.Linq.XDocument.Load(Path.Combine(AppContext.BaseDirectory, "IslandWindow.xaml"));
         System.Xml.Linq.XElement? Named(string xName) => windowDoc.Descendants()
             .FirstOrDefault(el => el.Attributes().Any(a => a.Name.LocalName == "Name" && a.Value == xName));
         foreach (string buttonName in new[] { "PreviousButton", "PlayPauseButton", "NextButton", "CollapseButton" })
         {
-            var fontIcon = Named(buttonName)?.Descendants().FirstOrDefault(el => el.Name.LocalName == "FontIcon");
-            check(fontIcon?.Attributes().FirstOrDefault(a => a.Name.LocalName == "IsTextScaleFactorEnabled")?.Value == "False",
-                $"{buttonName} FontIcon sets IsTextScaleFactorEnabled=False");
+            var fontIcons = Named(buttonName)?.Descendants()
+                .Where(el => el.Name.LocalName == "FontIcon")
+                .ToList();
+            check(fontIcons is { Count: > 0 } &&
+                fontIcons.All(icon => icon.Attributes().FirstOrDefault(a => a.Name.LocalName == "IsTextScaleFactorEnabled")?.Value == "False"),
+                $"{buttonName} descendant FontIcons all set IsTextScaleFactorEnabled=False (XAML structural check)");
         }
         foreach (string textName in new[] { "TrackTitleText", "TrackArtistText", "MusicStatus" })
         {
             var textEl = Named(textName);
             check(textEl != null &&
                 textEl.Attributes().FirstOrDefault(a => a.Name.LocalName == "IsTextScaleFactorEnabled")?.Value != "False",
-                $"{textName} remains scalable with Windows text scaling");
+                $"{textName} remains scalable with Windows text scaling (XAML structural check)");
         }
 
         var source = new Source();

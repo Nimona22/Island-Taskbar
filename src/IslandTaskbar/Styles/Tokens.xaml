@@ -124,4 +124,46 @@
     <CornerRadius x:Key="Radius.Notch">0,0,12,12</CornerRadius>
     <CornerRadius x:Key="Radius.Island">0,0,24,24</CornerRadius>
 
+    <!-- US-029: FirstRun welcome walkthrough, DIP; colors reuse named surface/text/accent tokens. -->
+    <Thickness x:Key="FirstRun.Page.Padding">24</Thickness>
+    <Thickness x:Key="FirstRun.Card.Padding">14</Thickness>
+    <x:Double x:Key="FirstRun.Preview.MinHeight">132</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Notch.Width">104</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Notch.Height">10</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Panel.Width">228</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Tile.Size">28</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Tile.MarkSize">10</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Tile.Gap">8</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Pill.Width">40</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Pill.Height">6</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Disc.Size">36</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Line.Height">4</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Line.ShortWidth">64</x:Double>
+    <x:Double x:Key="FirstRun.Preview.WaveBar.Width">4</x:Double>
+    <x:Double x:Key="FirstRun.Preview.WaveBar.Short">8</x:Double>
+    <x:Double x:Key="FirstRun.Preview.WaveBar.Medium">16</x:Double>
+    <x:Double x:Key="FirstRun.Preview.WaveBar.Tall">26</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Toggle.Width">30</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Toggle.Height">16</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Toggle.KnobSize">10</x:Double>
+    <Thickness x:Key="FirstRun.Preview.Toggle.KnobMargin">2,0,2,0</Thickness>
+    <Thickness x:Key="FirstRun.Preview.Chip.Padding">8,4,8,4</Thickness>
+    <Thickness x:Key="FirstRun.Preview.StatusPill.Padding">8,5,8,5</Thickness>
+    <x:Double x:Key="FirstRun.Preview.Meter.Width">44</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Meter.Height">4</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Meter.FillWidth">26</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Meter.FillWidthShort">14</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Meter.FillWidthLong">36</x:Double>
+    <x:Double x:Key="FirstRun.Preview.Bullet.Size">8</x:Double>
+    <Thickness x:Key="FirstRun.Preview.Bullet.Margin">0,6,0,0</Thickness>
+    <Thickness x:Key="FirstRun.Button.Padding">12,6,12,6</Thickness>
+    <x:Double x:Key="FirstRun.Button.MaxWidth">176</x:Double>
+    <x:Double x:Key="FirstRun.StepDot.Size">8</x:Double>
+    <x:Double x:Key="FirstRun.StepDot.ActiveSize">12</x:Double>
+    <x:Double x:Key="FirstRun.StepDot.ButtonSize">28</x:Double>
+    <x:Double x:Key="FirstRun.StepDot.Gap">4</x:Double>
+    <Thickness x:Key="FirstRun.StepDot.Padding">0</Thickness>
+    <Thickness x:Key="FirstRun.StepDot.BorderThickness">1</Thickness>
+    <Thickness x:Key="FirstRun.StepDot.ActiveBorderThickness">2</Thickness>
+
 </ResourceDictionary>
