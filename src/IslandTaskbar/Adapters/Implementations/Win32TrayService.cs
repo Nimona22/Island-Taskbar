@@ -31,19 +31,24 @@ namespace IslandTaskbar.Adapters.Implementations
         private const string NotifyIconSettingsSubKey = @"Control Panel\NotifyIconSettings";
         private const int MaxWalkDepth = 12;
 
-        private readonly BlockingCollection<Action<nint>> _queue = new();
-        private readonly Thread _worker;
+        private readonly object _workerGate = new();
+        private BlockingCollection<Action<nint>>? _queue;
+        private Thread? _worker;
         private int _disposed;
 
-        public Win32TrayService()
+        internal bool IsWorkerStarted
         {
-            _worker = new Thread(RunWorker)
-            {
-                Name = "IslandTaskbar.TrayUiaWorker",
-                IsBackground = true
-            };
-            _worker.SetApartmentState(ApartmentState.MTA);
-            _worker.Start();
+            get { lock (_workerGate) return _worker is not null; }
+        }
+
+        internal int WorkerThreadId
+        {
+            get { lock (_workerGate) return _worker?.ManagedThreadId ?? 0; }
+        }
+
+        internal ApartmentState WorkerApartmentState
+        {
+            get { lock (_workerGate) return _worker?.GetApartmentState() ?? ApartmentState.Unknown; }
         }
 
         public Task<TraySnapshot> RefreshAsync(CancellationToken cancellationToken)
@@ -96,41 +101,68 @@ namespace IslandTaskbar.Adapters.Implementations
 
             try
             {
-                _queue.Add(uiaPtr =>
+                lock (_workerGate)
                 {
-                    try
+                    if (Volatile.Read(ref _disposed) != 0)
+                        throw new ObjectDisposedException(nameof(Win32TrayService));
+                    BlockingCollection<Action<nint>> queue = EnsureWorkerLocked();
+                    queue.Add(uiaPtr =>
                     {
-                        if (cancellationToken.IsCancellationRequested || Volatile.Read(ref _disposed) != 0)
+                        try
+                        {
+                            if (cancellationToken.IsCancellationRequested || Volatile.Read(ref _disposed) != 0)
+                            {
+                                completion.TrySetCanceled(cancellationToken);
+                                return;
+                            }
+                            completion.TrySetResult(work(uiaPtr));
+                        }
+                        catch (OperationCanceledException)
                         {
                             completion.TrySetCanceled(cancellationToken);
-                            return;
                         }
-                        completion.TrySetResult(work(uiaPtr));
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        completion.TrySetCanceled(cancellationToken);
-                    }
-                    catch (Exception failure)
-                    {
-                        completion.TrySetException(failure);
-                    }
-                    finally
-                    {
-                        registration.Dispose();
-                    }
-                });
+                        catch (Exception failure)
+                        {
+                            completion.TrySetException(failure);
+                        }
+                        finally
+                        {
+                            registration.Dispose();
+                        }
+                    });
+                }
             }
             catch (InvalidOperationException)
             {
                 registration.Dispose();
                 throw new ObjectDisposedException(nameof(Win32TrayService));
             }
+            catch
+            {
+                registration.Dispose();
+                throw;
+            }
 
             return completion.Task;
         }
 
-        private void RunWorker()
+        private BlockingCollection<Action<nint>> EnsureWorkerLocked()
+        {
+            if (_queue is not null) return _queue;
+            var queue = new BlockingCollection<Action<nint>>();
+            var worker = new Thread(() => RunWorker(queue))
+            {
+                Name = "IslandTaskbar.TrayUiaWorker",
+                IsBackground = true
+            };
+            worker.SetApartmentState(ApartmentState.MTA);
+            worker.Start();
+            _queue = queue;
+            _worker = worker;
+            return queue;
+        }
+
+        private void RunWorker(BlockingCollection<Action<nint>> queue)
         {
             bool comInitialized = PInvoke.CoInitializeEx(null, COINIT.COINIT_MULTITHREADED).Succeeded;
             IUIAutomation* uia = null;
@@ -156,7 +188,7 @@ namespace IslandTaskbar.Adapters.Implementations
             try
             {
                 nint uiaPtr = (nint)uia;
-                foreach (Action<nint> work in _queue.GetConsumingEnumerable())
+                foreach (Action<nint> work in queue.GetConsumingEnumerable())
                 {
                     work(uiaPtr);
                 }
@@ -543,10 +575,23 @@ namespace IslandTaskbar.Adapters.Implementations
         public void Dispose()
         {
             if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-            _queue.CompleteAdding();
-            if (Thread.CurrentThread != _worker && _worker.IsAlive)
-                _worker.Join(TimeSpan.FromMilliseconds(1500));
-            _queue.Dispose();
+            BlockingCollection<Action<nint>>? queue;
+            Thread? worker;
+            lock (_workerGate)
+            {
+                queue = _queue;
+                worker = _worker;
+                if (queue is not null) queue.CompleteAdding();
+            }
+            if (queue is null) return;
+            if (worker is not null && Thread.CurrentThread != worker && worker.IsAlive)
+                worker.Join(TimeSpan.FromMilliseconds(1500));
+            queue.Dispose();
+            lock (_workerGate)
+            {
+                if (ReferenceEquals(_queue, queue)) _queue = null;
+                if (ReferenceEquals(_worker, worker)) _worker = null;
+            }
         }
     }
 }

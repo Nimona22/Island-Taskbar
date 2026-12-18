@@ -35,22 +35,24 @@ namespace IslandTaskbar.Adapters.Implementations
         private Radio? _bluetoothRadio;
         private RadioAccessStatus _radioAccess = RadioAccessStatus.Unspecified;
         private int _quickSettingsInFlight;
+        private int _refreshCallCount;
         private bool _disposed;
 
         internal WinRTControlCenterService(Func<nint> owner)
         {
             ArgumentNullException.ThrowIfNull(owner);
             _owner = owner;
-            _ = RefreshStartupAsync();
         }
 
         public ControlCenterSnapshot Current { get { lock (_stateGate) return _current; } }
+        internal int RefreshCallCount => Volatile.Read(ref _refreshCallCount);
         public event EventHandler? Changed;
 
         public async Task RefreshAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (Volatile.Read(ref _disposed)) return;
+            Interlocked.Increment(ref _refreshCallCount);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, cancellationToken);
             try
             {
@@ -158,21 +160,6 @@ namespace IslandTaskbar.Adapters.Implementations
             finally
             {
                 Volatile.Write(ref _quickSettingsInFlight, 0);
-            }
-        }
-
-        private async Task RefreshStartupAsync()
-        {
-            try
-            {
-                await RefreshAsync(_lifetime.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-            }
-            catch (Exception failure)
-            {
-                Debug.WriteLine($"Control Center initial probe failed: {failure.GetType().Name}.");
             }
         }
 

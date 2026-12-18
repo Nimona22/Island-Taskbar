@@ -210,7 +210,7 @@ namespace IslandTaskbar
                         _windowController?.RefreshDisplay();
                         var postMoveScale = _nativeIslandWindow.RasterizationScale;
                         _mainWindow.RefreshDisplayLayout(bounds.Height, bounds.Width);
-                        _ = _mainWindow.ControlCenterState.RefreshAsync(CancellationToken.None);
+                        _mainWindow.RefreshControlCenterIfActivated();
                         lastDisplay = (bounds.X, bounds.Y, bounds.Width, bounds.Height, postMoveScale);
                     }
                     catch (Exception failure)
@@ -222,9 +222,9 @@ namespace IslandTaskbar
                 void RefreshOnShellLifecycle()
                 {
                     if (_shuttingDown || _mainWindow is null) return;
-                    _mainWindow.RefreshTray();
+                    _mainWindow.RefreshTrayIfActivated();
                     clockViewModel.Refresh();
-                    _ = _mainWindow.ControlCenterState.RefreshAsync(CancellationToken.None);
+                    _mainWindow.RefreshControlCenterIfActivated();
                     RefreshDisplayState(alwaysRefresh: true);
                 }
                 _displayRefresh = new DisplayRefreshCoordinator(
@@ -255,7 +255,6 @@ namespace IslandTaskbar
                 _mainWindow = null;
                 throw;
             }
-            _mainWindow.RefreshTray();
             try { await System.Threading.Tasks.Task.WhenAll(_mainWindow.InitializeTaskbarAsync(CancellationToken.None),
                 _mainWindow.InitializeMediaAsync(CancellationToken.None)); }
             catch (OperationCanceledException) when (_mainWindow is null || _mainWindow.IsClosing)

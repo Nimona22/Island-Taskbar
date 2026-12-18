@@ -51,6 +51,30 @@ internal static class ControlCenterChecks
         island.Collapse();
         check(island.Mode == IslandMode.Idle, "Collapse returns from Control Center to Idle");
 
+        // Lazy Control Center adapter initialization (no probe before the panel opens).
+        var unopenedAdapter = new FakeControlCenterAdapter();
+        using (var unopenedService = new ControlCenterService(unopenedAdapter))
+        using (var unopenedVm = new ControlCenterViewModel(unopenedService, action => action()))
+        {
+            check(unopenedAdapter.RefreshCalls == 0 && !unopenedVm.IsProbed,
+                "Control Center view model construction does not probe the adapter before opening");
+        }
+        check(unopenedAdapter.RefreshCalls == 0 && unopenedAdapter.Disposed,
+            "unopened Control Center adapter disposes cleanly without probing WinRT radios or brightness");
+
+        var lazyAdapter = new FakeControlCenterAdapter();
+        using (var lazyService = new ControlCenterService(lazyAdapter))
+        using (var lazyVm = new ControlCenterViewModel(lazyService, action => action()))
+        {
+            check(lazyAdapter.RefreshCalls == 0,
+                "Control Center service construction does not eagerly refresh the adapter");
+            await lazyVm.RefreshAsync(CancellationToken.None);
+            check(lazyAdapter.RefreshCalls == 1 && lazyVm.IsProbed,
+                "opening Control Center triggers one on-demand adapter refresh");
+        }
+        check(lazyAdapter.Disposed && lazyAdapter.RefreshCalls == 1,
+            "Control Center adapter disposal preserves the on-demand refresh lifecycle");
+
         // Honest unsupported capabilities + Settings handoff fallback
         var unsupportedAdapter = new FakeControlCenterAdapter
         {
@@ -172,6 +196,8 @@ internal static class ControlCenterChecks
         public ControlCenterSnapshot State { get; set; } = ControlCenterSnapshot.Initial;
         public List<ControlCenterTarget> OpenedTargets { get; } = new();
         public int? LastBrightness { get; private set; }
+        public int RefreshCalls { get; private set; }
+        public bool Disposed { get; private set; }
         public RadioCapabilityStatus NextRadioAccessStatus { get; set; } = RadioCapabilityStatus.Available;
         public Exception? NextException { get; set; }
         public TaskCompletionSource<ShellExperienceResult>? PendingQuickSettings { get; set; }
@@ -188,6 +214,8 @@ internal static class ControlCenterChecks
         public Task RefreshAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            RefreshCalls++;
+            State = State with { IsProbed = true };
             Changed?.Invoke(this, EventArgs.Empty);
             return Task.CompletedTask;
         }
@@ -259,6 +287,7 @@ internal static class ControlCenterChecks
 
         public void Dispose()
         {
+            Disposed = true;
             Changed = null;
         }
     }

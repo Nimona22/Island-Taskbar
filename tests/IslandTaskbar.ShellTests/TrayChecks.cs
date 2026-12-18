@@ -86,6 +86,8 @@ internal static class TrayChecks
         var queue = new Queue<Action>();
         var vm = new TrayViewModel(service, queue.Enqueue);
 
+        check(adapter.RefreshCalls == 0,
+            "tray adapter is not refreshed while Taskbar is still unopened");
         check(!vm.HasItems && vm.Items.Count == 0 && !vm.IsBusy && vm.CanInteract && !vm.HasStatus,
             "tray view model starts cleanly empty before first refresh");
 
@@ -96,6 +98,8 @@ internal static class TrayChecks
 
         await vm.RefreshAsync(CancellationToken.None);
         Drain(queue);
+        check(adapter.RefreshCalls == 1,
+            "first Taskbar refresh lazily initializes the tray adapter exactly once");
         check(vm.HasItems && vm.Items.Count == 3 && vm.Items[0].HasIconPng && !vm.Items[2].HasIconPng &&
             vm.Items[1].AccessibleName == "Task Manager CPU 49%, Memory 82%, system tray item",
             "tray refresh populates items, validates PNG presence, and formats single-line accessible names");
@@ -179,6 +183,15 @@ internal static class TrayChecks
             !await vm.OpenWindowsOverflowAsync(CancellationToken.None) &&
             adapter.InvokeCalls + adapter.OverflowCalls == callsBeforeDispose,
             "disposed tray view model rejects further invoke and overflow requests");
+
+        var unopenedAdapter = new FakeTrayService(TraySnapshot.Empty);
+        using (var unopenedVm = new TrayViewModel(new TrayService(unopenedAdapter), queue.Enqueue))
+        {
+            check(unopenedAdapter.RefreshCalls == 0,
+                "unopened tray view model does not start adapter refreshes");
+        }
+        check(unopenedAdapter.RefreshCalls == 0 && unopenedAdapter.Disposed,
+            "unopened tray adapter disposes cleanly without starting its MTA UIA worker");
     }
 
     private sealed class FakeTrayService : ITrayService

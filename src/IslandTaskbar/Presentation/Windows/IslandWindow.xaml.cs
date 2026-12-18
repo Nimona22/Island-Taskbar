@@ -67,6 +67,8 @@ namespace IslandTaskbar.Presentation.Windows
         private IReadOnlyList<IslandSurfacePoint>? _surfaceOutline;
         private IslandSurfaceLayoutEventArgs? _lastLayout;
         private IslandMode _expandedMode = IslandMode.Music;
+        private bool _taskbarActivated;
+        private bool _controlCenterActivated;
         private double _expandedWidth = IslandPrototypeGeometry.ExpandedWidth;
         private double _expandedHeight = IslandPrototypeGeometry.ExpandedHeight;
         private readonly DispatcherTimer _autoDismissTimer;
@@ -369,7 +371,15 @@ namespace IslandTaskbar.Presentation.Windows
 
         internal Task InitializeMediaAsync(CancellationToken cancellationToken) => MusicState.InitializeAsync(cancellationToken);
         internal Task InitializeTaskbarAsync(CancellationToken cancellationToken) => TaskbarState.InitializeAsync(cancellationToken);
-        internal void RefreshTray() => TrayState.Refresh();
+        internal void RefreshTrayIfActivated()
+        {
+            if (_taskbarActivated) TrayState.Refresh();
+        }
+
+        internal void RefreshControlCenterIfActivated()
+        {
+            if (_controlCenterActivated) _ = ControlCenterState.RefreshAsync(CancellationToken.None);
+        }
 
         internal void SetAvailableDisplayHeight(double pixels) => _availableDisplayPixels = pixels;
         internal void SetAvailableDisplayBounds(double widthPixels, double heightPixels)
@@ -1261,8 +1271,16 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 _wasMouseDown = false;
                 _outsideClickTimer.Start();
-                if (IslandState.Mode == IslandMode.Taskbar) TrayState.Refresh();
-                else _ = ControlCenterState.RefreshAsync(CancellationToken.None);
+                if (IslandState.Mode == IslandMode.Taskbar)
+                {
+                    _taskbarActivated = true;
+                    TrayState.Refresh();
+                }
+                else
+                {
+                    _controlCenterActivated = true;
+                    _ = ControlCenterState.RefreshAsync(CancellationToken.None);
+                }
             }
             else
             {
