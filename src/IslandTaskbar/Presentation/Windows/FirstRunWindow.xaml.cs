@@ -1,11 +1,15 @@
 using System;
 using System.Threading.Tasks;
+using Microsoft.UI;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Windowing;
+using Windows.Graphics;
+using Windows.UI;
+using Windows.UI.ViewManagement;
 
 namespace IslandTaskbar.Presentation.Windows;
 
@@ -13,6 +17,11 @@ namespace IslandTaskbar.Presentation.Windows;
 internal sealed partial class FirstRunWindow : Window
 {
     private const int StepCount = 3;
+    private const double TargetWidthDip = 620;
+    private const double TargetHeightDip = 524;
+    private const int WorkAreaMarginPx = 48;
+    private const int MinWindowExtentPx = 320;
+
     private static readonly string[] StepTitles =
     {
         "Meet Your Top-Edge Island",
@@ -22,30 +31,26 @@ internal sealed partial class FirstRunWindow : Window
 
     private readonly TaskCompletionSource<bool> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _step = 1;
+    private bool _sizedToDpi;
 
     internal FirstRunWindow(bool canPersist, string? loadWarning)
     {
         InitializeComponent();
-        // Standard overlapped, resizable window centered in the primary work area.
-        DisplayArea area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
-        global::Windows.Graphics.RectInt32 work = area.WorkArea;
-        int width = Math.Min(620, work.Width - 48);
-        int height = Math.Min(560, work.Height - 48);
-        AppWindow.MoveAndResize(new global::Windows.Graphics.RectInt32(work.X + (work.Width - width) / 2,
-            work.Y + (work.Height - height) / 2, width, height));
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.IsResizable = true;
         }
+        ApplyTitleBarTheme();
         if (!canPersist)
         {
-            Warning.Text = (loadWarning ?? "Saved settings could not be read safely.") +
-                " Settings are read-only. You can continue for this session, but this explanation will appear again next launch.";
+            Warning.Text = "Read-only settings: " +
+                (loadWarning ?? "Saved settings could not be read safely.") +
+                " You can continue for this session, but this prompt will appear again next launch.";
             WarningBanner.Visibility = Visibility.Visible;
         }
         Closed += (_, _) => _completion.TrySetResult(false);
         ShowStep(1);
-        Root.Loaded += (_, _) => CancelButton.Focus(FocusState.Programmatic);
+        PageRoot.Loaded += OnPageLoaded;
     }
 
     internal Task<bool> PromptAsync()
@@ -55,6 +60,75 @@ internal sealed partial class FirstRunWindow : Window
     }
 
     internal void DismissAfterStartup() => Close();
+
+    private void OnPageLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!_sizedToDpi)
+        {
+            _sizedToDpi = true;
+            ApplyDpiAwareWindowSize();
+        }
+        CancelButton.Focus(FocusState.Programmatic);
+    }
+
+    private void ApplyDpiAwareWindowSize()
+    {
+        double scale = PageRoot.XamlRoot?.RasterizationScale ?? 1.0;
+        if (scale <= 0) scale = 1.0;
+
+        DisplayArea area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
+        RectInt32 work = area.WorkArea;
+        int maxWidth = Math.Max(MinWindowExtentPx, work.Width - WorkAreaMarginPx);
+        int maxHeight = Math.Max(MinWindowExtentPx, work.Height - WorkAreaMarginPx);
+        int width = Math.Min((int)Math.Round(TargetWidthDip * scale), maxWidth);
+        int height = Math.Min((int)Math.Round(TargetHeightDip * scale), maxHeight);
+        int x = work.X + (work.Width - width) / 2;
+        int y = work.Y + (work.Height - height) / 2;
+        AppWindow.MoveAndResize(new RectInt32(x, y, width, height));
+    }
+
+    private void ApplyTitleBarTheme()
+    {
+        if (!AppWindowTitleBar.IsCustomizationSupported() || IsHighContrast())
+        {
+            return;
+        }
+
+        ExtendsContentIntoTitleBar = true;
+        TitleBarArea.Visibility = Visibility.Visible;
+        SetTitleBar(TitleBarArea);
+
+        Color surface = TokenOpaqueColor("Surface.IslandFallback");
+        Color primaryText = TokenOpaqueColor("Text.Primary");
+        Color secondaryText = TokenOpaqueColor("Text.Secondary");
+        Color hoverSurface = TokenOpaqueColor("Surface.ControlHover");
+
+        AppWindowTitleBar titleBar = AppWindow.TitleBar;
+        titleBar.BackgroundColor = surface;
+        titleBar.ForegroundColor = primaryText;
+        titleBar.InactiveBackgroundColor = surface;
+        titleBar.InactiveForegroundColor = secondaryText;
+        titleBar.ButtonBackgroundColor = Colors.Transparent;
+        titleBar.ButtonForegroundColor = primaryText;
+        titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+        titleBar.ButtonInactiveForegroundColor = secondaryText;
+        titleBar.ButtonHoverBackgroundColor = hoverSurface;
+        titleBar.ButtonHoverForegroundColor = primaryText;
+        titleBar.ButtonPressedBackgroundColor = hoverSurface;
+        titleBar.ButtonPressedForegroundColor = primaryText;
+    }
+
+    private static bool IsHighContrast()
+    {
+        try
+        {
+            return new AccessibilitySettings().HighContrast;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
 
     private void ShowStep(int step)
     {
@@ -90,6 +164,12 @@ internal sealed partial class FirstRunWindow : Window
     private static double TokenDouble(string key) => (double)Application.Current.Resources[key];
 
     private static Brush TokenBrush(string key) => (Brush)Application.Current.Resources[key];
+
+    private static Color TokenOpaqueColor(string key)
+    {
+        Color c = ((SolidColorBrush)Application.Current.Resources[key]).Color;
+        return Color.FromArgb(255, c.R, c.G, c.B);
+    }
 
     private static Thickness TokenThickness(string key) => (Thickness)Application.Current.Resources[key];
 
