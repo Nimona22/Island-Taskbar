@@ -30,6 +30,7 @@ namespace IslandTaskbar.ViewModels
         public bool IsOverflow => _snapshot.IsOverflow;
         public byte[]? IconPng => _snapshot.IconPng;
         public string? IconHash => _snapshot.IconHash;
+        public string FallbackGlyph => _snapshot.FallbackGlyph;
         public bool HasIconPng => TrayItemSnapshot.IsValidPng(_snapshot.IconPng);
         public string AutomationId => "TrayItem_" + SanitizeAutomationId(_snapshot.Id);
         public string AccessibleName => BuildAccessibleName(_snapshot);
@@ -39,13 +40,14 @@ namespace IslandTaskbar.ViewModels
             bool changed = !string.Equals(_snapshot.Tooltip, next.Tooltip, StringComparison.Ordinal) ||
                 !string.Equals(_snapshot.DisplayName, next.DisplayName, StringComparison.Ordinal) ||
                 _snapshot.IsOverflow != next.IsOverflow ||
+                _snapshot.FallbackGlyph != next.FallbackGlyph ||
                 !string.Equals(_snapshot.IconHash, next.IconHash, StringComparison.Ordinal);
             if (!changed) return;
             _snapshot = next;
             foreach (string property in new[]
             {
                 nameof(DisplayName), nameof(Tooltip), nameof(IsOverflow),
-                nameof(IconPng), nameof(IconHash), nameof(HasIconPng), nameof(AccessibleName)
+                nameof(IconPng), nameof(IconHash), nameof(HasIconPng), nameof(FallbackGlyph), nameof(AccessibleName)
             })
             {
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));

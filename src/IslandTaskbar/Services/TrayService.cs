@@ -161,6 +161,7 @@ namespace IslandTaskbar.Services
                     !string.Equals(a.Tooltip, b.Tooltip, StringComparison.Ordinal) ||
                     !string.Equals(a.DisplayName, b.DisplayName, StringComparison.Ordinal) ||
                     a.IsOverflow != b.IsOverflow ||
+                    a.FallbackGlyph != b.FallbackGlyph ||
                     !string.Equals(a.IconHash, b.IconHash, StringComparison.Ordinal))
                     return false;
             }

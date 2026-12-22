@@ -74,6 +74,24 @@ internal static class TrayChecks
             NotifyIconCorrelation.Match("Sync running", true, entries)?.KeyName == "k_promo2",
             "promotion state disambiguates pinned versus overflow entries for the same executable");
 
+        const string healthy = "Windows Security - No actions needed.";
+        const string warning = "Windows Security - Actions recommended.";
+        var stale = entries[1] with { InitialTooltip = warning };
+        var clean = stale with { InitialTooltip = healthy, IconPng = pngC, IsPromoted = true };
+        TrayItemSnapshot Security(string live, params NotifyIconEntry[] candidates) =>
+            NotifyIconCorrelation.BuildSnapshots(new[] { (live, true) }, candidates)[0];
+        var shield = Security(healthy, stale);
+        check(shield is { IconPng: null, IconHash: null, FallbackGlyph: "\uEA18" } &&
+            Security(healthy, entries[1]).IconPng is null, "healthy Security rejects stale and legacy warnings");
+        check(Security(healthy, stale, clean).IconPng == pngC && Security(warning, clean, stale).IconPng == pngB,
+            "Security prefers live state over promotion");
+        check(Security(warning).FallbackGlyph == "\uE7BA", "missing Security warning PNG retains warning glyph");
+        var securityItem = new TrayItemViewModel(shield);
+        bool glyphChanged = false;
+        securityItem.PropertyChanged += (_, args) => glyphChanged |= args.PropertyName == nameof(securityItem.FallbackGlyph);
+        securityItem.Update(shield with { FallbackGlyph = "\uE7BA" });
+        check(glyphChanged && securityItem.FallbackGlyph == "\uE7BA", "glyph-only update notifies bindings");
+
         var built = NotifyIconCorrelation.BuildSnapshots(
             new[] { ("Windhawk", true), ("Windhawk", true), ("Custom App", true) }, entries);
         check(built.Count == 3 && built[0].Id == "overflow:k_wh" && built[1].Id == "overflow:k_wh#1" &&

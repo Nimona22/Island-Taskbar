@@ -463,8 +463,7 @@
                 <!-- US-019 (D-018): inline zero-injection system tray strip above footer; right-click menus via Windows overflow fallback. -->
                 <StackPanel x:Name="SystemTraySection" Grid.Row="7" Grid.ColumnSpan="2"
                             Spacing="{StaticResource Space.Micro}"
-                            Margin="{StaticResource Taskbar.Item.Margin}"
-                            Visibility="{x:Bind TrayState.HasItems, Mode=OneWay}">
+                            Margin="{StaticResource Taskbar.Item.Margin}">
                     <Border Height="1" Background="{StaticResource Divider.Subtle}" />
                     <Grid ColumnSpacing="{StaticResource Space.Compact}">
                         <Grid.ColumnDefinitions>
@@ -479,7 +478,7 @@
                                 IsEnabled="{x:Bind TrayState.CanInteract, Mode=OneWay}"
                                 AutomationProperties.AutomationId="TaskbarTrayOverflow"
                                 AutomationProperties.Name="More tray options"
-                                ToolTipService.ToolTip="Open Windows tray overflow for right-click menus"
+                                ToolTipService.ToolTip="Show tray items and options"
                                 Click="OnTrayOverflowClick">
                             <Button.ContextFlyout>
                                 <MenuFlyout Opening="OnContextFlyoutOpening" Closed="OnContextFlyoutClosed">
@@ -512,11 +511,11 @@
                                         Click="OnTrayItemClick">
                                     <Grid Width="{StaticResource Taskbar.Tray.IconSize}"
                                           Height="{StaticResource Taskbar.Tray.IconSize}"
-                                          Tag="{x:Bind}"
+                                          Tag="{x:Bind IconHash, Mode=OneWay}"
                                           Loaded="OnTrayItemIconHostLoaded"
-                                          DataContextChanged="OnTrayItemIconHostDataContextChanged">
+                                          Unloaded="OnTrayItemIconHostUnloaded">
                                         <Image Stretch="Uniform" Visibility="Collapsed" />
-                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE737;"
+                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="{x:Bind FallbackGlyph, Mode=OneWay}"
                                                   FontSize="{StaticResource Taskbar.Volume.IconSize}"
                                                   Foreground="{StaticResource Music.Text.Secondary}"
                                                   IsTextScaleFactorEnabled="False" />

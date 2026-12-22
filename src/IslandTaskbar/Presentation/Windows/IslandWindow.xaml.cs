@@ -907,7 +907,32 @@ namespace IslandTaskbar.Presentation.Windows
             }
         }
 
-        private async void OnTrayOverflowClick(object sender, RoutedEventArgs e)
+        private void OnTrayOverflowClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            var menu = new MenuFlyout();
+            menu.Opening += OnContextFlyoutOpening;
+            menu.Closed += OnContextFlyoutClosed;
+            foreach (var item in TrayState.Items)
+            {
+                var option = new MenuFlyoutItem { Text = item.DisplayName, Tag = item.Id };
+                ToolTipService.SetToolTip(option, item.Tooltip);
+                option.Click += OnTrayItemClick;
+                menu.Items.Add(option);
+            }
+            if (menu.Items.Count == 0)
+                menu.Items.Add(new MenuFlyoutItem { Text = "No tray items found", IsEnabled = false });
+            menu.Items.Add(new MenuFlyoutSeparator());
+            var refresh = new MenuFlyoutItem { Text = "Refresh tray" };
+            refresh.Click += OnTrayRefreshClick;
+            menu.Items.Add(refresh);
+            var windows = new MenuFlyoutItem { Text = "Windows hidden icons (bottom)" };
+            windows.Click += OnWindowsOverflowClick;
+            menu.Items.Add(windows);
+            menu.ShowAt(TrayOverflowButton);
+        }
+
+        private async void OnWindowsOverflowClick(object sender, RoutedEventArgs e)
         {
             if (_closing || _isClosed) return;
             try
@@ -927,14 +952,16 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void OnTrayItemIconHostLoaded(object sender, RoutedEventArgs e)
         {
-            if (sender is Grid host)
-                UpdateTrayItemIconHost(host, host.Tag as TrayItemViewModel ?? host.DataContext as TrayItemViewModel);
+            if (sender is not Grid host) return;
+            host.Resources["TrayIconToken"] = host.RegisterPropertyChangedCallback(FrameworkElement.TagProperty,
+                (_, _) => UpdateTrayItemIconHost(host, host.DataContext as TrayItemViewModel));
+            UpdateTrayItemIconHost(host, host.DataContext as TrayItemViewModel);
         }
 
-        private void OnTrayItemIconHostDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+        private void OnTrayItemIconHostUnloaded(object sender, RoutedEventArgs e)
         {
-            if (sender is Grid host)
-                UpdateTrayItemIconHost(host, host.Tag as TrayItemViewModel ?? args.NewValue as TrayItemViewModel);
+            if (sender is Grid host && host.Resources.TryGetValue("TrayIconToken", out object token))
+                host.UnregisterPropertyChangedCallback(FrameworkElement.TagProperty, (long)token);
         }
 
         private async void UpdateTrayItemIconHost(Grid host, TrayItemViewModel? item)
@@ -942,11 +969,9 @@ namespace IslandTaskbar.Presentation.Windows
             if (host.Children.Count < 2 || host.Children[0] is not Image image || host.Children[1] is not FontIcon fallback)
                 return;
 
+            string? hash = item?.IconHash;
             BitmapImage? decoded = await TryDecodeTrayIconAsync(item);
-            if (_isClosed || _closing) return;
-            TrayItemViewModel? current = host.Tag as TrayItemViewModel ?? host.DataContext as TrayItemViewModel;
-            if (current is not null && item is not null && !string.Equals(current.Id, item.Id, StringComparison.Ordinal))
-                return;
+            if (_isClosed || _closing || !Equals(host.Tag, hash)) return;
 
             if (decoded is not null)
             {
@@ -966,7 +991,8 @@ namespace IslandTaskbar.Presentation.Windows
         {
             if (item is null || !item.HasIconPng || item.IconPng is null || string.IsNullOrEmpty(item.IconHash))
                 return null;
-            if (_trayIconCache.TryGetValue(item.IconHash, out BitmapImage? cached))
+            string hash = item.IconHash;
+            if (_trayIconCache.TryGetValue(hash, out BitmapImage? cached))
                 return cached;
 
             try
@@ -981,7 +1007,7 @@ namespace IslandTaskbar.Presentation.Windows
                 await stream.WriteAsync(item.IconPng.AsBuffer());
                 stream.Seek(0);
                 await bitmap.SetSourceAsync(stream);
-                _trayIconCache[item.IconHash] = bitmap;
+                _trayIconCache[hash] = bitmap;
                 return bitmap;
             }
             catch (Exception failure)

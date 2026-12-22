@@ -86,6 +86,17 @@ namespace IslandTaskbar.Adapters.Implementations
             return string.Join("\n", cleaned);
         }
 
+        private static bool? SecurityHealthy(string? tooltip)
+        {
+            if (tooltip is null) return null;
+            string state = tooltip.Replace("no actions needed", "", StringComparison.OrdinalIgnoreCase);
+            if (state.Contains("actions", StringComparison.OrdinalIgnoreCase) ||
+                state.Contains("recommended", StringComparison.OrdinalIgnoreCase) ||
+                state.Contains("attention", StringComparison.OrdinalIgnoreCase) ||
+                state.Contains("warning", StringComparison.OrdinalIgnoreCase)) return false;
+            return state.Length != tooltip.Length ? true : null;
+        }
+
         internal static NotifyIconEntry? Match(string? liveTooltip, bool isOverflow, IReadOnlyList<NotifyIconEntry> entries)
         {
             if (entries.Count == 0) return null;
@@ -106,6 +117,14 @@ namespace IslandTaskbar.Adapters.Implementations
                 {
                     var guidMatches = active.Where(e =>
                         string.Equals(e.IconGuid, guid, StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (keyword == "windows security" && SecurityHealthy(normalized) is bool healthy)
+                    {
+                        var agreeing = active.Where(entry =>
+                            (string.Equals(entry.IconGuid, guid, StringComparison.OrdinalIgnoreCase) ||
+                             entry.InitialTooltip?.Contains(keyword, StringComparison.OrdinalIgnoreCase) == true) &&
+                            SecurityHealthy(entry.InitialTooltip) == healthy).ToList();
+                        if (agreeing.Count > 0) return PickUnambiguous(agreeing, isOverflow);
+                    }
                     var winner = PickUnambiguous(guidMatches, isOverflow);
                     if (winner is not null) return winner;
                 }
@@ -164,6 +183,15 @@ namespace IslandTaskbar.Adapters.Implementations
                 string displayName = ExtractDisplayName(tooltip);
                 NotifyIconEntry? matched = Match(tooltip, isOverflow, registryEntries);
                 byte[]? iconPng = matched is not null && IsValidPng(matched.IconPng) ? matched.IconPng : null;
+                string fallbackGlyph = "\uE7E7";
+                if (tooltip.Contains("windows security", StringComparison.OrdinalIgnoreCase))
+                {
+                    bool? healthy = SecurityHealthy(tooltip);
+                    fallbackGlyph = healthy == false ? "\uE7BA" : "\uEA18";
+                    bool? cachedHealthy = SecurityHealthy(matched?.InitialTooltip);
+                    if (healthy == true && cachedHealthy != true || healthy == false && cachedHealthy == true)
+                        iconPng = null;
+                }
                 string? iconHash = ComputeIconHash(iconPng);
                 string? exePath = CleanExecutablePath(matched?.ExecutablePath);
 
@@ -175,7 +203,7 @@ namespace IslandTaskbar.Adapters.Implementations
                 idCounts[baseKey] = occurrence + 1;
                 string id = occurrence == 0 ? baseKey : $"{baseKey}#{occurrence}";
 
-                result.Add(new TrayItemSnapshot(id, tooltip, displayName, isOverflow, exePath, iconPng, iconHash));
+                result.Add(new TrayItemSnapshot(id, tooltip, displayName, isOverflow, exePath, iconPng, iconHash, fallbackGlyph));
             }
 
             return result;
