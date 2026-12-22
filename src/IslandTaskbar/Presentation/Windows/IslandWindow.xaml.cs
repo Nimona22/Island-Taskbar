@@ -311,7 +311,7 @@ namespace IslandTaskbar.Presentation.Windows
             _autoDismissDelayMs = CustomizationSettings.IsValidAutoDismissDelayMs(customization.AutoDismissDelayMs)
                 ? customization.AutoDismissDelayMs
                 : 1500;
-            _autoDismissTimer.Interval = TimeSpan.FromMilliseconds(_autoDismissDelayMs);
+            _autoDismissTimer.Interval = GetAutoDismissInterval(IslandState.Mode);
             if (_autoDismissTimer.IsEnabled)
             {
                 _autoDismissTimer.Stop();
@@ -1720,8 +1720,9 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 NotificationState.CancelPending();
             }
-            if (IsPanelMode(IslandState.Mode))
+            if (SupportsDismissal(IslandState.Mode))
             {
+                _autoDismissTimer.Interval = GetAutoDismissInterval(IslandState.Mode);
                 _wasMouseDown = false;
                 _outsideClickTimer.Start();
                 if (IslandState.Mode == IslandMode.Taskbar)
@@ -1746,6 +1747,7 @@ namespace IslandTaskbar.Presentation.Windows
             else
             {
                 _autoDismissTimer.Stop();
+                _autoDismissTimer.Interval = GetAutoDismissInterval(IslandState.Mode);
                 _outsideClickTimer.Stop();
                 _isPointerPressedInside = false;
                 _hasKeyboardFocusInside = false;
@@ -2577,6 +2579,9 @@ namespace IslandTaskbar.Presentation.Windows
         }
 
         private static bool IsPanelMode(IslandMode mode) => mode is IslandMode.Taskbar or IslandMode.ControlCenter or IslandMode.Notifications;
+        private static bool SupportsDismissal(IslandMode mode) => IsPanelMode(mode) || mode == IslandMode.Music;
+        private TimeSpan GetAutoDismissInterval(IslandMode mode) =>
+            TimeSpan.FromMilliseconds(mode == IslandMode.Music ? Math.Max(5000, _autoDismissDelayMs) : _autoDismissDelayMs);
         private bool ShouldAutoFocusExpanded => _isExpanded && _expandedMode != IslandMode.Status
             && (!IsPanelMode(_expandedMode) || _openedByKeyboard);
 
@@ -2648,7 +2653,7 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
         {
             if (_isClosed || args.WindowActivationState != WindowActivationState.Deactivated) return;
-            if (_isExpanded && IsPanelMode(IslandState.Mode) && !_isPointerPressedInside && !_isContextMenuOpen && !TaskbarState.PickerActive)
+            if (_isExpanded && SupportsDismissal(IslandState.Mode) && !_isPointerPressedInside && !_isContextMenuOpen && !TaskbarState.PickerActive)
             {
                 IslandState.Collapse();
             }
@@ -2657,14 +2662,14 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnAutoDismissTick(object? sender, object e)
         {
             _autoDismissTimer.Stop();
-            if (_isClosed || !IsPanelMode(IslandState.Mode)) return;
+            if (_isClosed || !SupportsDismissal(IslandState.Mode)) return;
             if (_isPointerInside || _isPointerPressedInside || _hasKeyboardFocusInside || _isContextMenuOpen || TaskbarState.PickerActive || ShellState.IsBusy || NotificationState.IsBusy || TrayState.IsBusy || ControlCenterState.IsBusy) return;
             IslandState.Collapse();
         }
 
         private void OnOutsideClickTick(object? sender, object e)
         {
-            if (_isClosed || !IsPanelMode(IslandState.Mode))
+            if (_isClosed || !SupportsDismissal(IslandState.Mode))
             {
                 _outsideClickTimer.Stop();
                 return;
@@ -2698,7 +2703,7 @@ namespace IslandTaskbar.Presentation.Windows
                 }
                 else
                 {
-                    EvaluateAutoDismiss(); // leaving starts a fresh 1.5 s countdown
+                    EvaluateAutoDismiss(); // leaving starts a fresh mode-specific countdown
                 }
             }
 
@@ -2713,7 +2718,7 @@ namespace IslandTaskbar.Presentation.Windows
                 _autoDismissTimer.Stop();
                 return;
             }
-            if (_isClosed || !IsPanelMode(IslandState.Mode))
+            if (_isClosed || !SupportsDismissal(IslandState.Mode))
             {
                 _autoDismissTimer.Stop();
                 return;
@@ -2723,7 +2728,7 @@ namespace IslandTaskbar.Presentation.Windows
                 _autoDismissTimer.Stop();
                 return;
             }
-            // Restart a fresh 1.5 s countdown when pointer/focus leaves so brief re-entry resets it.
+            // Restart a fresh countdown when pointer/focus leaves so brief re-entry resets it.
             _autoDismissTimer.Stop();
             _autoDismissTimer.Start();
         }
