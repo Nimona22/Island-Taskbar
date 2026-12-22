@@ -3,6 +3,7 @@
     x:Class="IslandTaskbar.Presentation.Windows.IslandWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:IslandTaskbar.Presentation.Controls"
     xmlns:viewModels="using:IslandTaskbar.ViewModels"
     Title="IslandTaskbar">
     <!-- Phase 3.2: one native drawing/input surface; independent controls inside it. -->
@@ -600,23 +601,25 @@
                                       FontSize="{StaticResource Taskbar.Volume.IconSize}"
                                       IsTextScaleFactorEnabled="False" />
                         </Button>
-                        <!-- US-012 / US-018: interactive clock button (Win+N Calendar & Notifications; right-click for Notification settings). -->
+                        <!-- US-012 / US-018: interactive clock button (opens stacked Calendar & Notifications panel; right-click for Notification settings or Windows+N). -->
                         <Button x:Name="TaskbarClock"
                                 Style="{StaticResource PrototypeMusicIconButton}"
                                 HorizontalContentAlignment="Stretch"
                                 VerticalAlignment="Center"
                                 IsTabStop="True" UseSystemFocusVisuals="True"
-                                IsEnabled="{x:Bind NotificationState.CanOpen, Mode=OneWay}"
                                 AutomationProperties.AutomationId="TaskbarClock"
                                 AutomationProperties.Name="{x:Bind ClockState.AccessibleName, Mode=OneWay}"
-                                AutomationProperties.HelpText="Open Calendar and Notifications (Windows+N). Right-click for Notification settings."
+                                AutomationProperties.HelpText="Open Calendar and Notifications panel. Right-click for Notification settings or Windows+N."
                                 ToolTipService.ToolTip="{x:Bind ClockState.AccessibleName, Mode=OneWay}"
-                                Click="OnClockCalendarClick">
+                                Click="OnClockNotificationsClick">
                             <Button.ContextFlyout>
                                 <MenuFlyout Opening="OnContextFlyoutOpening" Closed="OnContextFlyoutClosed">
                                     <MenuFlyoutItem Text="Notification settings"
                                                     IsEnabled="{x:Bind NotificationState.CanOpenSettings, Mode=OneWay}"
                                                     Click="OnNotificationSettingsClick" />
+                                    <MenuFlyoutItem Text="Windows Notifications (Win+N)"
+                                                    IsEnabled="{x:Bind NotificationState.CanOpen, Mode=OneWay}"
+                                                    Click="OnWindowsNotificationsClick" />
                                 </MenuFlyout>
                             </Button.ContextFlyout>
                             <StackPanel Spacing="{StaticResource Space.Micro}"
@@ -1103,6 +1106,296 @@
                                TextWrapping="Wrap" Style="{StaticResource Type.Caption}"
                                Foreground="{StaticResource Text.Primary}"
                                AutomationProperties.AutomationId="ControlCenterStatus"
+                               AutomationProperties.LiveSetting="Polite" />
+                </Grid>
+            </ScrollViewer>
+            <!-- US-018 Stage 1: Option A Stacked Bento Calendar & Notifications Panel. -->
+            <ScrollViewer x:Name="NotificationsScrollViewer" Visibility="Collapsed"
+                          HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Auto"
+                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
+                          IsTabStop="False">
+                <Grid x:Name="NotificationsContent" Visibility="Collapsed" Opacity="0"
+                      Margin="{StaticResource Taskbar.Content.Margin}" VerticalAlignment="Top"
+                      RowSpacing="{StaticResource Space.Compact}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <!-- Row 0: Header -->
+                    <Grid Grid.Row="0" ColumnSpacing="{StaticResource Space.Compact}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{x:Bind CalendarState.SelectedDateTitle, Mode=OneWay}"
+                                   VerticalAlignment="Center"
+                                   Style="{StaticResource Type.ControlLabel}"
+                                   Foreground="{StaticResource Text.Primary}"
+                                   TextTrimming="CharacterEllipsis" MaxLines="1"
+                                   AutomationProperties.AutomationId="NotificationsDateHeader" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.Micro}">
+                            <Button x:Name="NotificationsOpenTaskbarButton" Style="{StaticResource PrototypeMusicIconButton}"
+                                    Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}"
+                                    UseSystemFocusVisuals="True" Foreground="{StaticResource Text.Primary}"
+                                    AutomationProperties.AutomationId="NotificationsOpenTaskbar"
+                                    AutomationProperties.Name="Back to Taskbar Mode"
+                                    ToolTipService.ToolTip="Taskbar Mode" Click="OnOpenTaskbarClick">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE72B;"
+                                          FontSize="{StaticResource Music.Control.IconSize}" IsTextScaleFactorEnabled="False" />
+                            </Button>
+                            <Button x:Name="NotificationsCollapseButton" Style="{StaticResource PrototypeMusicIconButton}"
+                                    Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}"
+                                    UseSystemFocusVisuals="True" Foreground="{StaticResource Text.Secondary}"
+                                    AutomationProperties.AutomationId="NotificationsCollapse"
+                                    AutomationProperties.Name="Return Calendar and Notifications to idle notch"
+                                    ToolTipService.ToolTip="Return to idle" Click="OnCollapseClick">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE70E;"
+                                          FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <!-- Row 1: Notifications Card -->
+                    <controls:AccessibleCard Grid.Row="1"
+                                             AutomationProperties.AutomationId="NotificationsPanelCard"
+                                             AutomationProperties.Name="Notifications">
+                    <Border Background="{StaticResource Surface.ElevatedFallback}"
+                            BorderBrush="{StaticResource Border.Subtle}"
+                            BorderThickness="{StaticResource Notifications.Card.BorderThickness}"
+                            CornerRadius="{StaticResource Radius.Card}"
+                            Padding="{StaticResource Notifications.Card.Padding}">
+                        <Grid RowSpacing="{StaticResource Space.Compact}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid Grid.Row="0" ColumnSpacing="{StaticResource Space.Micro}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Grid.Column="0" FontFamily="Segoe Fluent Icons" Glyph="&#xEA8F;"
+                                          FontSize="{StaticResource Notifications.Icon.Size}" VerticalAlignment="Center"
+                                          Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
+                                <TextBlock Grid.Column="1" Text="Notifications" VerticalAlignment="Center"
+                                           Style="{StaticResource Type.ControlLabel}" Foreground="{StaticResource Text.Primary}" />
+                                <Border Grid.Column="2"
+                                        Visibility="{x:Bind NotificationState.HasCountBadge, Mode=OneWay}"
+                                        Background="{StaticResource Music.Waveform.Fill}"
+                                        CornerRadius="{StaticResource Radius.Control}"
+                                        Padding="{StaticResource Notifications.Badge.Padding}"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind NotificationState.CountBadgeText, Mode=OneWay}"
+                                               Style="{StaticResource Type.Caption}"
+                                               Typography.NumeralAlignment="Tabular"
+                                               Foreground="{StaticResource Text.Primary}"
+                                               AutomationProperties.AutomationId="NotificationsCountBadge" />
+                                </Border>
+                                <Button x:Name="NotificationsClearAllButton" Grid.Column="4"
+                                        Style="{StaticResource PrototypeIconButton}"
+                                        MinHeight="{StaticResource Calendar.NavButton.Size}"
+                                        Visibility="{x:Bind NotificationState.HasItems, Mode=OneWay}"
+                                        IsEnabled="{x:Bind NotificationState.CanClearAll, Mode=OneWay}"
+                                        UseSystemFocusVisuals="True"
+                                        AutomationProperties.AutomationId="NotificationsClearAllButton"
+                                        AutomationProperties.Name="Clear all notifications"
+                                        ToolTipService.ToolTip="Clear all notifications"
+                                        Click="OnNotificationsClearAllClick">
+                                    <TextBlock Text="Clear all" Margin="{StaticResource Calendar.TodayButton.Padding}" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Secondary}" />
+                                </Button>
+                                <Button x:Name="NotificationsSettingsButton" Grid.Column="5"
+                                        Style="{StaticResource PrototypeMusicIconButton}"
+                                        Width="{StaticResource Calendar.NavButton.Size}" Height="{StaticResource Calendar.NavButton.Size}"
+                                        IsEnabled="{x:Bind NotificationState.CanOpenSettings, Mode=OneWay}"
+                                        UseSystemFocusVisuals="True"
+                                        AutomationProperties.AutomationId="NotificationsSettingsButton"
+                                        AutomationProperties.Name="Open Notification settings"
+                                        ToolTipService.ToolTip="Notification settings"
+                                        Click="OnNotificationSettingsClick">
+                                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE713;"
+                                              FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
+                                </Button>
+                            </Grid>
+                            <StackPanel Grid.Row="1" Spacing="{StaticResource Space.Compact}">
+                                <ScrollViewer Visibility="{x:Bind NotificationState.HasItems, Mode=OneWay}"
+                                              MaxHeight="{StaticResource Notifications.List.MaxHeight}"
+                                              HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Auto"
+                                              IsTabStop="False">
+                                    <StackPanel x:Name="NotificationItemsPanel" Spacing="{StaticResource Space.Micro}" />
+                                </ScrollViewer>
+                                <TextBlock Visibility="{x:Bind NotificationState.ShowEmptyState, Mode=OneWay}"
+                                           Text="No notifications"
+                                           Style="{StaticResource Type.Caption}"
+                                           Foreground="{StaticResource Text.Muted}"
+                                           AutomationProperties.AutomationId="NotificationsEmptyText" />
+                                <StackPanel Visibility="{x:Bind NotificationState.ShowPermissionAction, Mode=OneWay}"
+                                            Spacing="{StaticResource Space.Compact}">
+                                    <TextBlock Text="{x:Bind NotificationState.LimitationReason, Mode=OneWay}"
+                                               Style="{StaticResource Type.Caption}"
+                                               Foreground="{StaticResource Text.Secondary}"
+                                               TextWrapping="Wrap" />
+                                    <Button x:Name="NotificationsGrantAccessButton"
+                                            Style="{StaticResource PrototypeIconButton}"
+                                            MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
+                                            HorizontalAlignment="Left"
+                                            Background="{StaticResource Surface.ControlHover}"
+                                            IsEnabled="{x:Bind NotificationState.CanRequestAccess, Mode=OneWay}"
+                                            UseSystemFocusVisuals="True"
+                                            AutomationProperties.AutomationId="NotificationsGrantAccessButton"
+                                            AutomationProperties.Name="Grant notification access"
+                                            Click="OnNotificationsGrantAccessClick">
+                                        <TextBlock Text="Grant access" Margin="{StaticResource Calendar.TodayButton.Padding}" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Primary}" />
+                                    </Button>
+                                </StackPanel>
+                                <StackPanel Visibility="{x:Bind NotificationState.ShowFallbackInfo, Mode=OneWay}"
+                                            Spacing="{StaticResource Space.Compact}">
+                                    <TextBlock Text="{x:Bind NotificationState.LimitationReason, Mode=OneWay}"
+                                               Style="{StaticResource Type.Caption}"
+                                               Foreground="{StaticResource Text.Secondary}"
+                                               TextWrapping="Wrap"
+                                               AutomationProperties.AutomationId="NotificationsCapabilityReason" />
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Compact}">
+                                        <Button x:Name="NotificationsFallbackSettingsButton"
+                                                Style="{StaticResource PrototypeIconButton}"
+                                                MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
+                                                Background="{StaticResource Surface.ControlHover}"
+                                                IsEnabled="{x:Bind NotificationState.CanOpenSettings, Mode=OneWay}"
+                                                UseSystemFocusVisuals="True"
+                                                AutomationProperties.AutomationId="NotificationsFallbackSettingsButton"
+                                                AutomationProperties.Name="Open Notification settings"
+                                                Click="OnNotificationSettingsClick">
+                                            <TextBlock Text="Open Settings" Margin="{StaticResource Calendar.TodayButton.Padding}" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Primary}" />
+                                        </Button>
+                                        <Button x:Name="NotificationsFallbackWinNButton"
+                                                Style="{StaticResource PrototypeIconButton}"
+                                                MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
+                                                Background="{StaticResource Surface.ControlHover}"
+                                                IsEnabled="{x:Bind NotificationState.CanOpen, Mode=OneWay}"
+                                                UseSystemFocusVisuals="True"
+                                                AutomationProperties.AutomationId="NotificationsFallbackWinNButton"
+                                                AutomationProperties.Name="Open Windows Notifications (Windows+N)"
+                                                Click="OnWindowsNotificationsClick">
+                                            <TextBlock Text="Windows+N" Margin="{StaticResource Calendar.TodayButton.Padding}" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Primary}" />
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    </controls:AccessibleCard>
+                    <!-- Row 2: Calendar Card -->
+                    <controls:AccessibleCard Grid.Row="2"
+                                             AutomationProperties.AutomationId="CalendarPanelCard"
+                                             AutomationProperties.Name="Calendar">
+                    <Border Background="{StaticResource Surface.ElevatedFallback}"
+                            BorderBrush="{StaticResource Border.Subtle}"
+                            BorderThickness="{StaticResource Notifications.Card.BorderThickness}"
+                            CornerRadius="{StaticResource Radius.Card}"
+                            Padding="{StaticResource Notifications.Card.Padding}">
+                        <Grid RowSpacing="{StaticResource Space.Micro}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid Grid.Row="0" ColumnSpacing="{StaticResource Space.Micro}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0"
+                                           Text="{x:Bind CalendarState.MonthYearTitle, Mode=OneWay}"
+                                           VerticalAlignment="Center"
+                                           Style="{StaticResource Type.ControlLabel}"
+                                           Foreground="{StaticResource Text.Primary}"
+                                           TextTrimming="CharacterEllipsis" MaxLines="1"
+                                           AutomationProperties.AutomationId="CalendarMonthYearTitle" />
+                                <Button x:Name="CalendarPrevMonthButton" Grid.Column="1"
+                                        Style="{StaticResource PrototypeMusicIconButton}"
+                                        Width="{StaticResource Calendar.NavButton.Size}" Height="{StaticResource Calendar.NavButton.Size}"
+                                        UseSystemFocusVisuals="True"
+                                        AutomationProperties.AutomationId="CalendarPrevMonthButton"
+                                        AutomationProperties.Name="Previous month"
+                                        ToolTipService.ToolTip="Previous month"
+                                        Click="OnCalendarPrevMonthClick">
+                                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE76B;"
+                                              FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
+                                </Button>
+                                <Button x:Name="CalendarTodayButton" Grid.Column="2"
+                                        Style="{StaticResource PrototypeIconButton}"
+                                        MinHeight="{StaticResource Calendar.NavButton.Size}"
+                                        UseSystemFocusVisuals="True"
+                                        AutomationProperties.AutomationId="CalendarTodayButton"
+                                        AutomationProperties.Name="Go to today"
+                                        ToolTipService.ToolTip="Today"
+                                        Click="OnCalendarTodayClick">
+                                    <TextBlock Text="Today" Margin="{StaticResource Calendar.TodayButton.Padding}" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Secondary}" />
+                                </Button>
+                                <Button x:Name="CalendarNextMonthButton" Grid.Column="3"
+                                        Style="{StaticResource PrototypeMusicIconButton}"
+                                        Width="{StaticResource Calendar.NavButton.Size}" Height="{StaticResource Calendar.NavButton.Size}"
+                                        UseSystemFocusVisuals="True"
+                                        AutomationProperties.AutomationId="CalendarNextMonthButton"
+                                        AutomationProperties.Name="Next month"
+                                        ToolTipService.ToolTip="Next month"
+                                        Click="OnCalendarNextMonthClick">
+                                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE76C;"
+                                              FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
+                                </Button>
+                            </Grid>
+                            <Grid x:Name="CalendarDayHeadersGrid" Grid.Row="1"
+                                  Height="{StaticResource Calendar.Header.Height}"
+                                  ColumnSpacing="{StaticResource Calendar.Grid.Spacing}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                            </Grid>
+                            <Grid x:Name="CalendarDaysGrid" Grid.Row="2"
+                                  ColumnSpacing="{StaticResource Calendar.Grid.Spacing}"
+                                  RowSpacing="{StaticResource Calendar.Grid.Spacing}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                    </controls:AccessibleCard>
+                    <!-- Row 3: Status / Feedback -->
+                    <TextBlock Grid.Row="3"
+                               Text="{x:Bind NotificationState.StatusText, Mode=OneWay}"
+                               Visibility="{x:Bind NotificationState.HasStatus, Mode=OneWay}"
+                               TextWrapping="Wrap" Style="{StaticResource Type.Caption}"
+                               Foreground="{StaticResource Text.Primary}"
+                               AutomationProperties.AutomationId="NotificationsPanelStatus"
                                AutomationProperties.LiveSetting="Polite" />
                 </Grid>
             </ScrollViewer>

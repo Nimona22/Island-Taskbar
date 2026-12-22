@@ -14,6 +14,7 @@ using DispatcherQueuePriority = Microsoft.UI.Dispatching.DispatcherQueuePriority
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
@@ -42,6 +43,9 @@ namespace IslandTaskbar.Presentation.Windows
         private readonly DispatcherTimer _transitionTimer;
         private readonly Stopwatch _transitionClock = new();
         private readonly List<UIElement> _waveBars = new();
+        private readonly List<Button> _calendarDayButtons = new(CalendarService.GridCellCount);
+        private readonly List<TextBlock> _calendarHeaderLabels = new(7);
+        private readonly SolidColorBrush _transparentBrush = new(Windows.UI.Color.FromArgb(0, 0, 0, 0));
         private readonly List<(Visual Visual, string Property)> _compositionLoops = new();
         private readonly List<CompositionObject> _animationResources = new();
         private bool _motionPrepared;
@@ -125,6 +129,7 @@ namespace IslandTaskbar.Presentation.Windows
         internal NetworkStatusViewModel NetworkState { get; }
         internal PowerStatusViewModel PowerState { get; }
         internal NotificationViewModel NotificationState { get; }
+        internal CalendarViewModel CalendarState { get; }
         internal TrayViewModel TrayState { get; }
         internal SettingsViewModel SettingsState { get; }
         internal ControlCenterViewModel ControlCenterState { get; }
@@ -138,6 +143,7 @@ namespace IslandTaskbar.Presentation.Windows
         internal IslandWindow(MusicPrototypeViewModel musicState, TaskbarViewModel taskbarState, IslandViewModel islandState,
             ShellExperienceViewModel shellState, AudioViewModel audioState, ClockViewModel clockState,
             NetworkStatusViewModel networkState, PowerStatusViewModel powerState, NotificationViewModel notificationState,
+            CalendarViewModel calendarState,
             TrayViewModel trayState, SettingsViewModel settingsState, ControlCenterViewModel controlCenterState,
             SystemActivityViewModel systemActivityState, StatusHudViewModel statusHudState,
             Func<Task> prepareShutdownAsync, IPointerInputProbe pointerInputProbe,
@@ -155,6 +161,7 @@ namespace IslandTaskbar.Presentation.Windows
             NetworkState = networkState;
             PowerState = powerState;
             NotificationState = notificationState;
+            CalendarState = calendarState;
             TrayState = trayState;
             SettingsState = settingsState;
             ControlCenterState = controlCenterState;
@@ -168,6 +175,8 @@ namespace IslandTaskbar.Presentation.Windows
             ClockState.PropertyChanged += OnClockStateChanged;
             PowerState.PropertyChanged += OnPowerStateChanged;
             NotificationState.PropertyChanged += OnNotificationStateChanged;
+            NotificationState.Items.CollectionChanged += OnNotificationItemsChanged;
+            CalendarState.PropertyChanged += OnCalendarStateChanged;
             TrayState.PropertyChanged += OnTrayStateChanged;
             TrayState.Items.CollectionChanged += OnTrayItemsChanged;
             SettingsState.ExitRequested += OnSettingsExitRequested;
@@ -254,6 +263,10 @@ namespace IslandTaskbar.Presentation.Windows
             TaskbarState.PropertyChanged += OnTaskbarStateChanged;
             PinnedAppsListView.ContainerContentChanging += OnContainerContentChanging;
             RunningWindowsListView.ContainerContentChanging += OnContainerContentChanging;
+            InitializeCalendarGridControls();
+            SyncCalendarDayHeaders();
+            SyncCalendarDays();
+            SyncNotificationItems();
             ApplyProgress(0);
             var contrastSource = createHighContrastSource(_windowHandle);
             var appearance = new IslandAppearance(this, IdleSurface, contrastSource,
@@ -314,9 +327,13 @@ namespace IslandTaskbar.Presentation.Windows
                 _surfaceLayoutDirty = true;
                 InvalidateTaskbarMeasure(TaskbarContent);
                 InvalidateTaskbarMeasure(ControlCenterContent);
-                _expandedHeight = _expandedMode == IslandMode.ControlCenter
-                    ? CalculateControlCenterHeight()
-                    : CalculateTaskbarHeight();
+                InvalidateTaskbarMeasure(NotificationsContent);
+                _expandedHeight = _expandedMode switch
+                {
+                    IslandMode.ControlCenter => CalculateControlCenterHeight(),
+                    IslandMode.Notifications => CalculateNotificationsHeight(),
+                    _ => CalculateTaskbarHeight()
+                };
                 if (!_isTransitioning) ApplyProgress(_progress);
                 WindowRoot.InvalidateMeasure();
             }
@@ -406,6 +423,7 @@ namespace IslandTaskbar.Presentation.Windows
             _taskbarMeasureDirty = true;
             InvalidateTaskbarMeasure(TaskbarContent);
             InvalidateTaskbarMeasure(ControlCenterContent);
+            InvalidateTaskbarMeasure(NotificationsContent);
             WindowRoot.InvalidateMeasure();
         }
 
@@ -467,9 +485,16 @@ namespace IslandTaskbar.Presentation.Windows
             }
         }
 
-        private async void OnClockCalendarClick(object sender, RoutedEventArgs e)
+        private void OnClockNotificationsClick(object sender, RoutedEventArgs e)
         {
-            if (_closing || _isClosed || IslandState.Mode != IslandMode.Taskbar) return;
+            if (_closing || _isClosed) return;
+            _openedByKeyboard = TaskbarClock.FocusState == FocusState.Keyboard;
+            IslandState.OpenNotifications();
+        }
+
+        private async void OnWindowsNotificationsClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed || IslandState.Mode is not (IslandMode.Taskbar or IslandMode.Notifications)) return;
             try
             {
                 bool accepted = await NotificationState.OpenCalendarAndNotificationsAsync();
@@ -488,7 +513,342 @@ namespace IslandTaskbar.Presentation.Windows
             }
             catch (Exception failure)
             {
-                Debug.WriteLine($"Clock calendar click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+                Debug.WriteLine($"Windows Notifications handoff failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
+        }
+
+        private async void OnNotificationsGrantAccessClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            try
+            {
+                await NotificationState.RequestAccessAsync();
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Notification access request failed: {failure.GetType().Name}.");
+            }
+        }
+
+        private async void OnNotificationsClearAllClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            try
+            {
+                await NotificationState.ClearAllNotificationsAsync();
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Notification clear-all failed: {failure.GetType().Name}.");
+            }
+        }
+
+        private async void OnNotificationDismissClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed || sender is not FrameworkElement { Tag: uint id }) return;
+            try
+            {
+                await NotificationState.DismissNotificationAsync(id);
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Notification dismiss failed: {failure.GetType().Name}.");
+            }
+        }
+
+        private void OnCalendarPrevMonthClick(object sender, RoutedEventArgs e)
+        {
+            if (!_closing && !_isClosed) CalendarState.PreviousMonth();
+        }
+
+        private void OnCalendarNextMonthClick(object sender, RoutedEventArgs e)
+        {
+            if (!_closing && !_isClosed) CalendarState.NextMonth();
+        }
+
+        private void OnCalendarTodayClick(object sender, RoutedEventArgs e)
+        {
+            if (!_closing && !_isClosed) CalendarState.GoToToday();
+        }
+
+        private void OnCalendarDayClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed || sender is not FrameworkElement { Tag: DateTime date }) return;
+            CalendarState.SelectDate(date);
+        }
+
+        private void OnCalendarStateChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            if (e.PropertyName == nameof(CalendarViewModel.DayHeaders))
+            {
+                SyncCalendarDayHeaders();
+            }
+            else if (e.PropertyName is nameof(CalendarViewModel.MonthYearTitle)
+                or nameof(CalendarViewModel.SelectedDate)
+                or nameof(CalendarViewModel.VisibleMonth)
+                or nameof(CalendarViewModel.VisibleYear))
+            {
+                SyncCalendarDays();
+                if (IslandState.Mode == IslandMode.Notifications)
+                {
+                    _taskbarMeasureDirty = true;
+                    InvalidateTaskbarMeasure(NotificationsContent);
+                    WindowRoot.InvalidateMeasure();
+                }
+            }
+        }
+
+        private void OnNotificationItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            SyncNotificationItems();
+            if (IslandState.Mode == IslandMode.Notifications)
+            {
+                _taskbarMeasureDirty = true;
+                InvalidateTaskbarMeasure(NotificationsContent);
+                WindowRoot.InvalidateMeasure();
+            }
+        }
+
+        private void InitializeCalendarGridControls()
+        {
+            ResourceDictionary resources = Application.Current.Resources;
+            var captionStyle = (Style)resources["Type.Caption"];
+            var mutedBrush = (Brush)resources["Text.Muted"];
+            var dayHeight = (double)resources["Calendar.Day.Height"];
+            var pillSize = (double)resources["Calendar.Day.PillSize"];
+            var pillRadius = (CornerRadius)resources["Calendar.Day.Radius"];
+            var dayPadding = (Thickness)resources["Calendar.Day.Padding"];
+            var buttonStyle = (Style)WindowRoot.Resources["PrototypeIconButton"];
+
+            CalendarDayHeadersGrid.Children.Clear();
+            _calendarHeaderLabels.Clear();
+            for (int col = 0; col < 7; col++)
+            {
+                var header = new TextBlock
+                {
+                    Style = captionStyle,
+                    Foreground = mutedBrush,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextAlignment = TextAlignment.Center
+                };
+                Grid.SetColumn(header, col);
+                CalendarDayHeadersGrid.Children.Add(header);
+                _calendarHeaderLabels.Add(header);
+            }
+
+            CalendarDaysGrid.Children.Clear();
+            _calendarDayButtons.Clear();
+            for (int index = 0; index < CalendarService.GridCellCount; index++)
+            {
+                var pill = new Border
+                {
+                    Width = pillSize,
+                    Height = pillSize,
+                    CornerRadius = pillRadius,
+                    BorderThickness = new Thickness(1),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var label = new TextBlock
+                {
+                    Style = captionStyle,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextAlignment = TextAlignment.Center
+                };
+                Typography.SetNumeralAlignment(label, FontNumeralAlignment.Tabular);
+                pill.Child = label;
+
+                var button = new Button
+                {
+                    Style = buttonStyle,
+                    Content = pill,
+                    MinHeight = dayHeight,
+                    Padding = dayPadding,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch,
+                    HorizontalContentAlignment = HorizontalAlignment.Center,
+                    VerticalContentAlignment = VerticalAlignment.Center,
+                    UseSystemFocusVisuals = true
+                };
+                button.Click += OnCalendarDayClick;
+                AutomationProperties.SetAutomationId(button, $"CalendarDay_{index}");
+                Grid.SetRow(button, index / 7);
+                Grid.SetColumn(button, index % 7);
+                CalendarDaysGrid.Children.Add(button);
+                _calendarDayButtons.Add(button);
+            }
+        }
+
+        private void SyncCalendarDayHeaders()
+        {
+            IReadOnlyList<string> headers = CalendarState.DayHeaders;
+            for (int col = 0; col < _calendarHeaderLabels.Count && col < headers.Count; col++)
+            {
+                _calendarHeaderLabels[col].Text = headers[col];
+            }
+        }
+
+        private void SyncCalendarDays()
+        {
+            ResourceDictionary resources = Application.Current.Resources;
+            var todayBrush = (Brush)resources["Music.Waveform.Fill"];
+            var selectedBorder = (Brush)resources["Border.Subtle"];
+            var selectedWash = (Brush)resources["Surface.ControlHover"];
+            var primaryText = (Brush)resources["Text.Primary"];
+            var mutedText = (Brush)resources["Text.Muted"];
+
+            for (int index = 0; index < _calendarDayButtons.Count && index < CalendarState.Days.Count; index++)
+            {
+                CalendarDayCell cell = CalendarState.Days[index];
+                Button button = _calendarDayButtons[index];
+                button.Tag = cell.Date;
+                if (button.Content is Border pill && pill.Child is TextBlock label)
+                {
+                    label.Text = cell.Day.ToString(System.Globalization.CultureInfo.CurrentCulture);
+                    if (cell.IsToday)
+                    {
+                        pill.Background = todayBrush;
+                        pill.BorderBrush = todayBrush;
+                        label.Foreground = primaryText;
+                        label.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+                    }
+                    else if (cell.IsSelected)
+                    {
+                        pill.Background = selectedWash;
+                        pill.BorderBrush = selectedBorder;
+                        label.Foreground = cell.IsCurrentMonth ? primaryText : mutedText;
+                        label.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+                    }
+                    else
+                    {
+                        pill.Background = _transparentBrush;
+                        pill.BorderBrush = _transparentBrush;
+                        label.Foreground = cell.IsCurrentMonth ? primaryText : mutedText;
+                        label.FontWeight = Microsoft.UI.Text.FontWeights.Normal;
+                    }
+                }
+                string accessibleDate = cell.Date.ToString("D", System.Globalization.CultureInfo.CurrentCulture);
+                AutomationProperties.SetName(button, cell.IsToday ? $"{accessibleDate}, Today" : accessibleDate);
+            }
+        }
+
+        private void SyncNotificationItems()
+        {
+            foreach (UIElement child in NotificationItemsPanel.Children)
+            {
+                if (child is Border border && FindChild<Button>(border) is Button existingDismiss)
+                    existingDismiss.Click -= OnNotificationDismissClick;
+            }
+            NotificationItemsPanel.Children.Clear();
+            if (NotificationState.Items.Count == 0) return;
+
+            ResourceDictionary resources = Application.Current.Resources;
+            var cardBackground = (Brush)resources["Surface.ControlHover"];
+            var borderBrush = (Brush)resources["Divider.Subtle"];
+            var itemPadding = (Thickness)resources["Notifications.Item.Padding"];
+            var cardRadius = (CornerRadius)resources["Radius.Control"];
+            var compactSpace = (double)resources["Space.Compact"];
+            var microSpace = (double)resources["Space.Micro"];
+            var dismissSize = (double)resources["Notifications.Dismiss.Size"];
+            var controlLabelStyle = (Style)resources["Type.ControlLabel"];
+            var captionStyle = (Style)resources["Type.Caption"];
+            var primaryText = (Brush)resources["Text.Primary"];
+            var secondaryText = (Brush)resources["Text.Secondary"];
+            var mutedText = (Brush)resources["Text.Muted"];
+            var iconButtonStyle = (Style)WindowRoot.Resources["PrototypeMusicIconButton"];
+
+            foreach (UserNotificationItem item in NotificationState.Items)
+            {
+                var contentGrid = new Grid { ColumnSpacing = compactSpace };
+                contentGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                contentGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var textStack = new StackPanel { Spacing = microSpace };
+                var metaGrid = new Grid { ColumnSpacing = compactSpace };
+                metaGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                metaGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var appLabel = new TextBlock
+                {
+                    Text = item.AppName,
+                    Style = captionStyle,
+                    Foreground = mutedText,
+                    MaxLines = 1,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                };
+                var timeLabel = new TextBlock
+                {
+                    Text = item.TimeText,
+                    Style = captionStyle,
+                    Foreground = mutedText
+                };
+                Typography.SetNumeralAlignment(timeLabel, FontNumeralAlignment.Tabular);
+                Grid.SetColumn(timeLabel, 1);
+                metaGrid.Children.Add(appLabel);
+                metaGrid.Children.Add(timeLabel);
+                textStack.Children.Add(metaGrid);
+
+                textStack.Children.Add(new TextBlock
+                {
+                    Text = item.Title,
+                    Style = controlLabelStyle,
+                    Foreground = primaryText,
+                    MaxLines = 1,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+
+                if (!string.IsNullOrWhiteSpace(item.Body))
+                {
+                    textStack.Children.Add(new TextBlock
+                    {
+                        Text = item.Body,
+                        Style = captionStyle,
+                        Foreground = secondaryText,
+                        MaxLines = 2,
+                        TextWrapping = TextWrapping.Wrap,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    });
+                }
+
+                var dismissButton = new Button
+                {
+                    Style = iconButtonStyle,
+                    Width = dismissSize,
+                    Height = dismissSize,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Tag = item.Id,
+                    UseSystemFocusVisuals = true,
+                    Content = new FontIcon
+                    {
+                        FontFamily = new FontFamily("Segoe Fluent Icons"),
+                        Glyph = "\uE711",
+                        FontSize = (double)resources["Type.Caption.Size"],
+                        IsTextScaleFactorEnabled = false
+                    }
+                };
+                dismissButton.Click += OnNotificationDismissClick;
+                AutomationProperties.SetAutomationId(dismissButton, $"NotificationDismiss_{item.Id}");
+                AutomationProperties.SetName(dismissButton, $"Dismiss notification from {item.AppName}");
+                ToolTipService.SetToolTip(dismissButton, "Dismiss");
+                Grid.SetColumn(dismissButton, 1);
+
+                contentGrid.Children.Add(textStack);
+                contentGrid.Children.Add(dismissButton);
+
+                NotificationItemsPanel.Children.Add(new Border
+                {
+                    Background = cardBackground,
+                    BorderBrush = borderBrush,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = cardRadius,
+                    Padding = itemPadding,
+                    Child = contentGrid,
+                    Opacity = 0.92
+                });
             }
         }
 
@@ -510,6 +870,8 @@ namespace IslandTaskbar.Presentation.Windows
         {
             if (_closing || _isClosed) return;
             _taskbarMeasureDirty = true;
+            if (IslandState.Mode == IslandMode.Notifications)
+                InvalidateTaskbarMeasure(NotificationsContent);
             WindowRoot.InvalidateMeasure();
             EvaluateAutoDismiss();
         }
@@ -1346,12 +1708,16 @@ namespace IslandTaskbar.Presentation.Windows
                     IslandMode.Status => IslandPrototypeGeometry.StatusHeight,
                     IslandMode.Taskbar => CalculateTaskbarHeight(),
                     IslandMode.ControlCenter => CalculateControlCenterHeight(),
+                    IslandMode.Notifications => CalculateNotificationsHeight(),
                     _ => IslandPrototypeGeometry.ExpandedHeight
                 };
             }
             if (IslandState.Mode != IslandMode.Taskbar)
             {
                 ShellState.CancelPending();
+            }
+            if (IslandState.Mode is not (IslandMode.Taskbar or IslandMode.Notifications))
+            {
                 NotificationState.CancelPending();
             }
             if (IsPanelMode(IslandState.Mode))
@@ -1363,10 +1729,18 @@ namespace IslandTaskbar.Presentation.Windows
                     _taskbarActivated = true;
                     TrayState.Refresh();
                 }
-                else
+                else if (IslandState.Mode == IslandMode.ControlCenter)
                 {
                     _controlCenterActivated = true;
                     _ = ControlCenterState.RefreshAsync(CancellationToken.None);
+                }
+                else if (IslandState.Mode == IslandMode.Notifications)
+                {
+                    CalendarState.GoToToday();
+                    SyncCalendarDayHeaders();
+                    SyncCalendarDays();
+                    SyncNotificationItems();
+                    _ = NotificationState.RefreshFeedAsync(CancellationToken.None);
                 }
             }
             else
@@ -1409,6 +1783,7 @@ namespace IslandTaskbar.Presentation.Windows
             ExpandedContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.Music;
             TaskbarContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.Taskbar;
             ControlCenterContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.ControlCenter;
+            NotificationsContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.Notifications;
             StatusHudContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.Status;
             // A panel/Music change keeps the envelope expanded, but still changes its input owner.
             if (_isExpanded == expanded) return;
@@ -1643,6 +2018,9 @@ namespace IslandTaskbar.Presentation.Windows
             ControlCenterContent.Opacity = ExpandedContent.Opacity;
             ControlCenterContent.Visibility = progress > 0.4 && _expandedMode == IslandMode.ControlCenter ? Visibility.Visible : Visibility.Collapsed;
             ControlCenterScrollViewer.Visibility = ControlCenterContent.Visibility;
+            NotificationsContent.Opacity = ExpandedContent.Opacity;
+            NotificationsContent.Visibility = progress > 0.4 && _expandedMode == IslandMode.Notifications ? Visibility.Visible : Visibility.Collapsed;
+            NotificationsScrollViewer.Visibility = NotificationsContent.Visibility;
             StatusHudContent.Opacity = ExpandedContent.Opacity;
             StatusHudContent.Visibility = progress > 0.4 && _expandedMode == IslandMode.Status ? Visibility.Visible : Visibility.Collapsed;
             // Layout animation is deliberate: layout and native hit testing must use the same geometry.
@@ -1696,7 +2074,9 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void OnSurfaceLayoutUpdated(object? sender, object e)
         {
-            if (_taskbarMeasureDirty && (TaskbarContent.Visibility == Visibility.Visible || ControlCenterContent.Visibility == Visibility.Visible)) UpdateDynamicTaskbarHeight();
+            if (_taskbarMeasureDirty && (TaskbarContent.Visibility == Visibility.Visible
+                || ControlCenterContent.Visibility == Visibility.Visible
+                || NotificationsContent.Visibility == Visibility.Visible)) UpdateDynamicTaskbarHeight();
             if (_surfaceProbeEnabled && TaskbarContent.Visibility == Visibility.Visible && TaskbarClock.XamlRoot is not null)
             {
                 object Bounds(FrameworkElement element)
@@ -1810,6 +2190,7 @@ namespace IslandTaskbar.Presentation.Windows
                 _taskbarMeasureDirty = true;
                 InvalidateTaskbarMeasure(TaskbarContent);
                 InvalidateTaskbarMeasure(ControlCenterContent);
+                InvalidateTaskbarMeasure(NotificationsContent);
                 WindowRoot.InvalidateMeasure();
             }))
             {
@@ -1843,7 +2224,19 @@ namespace IslandTaskbar.Presentation.Windows
             PowerState.PropertyChanged -= OnPowerStateChanged;
             PowerState.Dispose();
             NotificationState.PropertyChanged -= OnNotificationStateChanged;
+            NotificationState.Items.CollectionChanged -= OnNotificationItemsChanged;
             _ = NotificationState.DisposeAsync();
+            CalendarState.PropertyChanged -= OnCalendarStateChanged;
+            CalendarState.Dispose();
+            foreach (Button dayButton in _calendarDayButtons) dayButton.Click -= OnCalendarDayClick;
+            _calendarDayButtons.Clear();
+            _calendarHeaderLabels.Clear();
+            foreach (UIElement child in NotificationItemsPanel.Children)
+            {
+                if (child is Border border && FindChild<Button>(border) is Button existingDismiss)
+                    existingDismiss.Click -= OnNotificationDismissClick;
+            }
+            NotificationItemsPanel.Children.Clear();
             TrayState.PropertyChanged -= OnTrayStateChanged;
             TrayState.Items.CollectionChanged -= OnTrayItemsChanged;
             TrayState.Dispose();
@@ -2143,9 +2536,12 @@ namespace IslandTaskbar.Presentation.Windows
             double nextHeight;
             try
             {
-                nextHeight = IslandState.Mode == IslandMode.ControlCenter
-                    ? CalculateControlCenterHeight()
-                    : CalculateTaskbarHeight();
+                nextHeight = IslandState.Mode switch
+                {
+                    IslandMode.ControlCenter => CalculateControlCenterHeight(),
+                    IslandMode.Notifications => CalculateNotificationsHeight(),
+                    _ => CalculateTaskbarHeight()
+                };
             }
             finally { _measuringTaskbar = false; }
             if (Math.Abs(nextHeight - _expandedHeight) < 0.5) return;
@@ -2169,7 +2565,18 @@ namespace IslandTaskbar.Presentation.Windows
             return Math.Max(IslandPrototypeGeometry.NotchHeight, Math.Min(available, ControlCenterContent.DesiredSize.Height));
         }
 
-        private static bool IsPanelMode(IslandMode mode) => mode is IslandMode.Taskbar or IslandMode.ControlCenter;
+        private double CalculateNotificationsHeight()
+        {
+            double scale = IslandSurface.XamlRoot?.RasterizationScale ?? 1;
+            double panelWidth = IslandPrototypeGeometry.GetClampedPanelWidth(
+                _taskbarWidthMode, _availableDisplayWidthPixels / scale);
+            double width = panelWidth - NotificationsContent.Margin.Left - NotificationsContent.Margin.Right;
+            double available = _availableDisplayPixels / scale;
+            NotificationsContent.Measure(new Size(width, double.PositiveInfinity));
+            return Math.Max(IslandPrototypeGeometry.NotchHeight, Math.Min(available, NotificationsContent.DesiredSize.Height));
+        }
+
+        private static bool IsPanelMode(IslandMode mode) => mode is IslandMode.Taskbar or IslandMode.ControlCenter or IslandMode.Notifications;
         private bool ShouldAutoFocusExpanded => _isExpanded && _expandedMode != IslandMode.Status
             && (!IsPanelMode(_expandedMode) || _openedByKeyboard);
 
@@ -2369,6 +2776,7 @@ namespace IslandTaskbar.Presentation.Windows
         {
             if (_expandedMode == IslandMode.Taskbar) StartButton.Focus(FocusState.Keyboard);
             else if (_expandedMode == IslandMode.ControlCenter) ControlCenterOpenTaskbarButton.Focus(FocusState.Programmatic);
+            else if (_expandedMode == IslandMode.Notifications) NotificationsOpenTaskbarButton.Focus(FocusState.Programmatic);
             else if (_expandedMode == IslandMode.Music) PlayPauseButton.Focus(FocusState.Programmatic);
         }
 

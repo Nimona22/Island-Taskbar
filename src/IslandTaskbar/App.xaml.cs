@@ -158,7 +158,14 @@ namespace IslandTaskbar
                     if (!dispatcher.TryEnqueue(() => callback()))
                         Debug.WriteLine("Power refresh rejected by the shutting-down UI dispatcher.");
                 }),
-                new NotificationViewModel(new NotificationService(new Win32NotificationService(() => _mainWindow?.NativeWindowHandle ?? 0))),
+                new NotificationViewModel(
+                    new NotificationService(new Win32NotificationService(() => _mainWindow?.NativeWindowHandle ?? 0)),
+                    dispatcher: callback =>
+                    {
+                        if (!dispatcher.TryEnqueue(() => callback()))
+                            Debug.WriteLine("Notification refresh rejected by the shutting-down UI dispatcher.");
+                    }),
+                new CalendarViewModel(new CalendarService()),
                 new TrayViewModel(new TrayService(new Win32TrayService()), callback =>
                 {
                     if (!dispatcher.TryEnqueue(() => callback()))

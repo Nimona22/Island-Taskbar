@@ -60,6 +60,9 @@
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/INotificationService.cs" Link="INotificationService.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/NotificationService.cs" Link="NotificationService.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/NotificationViewModel.cs" Link="NotificationViewModel.cs" />
+    <Compile Include="../../src/IslandTaskbar/Models/CalendarModels.cs" Link="CalendarModels.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/CalendarService.cs" Link="CalendarService.cs" />
+    <Compile Include="../../src/IslandTaskbar/ViewModels/CalendarViewModel.cs" Link="CalendarViewModel.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/TraySnapshot.cs" Link="TraySnapshot.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/ITrayService.cs" Link="ITrayService.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/NotifyIconCorrelation.cs" Link="NotifyIconCorrelation.cs" />
