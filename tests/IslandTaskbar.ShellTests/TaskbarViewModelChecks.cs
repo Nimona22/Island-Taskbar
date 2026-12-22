@@ -1145,6 +1145,12 @@ internal static class TaskbarViewModelChecks
 
         public Task RefreshAvailabilityAsync(PinId pinId, CancellationToken cancellationToken) => Task.CompletedTask;
 
+        public Task<PinMutationResult> ImportMissingPinsAsync(IReadOnlyList<LaunchReference> candidates, CancellationToken cancellationToken) =>
+            Task.FromResult(new PinMutationResult(PinMutationStatus.Unchanged));
+
+        public Task<PinMutationResult> ImportNativePinsAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new PinMutationResult(PinMutationStatus.Unchanged));
+
         internal void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
 
         public ValueTask DisposeAsync()

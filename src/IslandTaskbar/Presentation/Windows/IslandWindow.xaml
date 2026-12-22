@@ -322,6 +322,9 @@
                                 Content="Add application…" AutomationProperties.AutomationId="AddApplication"
                                 AutomationProperties.Name="Add application" ToolTipService.ToolTip="Add application" Click="OnAddApplicationClick">
                             <Button.ContextFlyout><MenuFlyout Opening="OnContextFlyoutOpening" Closed="OnContextFlyoutClosed">
+                                <MenuFlyoutItem Text="Import Windows taskbar pins"
+                                                AutomationProperties.AutomationId="ImportNativePins"
+                                                Click="OnImportNativePinsClick" />
                                 <MenuFlyoutItem Text="Reload pins" Click="OnReloadPinsClick" />
                             </MenuFlyout></Button.ContextFlyout>
                         </Button>

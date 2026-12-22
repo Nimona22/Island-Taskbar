@@ -39,6 +39,33 @@ namespace IslandTaskbar.Adapters.Implementations
         public Task<ApplicationWindowIdentityResult> IdentifyWindowAsync(RunningWindowId runningWindowId, CancellationToken cancellationToken)
             => _worker.RunAsync(token => IdentifyOnApartment(runningWindowId, token), cancellationToken);
 
+        internal bool IsSelfShortcut(string shortcutPath)
+        {
+            if (string.IsNullOrWhiteSpace(shortcutPath)) return false;
+            if (string.Equals(Path.GetFileNameWithoutExtension(shortcutPath), "IslandTaskbar", StringComparison.OrdinalIgnoreCase))
+                return true;
+            try
+            {
+                return _worker.RunAsync(_ =>
+                {
+                    try
+                    {
+                        DispatchPlan plan = PrepareDispatch(new LaunchReference(LaunchReferenceKind.Shortcut, shortcutPath));
+                        return plan.Target.Kind == LaunchReferenceKind.Executable
+                            && string.Equals(Path.GetFileName(plan.Target.Value), "IslandTaskbar.exe", StringComparison.OrdinalIgnoreCase);
+                    }
+                    catch (Exception failure) when (IsExpectedFailure(failure))
+                    {
+                        return false;
+                    }
+                }, CancellationToken.None).GetAwaiter().GetResult();
+            }
+            catch (ObjectDisposedException)
+            {
+                return false;
+            }
+        }
+
         internal static ApplicationResolutionResult ResolveOnApartment(LaunchReference source, CancellationToken token, bool loadIcon)
         {
             token.ThrowIfCancellationRequested();

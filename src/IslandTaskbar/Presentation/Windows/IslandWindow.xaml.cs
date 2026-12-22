@@ -2351,6 +2351,11 @@ namespace IslandTaskbar.Presentation.Windows
             try { await TaskbarState.ReloadPinsAsync(); }
             catch (Exception failure) { Debug.WriteLine($"Reload pins click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
         }
+        private async void OnImportNativePinsClick(object sender, RoutedEventArgs e)
+        {
+            try { await TaskbarState.ImportNativePinsAsync(); }
+            catch (Exception failure) { Debug.WriteLine($"Import Windows taskbar pins failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
+        }
         private async void OnUnpinClick(object sender, RoutedEventArgs e)
         {
             try

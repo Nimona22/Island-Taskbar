@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using IslandTaskbar.Models;
@@ -38,6 +39,12 @@ namespace IslandTaskbar.Services
 
         /// <summary>Revalidates a current pin without persisting runtime state or changing its position.</summary>
         Task RefreshAvailabilityAsync(PinId pinId, CancellationToken cancellationToken);
+
+        /// <summary>Imports candidate pins only when pins.json did not exist at load time (PinsLoadStatus.Missing).</summary>
+        Task<PinMutationResult> ImportMissingPinsAsync(IReadOnlyList<LaunchReference> candidates, CancellationToken cancellationToken);
+
+        /// <summary>Reads the native Windows taskbar pinned directory and imports valid non-duplicate shortcuts on demand.</summary>
+        Task<PinMutationResult> ImportNativePinsAsync(CancellationToken cancellationToken);
     }
 }
 

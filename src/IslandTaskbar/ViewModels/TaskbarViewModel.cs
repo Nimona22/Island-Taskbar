@@ -368,6 +368,12 @@ namespace IslandTaskbar.ViewModels
             _commandStatus = result.Message ?? (result.WriteAccess == PinsWriteAccess.Writable ? "Pins reloaded." : "Pins remain read-only. Repair the storage issue, then reload.");
         });
 
+        public Task ImportNativePinsAsync() => RunCommandAsync(async token =>
+        {
+            var result = await _pins.ImportNativePinsAsync(token);
+            _commandStatus = result.Message ?? MutationMessage(result, "Windows taskbar pins imported.");
+        });
+
         private async Task RunMutationAsync(Func<CancellationToken, Task<PinMutationResult>> mutation, string success) =>
             await RunCommandAsync(async token => _commandStatus = MutationMessage(await mutation(token), success));
 

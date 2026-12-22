@@ -20,26 +20,31 @@ namespace IslandTaskbar.Services
         private readonly IPinsFileStore _store;
         private readonly IApplicationResolver _resolver;
         private readonly WindowManagerService _windows;
+        private readonly INativeTaskbarPinsReader? _nativePinsReader;
         private readonly SemaphoreSlim _gate = new(1, 1);
         private readonly object _lifetimeGate = new();
         private readonly CancellationTokenSource _lifetime = new();
         private PinManagerSnapshot _current = new(false, ImmutableArray<PinnedApp>.Empty,
             ImmutableDictionary<PinId, PinnedAppRuntimeState>.Empty, PinsWriteAccess.ReadOnly, null);
+        private PinsLoadStatus? _lastLoadStatus;
         private bool _disposing;
         private bool _presenceRequested;
         private Task? _presenceTask;
         private Task? _disposeTask;
 
-        public PinManagerService(IPinsFileStore store, IApplicationResolver resolver, WindowManagerService windows)
+        public PinManagerService(IPinsFileStore store, IApplicationResolver resolver, WindowManagerService windows,
+            INativeTaskbarPinsReader? nativePinsReader = null)
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _resolver = resolver ?? throw new ArgumentNullException(nameof(resolver));
             _windows = windows ?? throw new ArgumentNullException(nameof(windows));
+            _nativePinsReader = nativePinsReader;
             _windows.Changed += OnWindowsChanged;
         }
 
         public event EventHandler? Changed;
         public PinManagerSnapshot Current => Volatile.Read(ref _current);
+        internal PinsLoadStatus? LoadStatus => _lastLoadStatus;
 
         public Task<PinsLoadResult> InitializeAsync(CancellationToken cancellationToken) =>
             RunAsync(async token =>
@@ -52,6 +57,7 @@ namespace IslandTaskbar.Services
                         "Pins could not be loaded. Check storage and reload pins.");
                 }
                 var previous = Current;
+                _lastLoadStatus = result.Status;
                 if (result.Status is PinsLoadStatus.Loaded or PinsLoadStatus.Missing && result.Data is not null)
                 {
                     var states = result.Data.Pins.ToImmutableDictionary(pin => pin.Id,
@@ -87,7 +93,9 @@ namespace IslandTaskbar.Services
                 if (duplicate is not null) return new(PinMutationStatus.AlreadyPinned, duplicate.Id);
                 var pin = new PinnedApp(new PinId(Guid.NewGuid()), application.DisplayName,
                     application.LaunchReference, null, Current.Pins.Length);
-                return await CommitAsync(Current.Pins.Add(pin), pin.Id, resolution, token).ConfigureAwait(false);
+                var result = await CommitAsync(Current.Pins.Add(pin), pin.Id, resolution, token).ConfigureAwait(false);
+                if (result.Status == PinMutationStatus.Saved) _lastLoadStatus = PinsLoadStatus.Loaded;
+                return result;
             }, cancellationToken);
 
         public Task<PinMutationResult> UnpinAsync(PinId pinId, CancellationToken cancellationToken) =>
@@ -147,8 +155,76 @@ namespace IslandTaskbar.Services
         private static ImmutableArray<PinnedApp> Normalize(IEnumerable<PinnedApp> pins) =>
             pins.Select((pin, order) => pin with { Order = order }).ToImmutableArray();
 
-        private async Task<PinMutationResult> CommitAsync(ImmutableArray<PinnedApp> pins, PinId affected,
-            ApplicationResolutionResult? newResolution, CancellationToken token)
+        public Task<PinMutationResult> ImportMissingPinsAsync(IReadOnlyList<LaunchReference> candidates,
+            CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(candidates);
+            return RunAsync(token => ImportCoreAsync(candidates, onlyWhenMissing: true, token), cancellationToken);
+        }
+
+        public Task<PinMutationResult> ImportNativePinsAsync(CancellationToken cancellationToken) =>
+            RunAsync(token =>
+            {
+                if (_nativePinsReader is null)
+                    return Task.FromResult(new PinMutationResult(PinMutationStatus.InvalidSource,
+                        Message: "Windows taskbar pin import is unavailable."));
+                var candidates = _nativePinsReader.ReadPinnedShortcuts();
+                return ImportCoreAsync(candidates, onlyWhenMissing: false, token);
+            }, cancellationToken);
+
+        private async Task<PinMutationResult> ImportCoreAsync(IReadOnlyList<LaunchReference> candidates,
+            bool onlyWhenMissing, CancellationToken token)
+        {
+            var blocked = MutationBlocked();
+            if (blocked is not null) return blocked;
+            if (onlyWhenMissing && (_lastLoadStatus != PinsLoadStatus.Missing || Current.Pins.Length > 0))
+                return new(PinMutationStatus.Unchanged);
+            if (candidates.Count == 0)
+                return new(PinMutationStatus.Unchanged, Message: "No Windows taskbar pins found.");
+
+            var pins = Current.Pins.ToList();
+            var existingRefs = pins.Select(pin => pin.LaunchReference).ToHashSet();
+            var added = new List<(PinId Id, ApplicationResolutionResult Resolution)>();
+            foreach (var candidate in candidates)
+            {
+                token.ThrowIfCancellationRequested();
+                var resolution = await ResolveCoreAsync(candidate, token).ConfigureAwait(false);
+                if (resolution.Status != ApplicationResolutionStatus.Available || resolution.Application is null)
+                    continue;
+                var application = resolution.Application;
+                if (!existingRefs.Add(application.LaunchReference))
+                    continue;
+                var pin = new PinnedApp(new PinId(Guid.NewGuid()), application.DisplayName,
+                    application.LaunchReference, null, pins.Count);
+                pins.Add(pin);
+                added.Add((pin.Id, resolution));
+            }
+            if (added.Count == 0)
+                return new(PinMutationStatus.Unchanged, Message: "No new Windows taskbar pins to import.");
+
+            var commit = await CommitBatchAsync(Normalize(pins), added, added[0].Id, token).ConfigureAwait(false);
+            if (commit.Status == PinMutationStatus.Saved)
+            {
+                _lastLoadStatus = PinsLoadStatus.Loaded;
+                string noun = added.Count == 1 ? "pin" : "pins";
+                return commit with { Message = $"Imported {added.Count} Windows taskbar {noun}." };
+            }
+            return commit;
+        }
+
+        private Task<PinMutationResult> CommitAsync(ImmutableArray<PinnedApp> pins, PinId affected,
+            ApplicationResolutionResult? newResolution, CancellationToken token) =>
+            CommitBatchAsync(pins,
+                newResolution is null
+                    ? Array.Empty<(PinId Id, ApplicationResolutionResult Resolution)>()
+                    : [(affected, newResolution)],
+                affected,
+                token);
+
+        private async Task<PinMutationResult> CommitBatchAsync(ImmutableArray<PinnedApp> pins,
+            IReadOnlyList<(PinId Id, ApplicationResolutionResult Resolution)> addedStates,
+            PinId affected,
+            CancellationToken token)
         {
             var previous = Current;
             PinsSaveResult result;
@@ -176,8 +252,8 @@ namespace IslandTaskbar.Services
             // A canceled token after commit must not discard the new committed snapshot.
             var ids = pins.Select(pin => pin.Id).ToHashSet();
             var states = previous.RuntimeStates.Where(item => ids.Contains(item.Key)).ToImmutableDictionary();
-            if (newResolution is not null)
-                states = states.SetItem(affected, new PinnedAppRuntimeState(newResolution, ApplicationPresence.Unknown));
+            foreach (var (id, resolution) in addedStates)
+                states = states.SetItem(id, new PinnedAppRuntimeState(resolution, ApplicationPresence.Unknown));
             Publish(previous with { Pins = pins, RuntimeStates = states, Revision = result.Revision, Message = null });
             RequestPresenceRefresh();
             return new(result.Status == PinsSaveStatus.Saved ? PinMutationStatus.Saved : PinMutationStatus.Unchanged, affected);

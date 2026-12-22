@@ -121,7 +121,8 @@ namespace IslandTaskbar
                 _taskbarWindowEvents.WindowsChanged += OnNativeWindowsChanged;
             }
             var resolver = new Win32ApplicationResolver();
-            var pins = new PinManagerService(new PinsFileService(), resolver, windows);
+            var nativePinsReader = new Win32NativeTaskbarPinsReader(isSelfShortcut: resolver.IsSelfShortcut);
+            var pins = new PinManagerService(new PinsFileService(), resolver, windows, nativePinsReader);
             var clockViewModel = new ClockViewModel(new ClockService(new WindowsSystemClock()), callback =>
             {
                 if (!dispatcher.TryEnqueue(() => callback()))
@@ -270,6 +271,13 @@ namespace IslandTaskbar
             catch (OperationCanceledException) when (_mainWindow is null || _mainWindow.IsClosing)
             {
                 // Normal close cancels a still-pending GSMTC manager request.
+            }
+            if (_taskbarLifecycle is not null && !_shuttingDown && _mainWindow is not null && !_mainWindow.IsClosing
+                && pins.LoadStatus == PinsLoadStatus.Missing)
+            {
+                var candidates = await System.Threading.Tasks.Task.Run(nativePinsReader.ReadPinnedShortcuts);
+                if (!_shuttingDown && _mainWindow is not null && !_mainWindow.IsClosing)
+                    await pins.ImportMissingPinsAsync(candidates, CancellationToken.None);
             }
             if (_taskbarLifecycle is not null && !_shuttingDown)
             {
