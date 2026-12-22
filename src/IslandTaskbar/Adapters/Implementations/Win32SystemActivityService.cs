@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using IslandTaskbar.Adapters.Interfaces;
 using IslandTaskbar.Models;
+using IslandTaskbar.Services;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.NetworkManagement.IpHelper;
@@ -15,12 +17,16 @@ namespace IslandTaskbar.Adapters.Implementations
 {
     /// <summary>
     /// Native Win32 system activity adapter (US-025 / D-021):
-    /// GetSystemTimes (CPU), GlobalMemoryStatusEx (RAM), GetIfTable2 (Network), and English PDH (GPU).
+    /// PDH % Processor Utility with GetSystemTimes fallback (CPU), GlobalMemoryStatusEx (RAM),
+    /// GetIfTable2 preferring physical hardware NICs (Network), and max-engine English PDH (GPU).
     /// Holds zero PDH handles while Control Center is inactive.
     /// </summary>
     internal sealed class Win32SystemActivityService : ISystemActivityService
     {
         private const string GpuEngineCounterPath = @"\GPU Engine(*)\Utilization Percentage";
+        private const string CpuUtilityCounterPath = @"\Processor Information(_Total)\% Processor Utility";
+        private const uint IfTypeEthernetCsmacd = 6;
+        private const uint IfTypeIeee80211 = 71;
         private const uint ErrorSuccess = 0;
         private const uint PdhMoreData = 0x800007D2;
         private const uint PdhCstatusValidData = 0;
@@ -29,6 +35,7 @@ namespace IslandTaskbar.Adapters.Implementations
         private readonly object _gate = new();
         private PDH_HQUERY _pdhQuery;
         private PDH_HCOUNTER _gpuCounter;
+        private PDH_HCOUNTER _cpuCounter;
         private int _pdhCollectCount;
         private bool _sessionActive;
         private bool _disposed;
@@ -48,26 +55,43 @@ namespace IslandTaskbar.Adapters.Implementations
                 uint openStatus = PInvoke.PdhOpenQuery(default(PCWSTR), 0, &query);
                 if (openStatus != ErrorSuccess || query == default)
                 {
-                    Debug.WriteLine($"PDH GPU query open unavailable: 0x{openStatus:X8}.");
+                    Debug.WriteLine($"PDH query open unavailable: 0x{openStatus:X8}.");
                     return;
                 }
 
-                PDH_HCOUNTER counter = default;
-                uint addStatus;
+                PDH_HCOUNTER gpuCounter = default;
+                uint gpuStatus;
                 fixed (char* counterPath = GpuEngineCounterPath)
                 {
-                    addStatus = PInvoke.PdhAddEnglishCounter(query, counterPath, 0, &counter);
+                    gpuStatus = PInvoke.PdhAddEnglishCounter(query, counterPath, 0, &gpuCounter);
+                }
+                if (gpuStatus != ErrorSuccess || gpuCounter == default)
+                {
+                    gpuCounter = default;
+                    Debug.WriteLine($"PDH GPU counter unavailable: 0x{gpuStatus:X8}.");
                 }
 
-                if (addStatus != ErrorSuccess || counter == default)
+                PDH_HCOUNTER cpuCounter = default;
+                uint cpuStatus;
+                fixed (char* counterPath = CpuUtilityCounterPath)
+                {
+                    cpuStatus = PInvoke.PdhAddEnglishCounter(query, counterPath, 0, &cpuCounter);
+                }
+                if (cpuStatus != ErrorSuccess || cpuCounter == default)
+                {
+                    cpuCounter = default;
+                    Debug.WriteLine($"PDH CPU utility counter unavailable: 0x{cpuStatus:X8}.");
+                }
+
+                if (gpuCounter == default && cpuCounter == default)
                 {
                     PInvoke.PdhCloseQuery(query);
-                    Debug.WriteLine($"PDH GPU counter unavailable: 0x{addStatus:X8}.");
                     return;
                 }
 
                 _pdhQuery = query;
-                _gpuCounter = counter;
+                _gpuCounter = gpuCounter;
+                _cpuCounter = cpuCounter;
             }
         }
 
@@ -88,9 +112,12 @@ namespace IslandTaskbar.Adapters.Implementations
             (bool hasMemory, uint memoryLoad, ulong totalBytes, ulong usedBytes) = ReadPhysicalMemory();
             (bool hasNetwork, ulong receivedBytes, ulong sentBytes, int activeInterfaces) = ReadNetworkCounters();
             double? gpuPercent;
+            double? cpuUtilityPercent;
             lock (_gate)
             {
-                gpuPercent = !_disposed && _sessionActive ? ReadGpuPercentLocked() : null;
+                (gpuPercent, cpuUtilityPercent) = !_disposed && _sessionActive
+                    ? ReadPdhMetricsLocked()
+                    : (null, null);
             }
 
             return new SystemActivitySample(
@@ -107,7 +134,8 @@ namespace IslandTaskbar.Adapters.Implementations
                 ReceivedBytes: receivedBytes,
                 SentBytes: sentBytes,
                 ActiveInterfaceCount: activeInterfaces,
-                GpuUtilizationPercent: gpuPercent);
+                GpuUtilizationPercent: gpuPercent,
+                CpuUtilityPercent: cpuUtilityPercent);
         }
 
         public void Dispose()
@@ -159,9 +187,12 @@ namespace IslandTaskbar.Adapters.Implementations
                 if (error != WIN32_ERROR.NO_ERROR || table == null)
                     return (false, 0, 0, 0);
 
-                ulong rxTotal = 0;
-                ulong txTotal = 0;
-                int activeCount = 0;
+                ulong hardwareRx = 0;
+                ulong hardwareTx = 0;
+                int hardwareCount = 0;
+                ulong fallbackRx = 0;
+                ulong fallbackTx = 0;
+                int fallbackCount = 0;
                 var rows = (MIB_IF_ROW2*)&table->Table;
                 uint count = table->NumEntries;
                 for (uint index = 0; index < count; index++)
@@ -174,18 +205,32 @@ namespace IslandTaskbar.Adapters.Implementations
                     if (row.InterfaceAndOperStatusFlags.FilterInterface)
                         continue;
 
-                    unchecked
+                    if (row.InterfaceAndOperStatusFlags.HardwareInterface
+                        && (row.Type == IfTypeEthernetCsmacd || row.Type == IfTypeIeee80211))
                     {
-                        rxTotal += row.InOctets;
-                        txTotal += row.OutOctets;
+                        unchecked
+                        {
+                            hardwareRx += row.InOctets;
+                            hardwareTx += row.OutOctets;
+                        }
+                        hardwareCount++;
                     }
-                    activeCount++;
+                    else
+                    {
+                        unchecked
+                        {
+                            fallbackRx += row.InOctets;
+                            fallbackTx += row.OutOctets;
+                        }
+                        fallbackCount++;
+                    }
                 }
 
-                if (activeCount == 0)
-                    return (false, 0, 0, 0);
-
-                return (true, rxTotal, txTotal, activeCount);
+                if (hardwareCount > 0)
+                    return (true, hardwareRx, hardwareTx, hardwareCount);
+                if (fallbackCount > 0)
+                    return (true, fallbackRx, fallbackTx, fallbackCount);
+                return (false, 0, 0, 0);
             }
             catch (Exception failure) when (failure is OutOfMemoryException is false)
             {
@@ -199,19 +244,42 @@ namespace IslandTaskbar.Adapters.Implementations
             }
         }
 
-        private unsafe double? ReadGpuPercentLocked()
+        private unsafe (double? GpuPercent, double? CpuUtilityPercent) ReadPdhMetricsLocked()
         {
-            if (_pdhQuery == default || _gpuCounter == default)
-                return null;
+            if (_pdhQuery == default || (_gpuCounter == default && _cpuCounter == default))
+                return (null, null);
 
             uint collectStatus = PInvoke.PdhCollectQueryData(_pdhQuery);
             if (collectStatus != ErrorSuccess)
-                return null;
+                return (null, null);
 
             _pdhCollectCount++;
             if (_pdhCollectCount < 2)
+                return (null, null);
+
+            double? gpuPercent = _gpuCounter != default ? ReadGpuCounterLocked() : null;
+            double? cpuUtility = _cpuCounter != default ? ReadCpuUtilityCounterLocked() : null;
+            return (gpuPercent, cpuUtility);
+        }
+
+        private unsafe double? ReadCpuUtilityCounterLocked()
+        {
+            PDH_FMT_COUNTERVALUE value = default;
+            uint status = PInvoke.PdhGetFormattedCounterValue(_cpuCounter, PDH_FMT.PDH_FMT_DOUBLE, null, &value);
+            if (status != ErrorSuccess)
+                return null;
+            if (value.CStatus != PdhCstatusValidData && value.CStatus != PdhCstatusNewData)
                 return null;
 
+            double percent = value.Anonymous.doubleValue;
+            if (double.IsNaN(percent) || double.IsInfinity(percent) || percent < 0.0)
+                return null;
+
+            return Math.Clamp(percent, 0.0, 100.0);
+        }
+
+        private unsafe double? ReadGpuCounterLocked()
+        {
             uint bufferSize = 0;
             uint itemCount = 0;
             uint sizeStatus = PInvoke.PdhGetFormattedCounterArray(
@@ -242,8 +310,7 @@ namespace IslandTaskbar.Adapters.Implementations
                     return null;
 
                 var items = (PDH_FMT_COUNTERVALUE_ITEM_W*)buffer;
-                double sum = 0.0;
-                int validItems = 0;
+                var samples = new List<(string InstanceName, double Value)>((int)itemCount);
                 for (uint index = 0; index < itemCount; index++)
                 {
                     PDH_FMT_COUNTERVALUE value = items[index].FmtValue;
@@ -254,14 +321,13 @@ namespace IslandTaskbar.Adapters.Implementations
                     if (double.IsNaN(itemPercent) || double.IsInfinity(itemPercent) || itemPercent < 0.0)
                         continue;
 
-                    sum += itemPercent;
-                    validItems++;
+                    string instanceName = items[index].szName.Value != null
+                        ? Marshal.PtrToStringUni((nint)items[index].szName.Value) ?? string.Empty
+                        : string.Empty;
+                    samples.Add((instanceName, itemPercent));
                 }
 
-                if (validItems == 0)
-                    return null;
-
-                return Math.Clamp(sum, 0.0, 100.0);
+                return SystemActivityCalculator.AggregateGpuUtilization(samples);
             }
             finally
             {
@@ -277,6 +343,7 @@ namespace IslandTaskbar.Adapters.Implementations
                 _pdhQuery = default;
             }
             _gpuCounter = default;
+            _cpuCounter = default;
         }
     }
 }

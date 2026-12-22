@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using IslandTaskbar.Models;
 
@@ -31,6 +32,50 @@ namespace IslandTaskbar.Services
 
             double busyDelta = idleDelta >= totalDelta ? 0.0 : (double)(totalDelta - idleDelta);
             return Math.Clamp(busyDelta * 100.0 / totalDelta, 0.0, 100.0);
+        }
+
+        internal static double? AggregateGpuUtilization(IEnumerable<(string InstanceName, double Value)> samples)
+        {
+            ArgumentNullException.ThrowIfNull(samples);
+            var buckets = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            foreach ((string instanceName, double value) in samples)
+            {
+                if (double.IsNaN(value) || double.IsInfinity(value) || value < 0.0)
+                    continue;
+
+                string bucket = ParseGpuEngineBucket(instanceName);
+                if (buckets.TryGetValue(bucket, out double current))
+                    buckets[bucket] = current + value;
+                else
+                    buckets[bucket] = value;
+            }
+
+            if (buckets.Count == 0)
+                return null;
+
+            double maxUtilization = 0.0;
+            foreach (double bucketSum in buckets.Values)
+            {
+                if (bucketSum > maxUtilization)
+                    maxUtilization = bucketSum;
+            }
+            return Math.Clamp(maxUtilization, 0.0, 100.0);
+        }
+
+        private static string ParseGpuEngineBucket(string? instanceName)
+        {
+            if (string.IsNullOrWhiteSpace(instanceName))
+                return string.Empty;
+
+            int luidIndex = instanceName.IndexOf("luid_", StringComparison.OrdinalIgnoreCase);
+            if (luidIndex >= 0)
+                return instanceName.Substring(luidIndex);
+
+            int engTypeIndex = instanceName.IndexOf("engtype_", StringComparison.OrdinalIgnoreCase);
+            if (engTypeIndex >= 0)
+                return instanceName.Substring(engTypeIndex);
+
+            return instanceName.Trim();
         }
 
         internal static (double? DownloadBytesPerSecond, double? UploadBytesPerSecond) ComputeTransferRates(
@@ -77,9 +122,12 @@ namespace IslandTaskbar.Services
             }
 
             double elapsedSeconds = (current.TimestampUtc - prev.TimestampUtc).TotalSeconds;
-            double? cpuPercent = prev.HasCpuTimes && current.HasCpuTimes
-                ? ComputeCpuPercent(prev.IdleTicks, prev.KernelTicks, prev.UserTicks, current.IdleTicks, current.KernelTicks, current.UserTicks)
+            double? cpuUtility = current.CpuUtilityPercent is double rawCpu && !double.IsNaN(rawCpu) && !double.IsInfinity(rawCpu) && rawCpu >= 0.0
+                ? Math.Clamp(rawCpu, 0.0, 100.0)
                 : null;
+            double? cpuPercent = cpuUtility ?? (prev.HasCpuTimes && current.HasCpuTimes
+                ? ComputeCpuPercent(prev.IdleTicks, prev.KernelTicks, prev.UserTicks, current.IdleTicks, current.KernelTicks, current.UserTicks)
+                : null);
 
             bool networkAvailable = current.HasNetworkCounters && current.ActiveInterfaceCount > 0;
             (double? downloadRate, double? uploadRate) = prev.HasNetworkCounters && networkAvailable

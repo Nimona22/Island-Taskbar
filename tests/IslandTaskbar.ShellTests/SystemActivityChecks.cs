@@ -181,6 +181,64 @@ internal static class SystemActivityChecks
                 "re-opening Control Center starts a fresh baseline session cleanly");
         }
 
+        // 5. GPU max-engine aggregation & CPU utility preference / fallback
+        check(SystemActivityCalculator.AggregateGpuUtilization(Array.Empty<(string, double)>()) is null
+            && SystemActivityCalculator.AggregateGpuUtilization(new[]
+            {
+                ("pid_1_luid_0x0_0x1_phys_0_eng_0_engtype_3D", double.NaN),
+                ("pid_2_luid_0x0_0x1_phys_0_eng_0_engtype_3D", -5.0),
+                ("pid_3_luid_0x0_0x1_phys_0_eng_0_engtype_3D", double.PositiveInfinity)
+            }) is null,
+            "AggregateGpuUtilization returns null for empty or invalid GPU engine samples");
+
+        double? maxEngineGpu = SystemActivityCalculator.AggregateGpuUtilization(new[]
+        {
+            ("pid_100_luid_0x00000000_0x0000ABCD_phys_0_eng_0_engtype_3D", 25.0),
+            ("pid_200_luid_0x00000000_0x0000ABCD_phys_0_eng_0_engtype_3D", 15.0),
+            ("pid_300_luid_0x00000000_0x0000ABCD_phys_0_eng_1_engtype_Copy", 15.0)
+        });
+        check(maxEngineGpu is double gpu40 && Math.Abs(gpu40 - 40.0) < 0.001,
+            "AggregateGpuUtilization sums per engine bucket and takes max across engines (40% not 55%)");
+
+        double? clampedGpu = SystemActivityCalculator.AggregateGpuUtilization(new[]
+        {
+            ("engtype_3D", 70.0),
+            ("engtype_3D", 50.0)
+        });
+        check(clampedGpu == 100.0,
+            "AggregateGpuUtilization clamps summed engine utilization to 100%");
+
+        double? unparsedGpu = SystemActivityCalculator.AggregateGpuUtilization(new[]
+        {
+            ("custom-a", 12.0),
+            ("custom-a", 8.0),
+            ("custom-b", 19.0)
+        });
+        check(unparsedGpu is double gpu20 && Math.Abs(gpu20 - 20.0) < 0.001,
+            "AggregateGpuUtilization falls back to full instance name when unparsed");
+
+        var prevSample = new SystemActivitySample(
+            t0, true, 1000, 2000, 500, true, 50, totalRam, 16UL * OneGiB, false, 0, 0, 0, null);
+        var currWithUtility = new SystemActivitySample(
+            t0.AddSeconds(1), true, 1750, 2850, 650, true, 50, totalRam, 16UL * OneGiB, false, 0, 0, 0, 12.0, CpuUtilityPercent: 48.5);
+        var snapshotWithUtility = SystemActivityCalculator.BuildSnapshot(prevSample, currWithUtility);
+        check(snapshotWithUtility.CpuPercent is double cpuUtil && Math.Abs(cpuUtil - 48.5) < 0.001,
+            "BuildSnapshot prefers CpuUtilityPercent over GetSystemTimes delta when available");
+
+        var currUtilityClamped = currWithUtility with { CpuUtilityPercent = 132.0 };
+        check(SystemActivityCalculator.BuildSnapshot(prevSample, currUtilityClamped).CpuPercent == 100.0,
+            "BuildSnapshot clamps CpuUtilityPercent above 100% to 100%");
+
+        var currFallbackCpu = currWithUtility with { CpuUtilityPercent = null };
+        var snapshotFallback = SystemActivityCalculator.BuildSnapshot(prevSample, currFallbackCpu);
+        check(snapshotFallback.CpuPercent is double fallbackCpu && Math.Abs(fallbackCpu - 25.0) < 0.001,
+            "BuildSnapshot falls back to GetSystemTimes delta when CpuUtilityPercent is null");
+
+        var currInvalidUtility = currWithUtility with { CpuUtilityPercent = double.NaN };
+        var snapshotInvalidFallback = SystemActivityCalculator.BuildSnapshot(prevSample, currInvalidUtility);
+        check(snapshotInvalidFallback.CpuPercent is double invalidFallbackCpu && Math.Abs(invalidFallbackCpu - 25.0) < 0.001,
+            "BuildSnapshot falls back to GetSystemTimes delta when CpuUtilityPercent is NaN");
+
         // Verify disposal closed active session #2 and disposed adapter
         check(fakeSource.EndCount == 2 && fakeSource.DisposedCount == 1,
             "disposing SystemActivityViewModel closes active session and disposes underlying adapter once");

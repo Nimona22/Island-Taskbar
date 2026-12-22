@@ -16,7 +16,8 @@ namespace IslandTaskbar.Models
         ulong ReceivedBytes,
         ulong SentBytes,
         int ActiveInterfaceCount,
-        double? GpuUtilizationPercent);
+        double? GpuUtilizationPercent,
+        double? CpuUtilityPercent = null);
 
     internal sealed record SystemActivitySnapshot(
         double? CpuPercent,

@@ -170,6 +170,7 @@ PdhOpenQuery
 PdhAddEnglishCounter
 PdhCollectQueryData
 PdhGetFormattedCounterArray
+PdhGetFormattedCounterValue
 PdhCloseQuery
 PDH_FMT
 PDH_FMT_COUNTERVALUE_ITEM_W
