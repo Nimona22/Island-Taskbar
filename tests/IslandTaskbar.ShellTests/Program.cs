@@ -139,6 +139,9 @@ Console.WriteLine($"{checks - beforeMusicMode} music mode checks passed; {checks
 int beforePinImport = checks;
 await TaskbarPinImportChecks.RunAsync(Check);
 Console.WriteLine($"{checks - beforePinImport} pin import checks passed; {checks} total checks passed.");
+int beforeWindowIcons = checks;
+WindowIconChecks.Run(Check);
+Console.WriteLine($"{checks - beforeWindowIcons} window icon checks passed; {checks} total checks passed.");
 Console.WriteLine($"{checks} shell, clock and settings checks passed.");
 
 sealed class Clock : TimeProvider

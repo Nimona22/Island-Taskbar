@@ -173,3 +173,14 @@ PdhGetFormattedCounterArray
 PdhCloseQuery
 PDH_FMT
 PDH_FMT_COUNTERVALUE_ITEM_W
+EnumChildWindows
+OpenProcess
+CloseHandle
+QueryFullProcessImageName
+PROCESS_ACCESS_RIGHTS
+SHCreateItemFromParsingName
+IShellItemImageFactory
+SIIGBF
+GetObject
+BITMAP
+GetDIBits

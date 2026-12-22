@@ -14,6 +14,7 @@ using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
 using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.System.Com;
+using Windows.Win32.System.Threading;
 using Windows.Win32.UI.Accessibility;
 using Windows.Win32.UI.Shell;
 using Windows.Win32.UI.WindowsAndMessaging;
@@ -30,11 +31,24 @@ namespace IslandTaskbar.Adapters.Implementations
         private readonly List<HWINEVENTHOOK> _hooks = new();
         private readonly Dictionary<nint, RunningWindowId> _identities = new();
         private readonly Dictionary<RunningWindowId, WindowIcon?> _icons = new();
+        private readonly Dictionary<string, WindowIcon?> _packagedIcons = new(StringComparer.Ordinal);
         private readonly WindowIconLoader _executableIcons;
         private long _nextInstance;
         private nint _lastForeground;
         private int _hookThread;
         private bool _disposed;
+
+        private sealed class ChildProcessSearch
+        {
+            internal readonly uint HostProcessId;
+            internal readonly uint OwnProcessId;
+            internal uint ChildProcessId;
+            internal ChildProcessSearch(uint hostProcessId, uint ownProcessId)
+            {
+                HostProcessId = hostProcessId;
+                OwnProcessId = ownProcessId;
+            }
+        }
 
         private sealed class Enumeration
         {
@@ -100,7 +114,7 @@ namespace IslandTaskbar.Adapters.Implementations
                 lock (OwnersGate) HookOwners.TryGetValue((nint)hook, out owner);
                 owner?.OnWindowChanged(eventType, (nint)hwnd);
             }
-            catch (Exception failure) { Debug.WriteLine($"WinEvent callback failed: {failure.Message}"); }
+            catch (Exception failure) { Debug.WriteLine($"WinEvent callback failed: {failure.GetType().Name} (0x{failure.HResult:X8})"); }
         }
 
         private void OnWindowChanged(uint eventType, nint hwnd)
@@ -148,26 +162,47 @@ namespace IslandTaskbar.Adapters.Implementations
                 var candidate = ReadCandidate(hwnd);
                 if (candidate is null || !WindowEligibility.IsEligible(candidate, _ownProcessId)) continue;
                 RunningWindowId id = Identity(candidate);
+                bool isFrameWindow = WindowIconPixels.IsApplicationFrameWindow(candidate.ClassName);
+                uint? childProcessId = isFrameWindow ? FindHostedChildProcessId(hwnd, candidate.ProcessId) : null;
+                uint effectiveProcessId = childProcessId ?? candidate.ProcessId;
                 string processName = "Application";
-                string? executable = null;
+                string? executable = ReadProcessImagePath(effectiveProcessId);
                 try
                 {
-                    using var process = Process.GetProcessById((int)id.ProcessId);
+                    using var process = Process.GetProcessById((int)effectiveProcessId);
                     processName = process.ProcessName;
-                    try { executable = process.MainModule?.FileName; }
-                    catch (Win32Exception failure) { Debug.WriteLine($"Read process image {id.ProcessId}: {failure.NativeErrorCode}"); }
+                    if (executable is null)
+                    {
+                        try { executable = process.MainModule?.FileName; }
+                        catch (Win32Exception failure) { Debug.WriteLine($"Read process image {effectiveProcessId}: {failure.NativeErrorCode}"); }
+                    }
                 }
                 catch (Exception failure) when (failure is ArgumentException or InvalidOperationException or Win32Exception)
-                { Debug.WriteLine($"Read process {id.ProcessId}: {failure.Message}"); }
+                { Debug.WriteLine($"Read process {effectiveProcessId}: {failure.GetType().Name} (0x{failure.HResult:X8})"); }
 
                 WindowIcon? icon;
                 bool cached;
                 lock (_gate) cached = _icons.TryGetValue(id, out icon);
-                if (!cached) icon = ReadIcon(hwnd);
-                // A shell result may complete before this pass stores its null fallback.
-                // Consult its cache on later snapshots without requerying the window icon.
-                if (icon is null && executable is not null) icon = _executableIcons.Get(executable);
-                if (!cached || icon is not null)
+                bool recheckFrame = isFrameWindow && icon is null;
+                if (!cached || recheckFrame)
+                {
+                    string? aumid = ReadProcessAumid(effectiveProcessId);
+                    icon = WindowIconPixels.SelectWindowIcon(
+                        isFrameWindow,
+                        childProcessId is not null,
+                        aumid,
+                        executable,
+                        GetOrReadPackagedAppIcon,
+                        () => ReadIcon(hwnd),
+                        _executableIcons.Get);
+                }
+                else if (icon is null && executable is not null && !WindowIconPixels.IsApplicationFrameHostExecutable(executable))
+                {
+                    // A shell result may complete before this pass stores its null fallback.
+                    // Consult its cache on later snapshots without requerying the window icon.
+                    icon = _executableIcons.Get(executable);
+                }
+                if ((!cached && !(isFrameWindow && childProcessId is null && icon is null)) || icon is not null)
                 {
                     lock (_gate)
                         if (!_disposed && _identities.TryGetValue((nint)hwnd, out var current) && current == id) _icons[id] = icon;
@@ -281,6 +316,158 @@ namespace IslandTaskbar.Adapters.Implementations
             return CanActivate(window) ? WindowActivationResult.Success : WindowActivationResult.Unavailable;
         }
 
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static unsafe BOOL OnEnumeratedChildWindow(HWND hwnd, LPARAM state)
+        {
+            var search = (ChildProcessSearch)GCHandle.FromIntPtr(state.Value).Target!;
+            uint childProcessId = 0;
+            uint threadId = PInvoke.GetWindowThreadProcessId(hwnd, &childProcessId);
+            if (threadId != 0 && childProcessId != 0
+                && childProcessId != search.HostProcessId && childProcessId != search.OwnProcessId)
+            {
+                search.ChildProcessId = childProcessId;
+                return false;
+            }
+            return true;
+        }
+
+        private unsafe uint? FindHostedChildProcessId(HWND hwnd, uint hostProcessId)
+        {
+            var search = new ChildProcessSearch(hostProcessId, _ownProcessId);
+            GCHandle state = GCHandle.Alloc(search);
+            try
+            {
+                PInvoke.EnumChildWindows(hwnd, &OnEnumeratedChildWindow, (LPARAM)GCHandle.ToIntPtr(state));
+                return search.ChildProcessId == 0 ? null : search.ChildProcessId;
+            }
+            finally { state.Free(); }
+        }
+
+        private static unsafe string? ReadProcessImagePath(uint processId)
+        {
+            if (processId == 0) return null;
+            HANDLE handle = PInvoke.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
+            if (handle == default) return null;
+            try
+            {
+                char[] buffer = new char[1024];
+                uint length = (uint)buffer.Length;
+                fixed (char* text = buffer)
+                {
+                    if (!PInvoke.QueryFullProcessImageName(handle, PROCESS_NAME_FORMAT.PROCESS_NAME_WIN32, text, &length) || length == 0)
+                        return null;
+                }
+                return new string(buffer, 0, (int)length);
+            }
+            finally
+            {
+                PInvoke.CloseHandle(handle);
+            }
+        }
+
+        private static unsafe string? ReadProcessAumid(uint processId)
+        {
+            if (processId == 0) return null;
+            HANDLE handle = PInvoke.OpenProcess(PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
+            if (handle == default) return null;
+            try
+            {
+                char[] buffer = new char[256];
+                uint length = (uint)buffer.Length;
+                using var safeHandle = new Microsoft.Win32.SafeHandles.SafeFileHandle((nint)handle.Value, ownsHandle: false);
+                WIN32_ERROR result = PInvoke.GetApplicationUserModelId(safeHandle, ref length, buffer);
+                if (result != WIN32_ERROR.ERROR_SUCCESS || length <= 1) return null;
+                int end = Array.IndexOf(buffer, '\0');
+                return end > 0 ? new string(buffer, 0, end) : new string(buffer, 0, (int)length - 1);
+            }
+            finally
+            {
+                PInvoke.CloseHandle(handle);
+            }
+        }
+
+        private WindowIcon? GetOrReadPackagedAppIcon(string aumid)
+        {
+            lock (_gate)
+            {
+                if (_disposed) return null;
+                if (_packagedIcons.TryGetValue(aumid, out WindowIcon? cached)) return cached;
+            }
+            WindowIcon? icon = ReadPackagedAppIcon(aumid);
+            lock (_gate)
+            {
+                if (!_disposed) _packagedIcons[aumid] = icon;
+            }
+            return icon;
+        }
+
+        internal static unsafe WindowIcon? ReadPackagedAppIcon(string aumid)
+        {
+            if (string.IsNullOrWhiteSpace(aumid)) return null;
+            int comResult = PInvoke.CoInitializeEx(null, COINIT.COINIT_APARTMENTTHREADED).Value;
+            IShellItemImageFactory* factory = null;
+            HBITMAP hBitmap = default;
+            HDC dc = default;
+            try
+            {
+                string parsingName = $"shell:AppsFolder\\{aumid}";
+                Guid iid = typeof(IShellItemImageFactory).GUID;
+                void* rawFactory = null;
+                HRESULT hr;
+                fixed (char* name = parsingName)
+                {
+                    hr = PInvoke.SHCreateItemFromParsingName(name, null, &iid, &rawFactory);
+                }
+                if (hr.Failed || rawFactory == null) return null;
+                factory = (IShellItemImageFactory*)rawFactory;
+
+                SIZE size = new() { cx = WindowIconPixels.IconSize, cy = WindowIconPixels.IconSize };
+                factory->GetImage(size, SIIGBF.SIIGBF_ICONONLY | SIIGBF.SIIGBF_BIGGERSIZEOK, &hBitmap);
+                if (hBitmap == default) return null;
+
+                BITMAP bmp = default;
+                if (PInvoke.GetObject((HGDIOBJ)hBitmap, sizeof(BITMAP), &bmp) == 0 || bmp.bmWidth <= 0 || bmp.bmHeight <= 0)
+                    return null;
+
+                dc = PInvoke.CreateCompatibleDC(default);
+                if (dc == default) return null;
+
+                int width = bmp.bmWidth;
+                int height = bmp.bmHeight;
+                byte[] pixels = new byte[checked(width * height * 4)];
+                BITMAPINFO info = new()
+                {
+                    bmiHeader = new BITMAPINFOHEADER
+                    {
+                        biSize = (uint)sizeof(BITMAPINFOHEADER),
+                        biWidth = width,
+                        biHeight = -height,
+                        biPlanes = 1,
+                        biBitCount = 32,
+                        biCompression = 0 // BI_RGB
+                    }
+                };
+                fixed (byte* buffer = pixels)
+                {
+                    int rows = PInvoke.GetDIBits(dc, hBitmap, 0, (uint)height, buffer, &info, DIB_USAGE.DIB_RGB_COLORS);
+                    if (rows == 0) return null;
+                }
+                return WindowIconPixels.NormalizeToIcon32(width, height, pixels);
+            }
+            catch (Exception failure) when (failure is OverflowException or COMException or Win32Exception)
+            {
+                Debug.WriteLine($"Read packaged app icon failed: {failure.GetType().Name} (0x{failure.HResult:X8})");
+                return null;
+            }
+            finally
+            {
+                if (dc != default && !PInvoke.DeleteDC(dc)) Debug.WriteLine("Delete packaged icon DC failed.");
+                if (hBitmap != default && !PInvoke.DeleteObject((HGDIOBJ)hBitmap)) Debug.WriteLine("Delete packaged icon bitmap failed.");
+                if (factory != null) factory->Release();
+                if (comResult >= 0) PInvoke.CoUninitialize();
+            }
+        }
+
         private static unsafe WindowIcon? ReadIcon(HWND hwnd)
         {
             HICON owned = default;
@@ -291,7 +478,7 @@ namespace IslandTaskbar.Adapters.Implementations
                 {
                     nuint result = 0;
                     var sent = PInvoke.SendMessageTimeout(hwnd, 0x007F, (WPARAM)size, (LPARAM)(nint)PInvoke.GetDpiForWindow(hwnd),
-                        SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG | SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_BLOCK, 40, &result);
+                        SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG | SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_BLOCK, 100, &result);
                     if (sent.Value != 0 && result != 0) owned = PInvoke.CopyIcon((HICON)(nint)result);
                     if (owned != default) break;
                 }
@@ -317,7 +504,7 @@ namespace IslandTaskbar.Adapters.Implementations
             try
             {
                 SHFILEINFOW info = default;
-                if (PInvoke.SHGetFileInfo(executable, 0, ref info, SHGFI_FLAGS.SHGFI_ICON | SHGFI_FLAGS.SHGFI_SMALLICON) != 0)
+                if (PInvoke.SHGetFileInfo(executable, 0, ref info, SHGFI_FLAGS.SHGFI_ICON | SHGFI_FLAGS.SHGFI_LARGEICON) != 0)
                     owned = info.hIcon;
                 return owned == default ? null : RasterizeIcon(owned);
             }
@@ -388,6 +575,7 @@ namespace IslandTaskbar.Adapters.Implementations
                 _disposed = true;
                 _identities.Clear();
                 _icons.Clear();
+                _packagedIcons.Clear();
             }
             _executableIcons.Changed -= OnExecutableIconLoaded;
             _executableIcons.Dispose();
