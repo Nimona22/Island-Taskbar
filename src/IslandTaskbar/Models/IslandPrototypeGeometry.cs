@@ -12,8 +12,8 @@ namespace IslandTaskbar.Models
         internal const double ExpandedWidth = 380;
         internal const double ExpandedHeight = 72;
         // US-026: temporary top-edge status pill dimensions, DIP.
-        internal const double StatusWidth = 228;
-        internal const double StatusHeight = 34;
+        internal const double StatusWidth = 268;
+        internal const double StatusHeight = 46;
         internal const double ShoulderInset = 12;
         internal const double TaskbarWidth = 420;
         // US-027: optional wide panel width and host margin, DIP.

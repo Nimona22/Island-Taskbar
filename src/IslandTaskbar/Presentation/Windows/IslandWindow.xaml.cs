@@ -1017,6 +1017,15 @@ namespace IslandTaskbar.Presentation.Windows
         private void UpdateSystemActivity() => SystemActivityState.SetActive(!_isClosed && !_closing
             && _isWindowVisible && _isInViewport && _isExpanded && _expandedMode == IslandMode.ControlCenter);
 
+        private Brush StatusIconBrush(bool alert) =>
+            (Brush)Application.Current.Resources[alert ? "Text.Secondary" : "Music.Waveform.Fill"];
+
+        private double StatusBarOpacity(bool alert) =>
+            alert ? (double)Application.Current.Resources["StatusHud.Bar.MutedOpacity"] : 1.0;
+
+        private Visibility StatusTextVisibility(bool hasLevel) =>
+            hasLevel ? Visibility.Collapsed : Visibility.Visible;
+
         private void OnStatusHudStateChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (_isClosed || _closing) return;

@@ -17,5 +17,7 @@ namespace IslandTaskbar.Models
         string Title,
         string Detail,
         string AccessibleText,
-        TimeSpan Duration);
+        TimeSpan Duration,
+        double? LevelFraction = null,
+        bool IsMutedOrAlert = false);
 }

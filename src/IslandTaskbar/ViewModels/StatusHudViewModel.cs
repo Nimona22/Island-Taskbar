@@ -52,6 +52,8 @@ namespace IslandTaskbar.ViewModels
         private NetworkSnapshot? _networkBaseline;
         private bool _disposed;
         private bool _hasNotice;
+        private double? _levelFraction;
+        private bool _isMutedOrAlert;
         private string _glyph = string.Empty;
         private string _title = string.Empty;
         private string _detail = string.Empty;
@@ -78,6 +80,9 @@ namespace IslandTaskbar.ViewModels
         public event PropertyChangedEventHandler? PropertyChanged;
 
         public bool HasNotice { get { lock (_gate) return _hasNotice; } }
+        public bool HasLevelBar { get { lock (_gate) return _levelFraction.HasValue; } }
+        public double LevelPercent { get { lock (_gate) return _levelFraction.GetValueOrDefault() * 100; } }
+        public bool IsMutedOrAlert { get { lock (_gate) return _isMutedOrAlert; } }
         public string Glyph { get { lock (_gate) return _glyph; } }
         public string Title { get { lock (_gate) return _title; } }
         public string Detail { get { lock (_gate) return _detail; } }
@@ -117,7 +122,7 @@ namespace IslandTaskbar.ViewModels
         private void SyncFromHud()
         {
             TemporaryStatusNotice? notice;
-            bool hasChanges = false;
+            bool hasLevelChanged, levelChanged, alertChanged;
             bool hasNoticeChanged, glyphChanged, titleChanged, detailChanged, accessibleChanged;
             lock (_gate)
             {
@@ -129,6 +134,13 @@ namespace IslandTaskbar.ViewModels
                 string detail = notice?.Detail ?? string.Empty;
                 string accessible = notice?.AccessibleText ?? string.Empty;
                 hasNoticeChanged = hasNotice != _hasNotice;
+                double? level = notice?.LevelFraction;
+                bool alert = notice?.IsMutedOrAlert ?? false;
+                hasLevelChanged = level.HasValue != _levelFraction.HasValue;
+                levelChanged = level.GetValueOrDefault() != _levelFraction.GetValueOrDefault();
+                alertChanged = alert != _isMutedOrAlert;
+                _levelFraction = level;
+                _isMutedOrAlert = alert;
                 glyphChanged = !string.Equals(glyph, _glyph, StringComparison.Ordinal);
                 titleChanged = !string.Equals(title, _title, StringComparison.Ordinal);
                 detailChanged = !string.Equals(detail, _detail, StringComparison.Ordinal);
@@ -138,9 +150,10 @@ namespace IslandTaskbar.ViewModels
                 _title = title;
                 _detail = detail;
                 _accessibleText = accessible;
-                hasChanges = hasNoticeChanged || glyphChanged || titleChanged || detailChanged || accessibleChanged;
             }
-            if (!hasChanges) return;
+            if (hasLevelChanged) Notify(nameof(HasLevelBar));
+            if (levelChanged) Notify(nameof(LevelPercent));
+            if (alertChanged) Notify(nameof(IsMutedOrAlert));
             if (hasNoticeChanged) Notify(nameof(HasNotice));
             if (glyphChanged) Notify(nameof(Glyph));
             if (titleChanged) Notify(nameof(Title));
@@ -266,11 +279,9 @@ namespace IslandTaskbar.ViewModels
                 : percent <= 66 ? VolumeMediumGlyph
                 : VolumeHighGlyph;
             string percentText = percent.ToString(CultureInfo.InvariantCulture) + "%";
-            if (snapshot.IsMuted)
-                return new(TemporaryStatusKind.Audio, glyph, "Volume", "Muted",
-                    "Volume muted, " + percentText, NoticeDuration);
-            return new(TemporaryStatusKind.Audio, glyph, "Volume", percentText,
-                "Volume " + percentText, NoticeDuration);
+            return new(TemporaryStatusKind.Audio, glyph, "Volume", snapshot.IsMuted ? "Muted" : percentText,
+                (snapshot.IsMuted ? "Volume muted, " : "Volume ") + percentText, NoticeDuration,
+                Math.Clamp(snapshot.VolumeScalar, 0.0, 1.0), snapshot.IsMuted);
         }
 
         private static TemporaryStatusNotice? CreatePowerNotice(PowerStatusSnapshot previous, PowerStatusSnapshot current)
@@ -295,7 +306,7 @@ namespace IslandTaskbar.ViewModels
                     _ => BatteryGlyph
                 };
                 return new(TemporaryStatusKind.Power, glyph, title, percentText,
-                    title + ", battery " + percentText, NoticeDuration);
+                    title + ", battery " + percentText, NoticeDuration, percent / 100.0);
             }
             if (previous.IsEnergySaverOn != current.IsEnergySaverOn)
             {
@@ -303,7 +314,7 @@ namespace IslandTaskbar.ViewModels
                 return new(TemporaryStatusKind.Power,
                     current.IsEnergySaverOn ? BatterySaverGlyph : BatteryGlyph,
                     "Battery saver", detail,
-                    "Battery saver " + detail.ToLowerInvariant(), NoticeDuration);
+                    "Battery saver " + detail.ToLowerInvariant(), NoticeDuration, percent / 100.0);
             }
             return null;
         }
@@ -321,13 +332,13 @@ namespace IslandTaskbar.ViewModels
         {
             if (snapshot.Connectivity == NetworkConnectivityKind.Disconnected)
                 return new(TemporaryStatusKind.Network, OfflineGlyph, "Network", "Disconnected",
-                    "Network disconnected", NoticeDuration);
+                    "Network disconnected", NoticeDuration, IsMutedOrAlert: true);
             if (snapshot.Connectivity == NetworkConnectivityKind.NoInternet)
                 return new(TemporaryStatusKind.Network, LimitedGlyph, "Network", "No internet",
-                    "Network connected without internet", NoticeDuration);
+                    "Network connected without internet", NoticeDuration, IsMutedOrAlert: true);
             if (snapshot.Connectivity == NetworkConnectivityKind.LimitedInternet)
                 return new(TemporaryStatusKind.Network, LimitedGlyph, "Network", "Limited internet",
-                    "Network has limited internet access", NoticeDuration);
+                    "Network has limited internet access", NoticeDuration, IsMutedOrAlert: true);
             string transport = snapshot.Transport switch
             {
                 NetworkTransportKind.Wifi => "Wi-Fi",

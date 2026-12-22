@@ -132,8 +132,13 @@ internal static class StatusHudChecks
             check(hud.Current is null && gate.Count == 0,
                 "duplicate baseline audio snapshots never produce a notice");
 
+            var changes = new System.Collections.Generic.HashSet<string?>();
+            vm.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
             audioAdapter.Push(new AudioSnapshot(true, 0.45f, false));
             var audioWait = gate.ExpectWait();
+            check(vm.HasLevelBar && Math.Abs(vm.LevelPercent - 45) < 0.001 && !vm.IsMutedOrAlert
+                && changes.Contains(nameof(vm.HasLevelBar)) && changes.Contains(nameof(vm.LevelPercent)),
+                "volume shows and announces the current level");
             check(hud.Current is { Kind: TemporaryStatusKind.Audio } notice
                 && notice.Title == "Volume" && notice.Detail == "45%" && notice.Glyph == "\uE994"
                 && notice.AccessibleText == "Volume 45%"
@@ -146,17 +151,20 @@ internal static class StatusHudChecks
             audioAdapter.Push(new AudioSnapshot(true, 0.75f, false));
             var waitC = gate.ExpectWait();
             check(audioWait.Cancellation.IsCancellationRequested && waitB.Cancellation.IsCancellationRequested
-                && gate.Count == 0 && hud.Current is { Detail: "75%" } && vm.Detail == "75%",
+                && gate.Count == 0 && hud.Current is { Detail: "75%" } && vm.Detail == "75%"
+                && vm.HasLevelBar && vm.LevelPercent == 75 && !vm.IsMutedOrAlert,
                 "rapid volume steps coalesce in place and reset the single timer");
 
             audioAdapter.Push(new AudioSnapshot(true, 0.75f, true));
             var muteWait = gate.ExpectWait();
             check(waitC.Cancellation.IsCancellationRequested && hud.Current is { Detail: "Muted" } muted
                 && muted.Glyph == "\uE74F" && muted.AccessibleText == "Volume muted, 75%"
-                && vm.Detail == "Muted",
+                && vm.Detail == "Muted" && vm.HasLevelBar && vm.LevelPercent == 75 && vm.IsMutedOrAlert
+                && changes.Contains(nameof(vm.IsMutedOrAlert)),
                 "mute toggle updates the notice in place with muted glyph and accessible text");
 
             muteWait.Release();
+            check(!vm.HasLevelBar && vm.LevelPercent == 0 && !vm.IsMutedOrAlert, "dismiss clears level and mute");
             check(hud.Current is null && !vm.HasNotice && vm.Title == string.Empty && vm.Detail == string.Empty,
                 "auto-dismiss clears both service and view model state");
 
@@ -164,7 +172,7 @@ internal static class StatusHudChecks
             var powerWait = gate.ExpectWait();
             check(hud.Current is { Kind: TemporaryStatusKind.Power } power && power.Title == "On battery"
                 && power.Detail == "80%" && power.AccessibleText == "On battery, battery 80%"
-                && vm.Title == "On battery",
+                && vm.Title == "On battery" && vm.HasLevelBar && vm.LevelPercent == 80 && !vm.IsMutedOrAlert,
                 "unplugging transitions from the power baseline to an on-battery notice");
             powerWait.Release();
             check(hud.Current is null, "power notice auto-dismisses cleanly");
@@ -174,6 +182,7 @@ internal static class StatusHudChecks
                 "ordinary discharging percentage drift does not spam power popups");
             powerAdapter.Push(new PowerStatusSnapshot(true, true, 79, PowerChargeState.Discharging, false, true));
             var saverWait = gate.ExpectWait();
+            check(vm.HasLevelBar && vm.LevelPercent == 79, "saver keeps the current battery level");
             check(hud.Current is { Title: "Battery saver", Detail: "On" } saver && saver.Glyph == "\uEA94",
                 "battery saver toggle produces a genuine power notice");
             saverWait.Release();
@@ -185,6 +194,7 @@ internal static class StatusHudChecks
             networkAdapter.Push(new NetworkSnapshot(true, NetworkTransportKind.Unknown,
                 NetworkConnectivityKind.Disconnected, 0, null));
             var disconnectWait = gate.ExpectWait();
+            check(!vm.HasLevelBar && vm.LevelPercent == 0 && vm.IsMutedOrAlert, "offline is a text-only alert");
             check(hud.Current is { Kind: TemporaryStatusKind.Network, Title: "Network", Detail: "Disconnected" } offline
                 && offline.Glyph == "\uF384" && offline.AccessibleText == "Network disconnected",
                 "network disconnect produces an honest disconnected notice");
@@ -192,10 +202,27 @@ internal static class StatusHudChecks
             networkAdapter.Push(new NetworkSnapshot(true, NetworkTransportKind.Wifi,
                 NetworkConnectivityKind.Internet, 5, "Home"));
             var connectWait = gate.ExpectWait();
+            check(!vm.HasLevelBar && vm.LevelPercent == 0 && !vm.IsMutedOrAlert, "reconnect clears the alert without a bar");
             check(hud.Current is { Title: "Wi-Fi", Detail: "Home" } online && online.Glyph == "\uE701"
                 && online.AccessibleText == "Wi-Fi connected to Home",
                 "reconnect produces a readable connected notice with profile name");
-            connectWait.Release();
+            audioAdapter.Push(new AudioSnapshot(true, -0.1f, false));
+            var silentWait = gate.ExpectWait();
+            check(connectWait.Cancellation.IsCancellationRequested && vm.HasLevelBar && vm.LevelPercent == 0,
+                "zero volume replaces text-only network status with an empty track");
+            audioAdapter.Push(new AudioSnapshot(true, 1.1f, false));
+            var loudWait = gate.ExpectWait();
+            check(silentWait.Cancellation.IsCancellationRequested && vm.LevelPercent == 100,
+                "volume level clamps at full scale");
+            powerAdapter.Push(new PowerStatusSnapshot(true, true, -1, PowerChargeState.Charging, true, false));
+            var chargingWait = gate.ExpectWait();
+            check(loudWait.Cancellation.IsCancellationRequested && vm.HasLevelBar && vm.LevelPercent == 0,
+                "charging replaces volume and clamps negative battery levels");
+            powerAdapter.Push(new PowerStatusSnapshot(true, true, 101, PowerChargeState.Full, true, false));
+            var fullWait = gate.ExpectWait();
+            check(chargingWait.Cancellation.IsCancellationRequested && vm.HasLevelBar && vm.LevelPercent == 100,
+                "battery level clamps at full scale");
+            fullWait.Release();
         }
         finally
         {

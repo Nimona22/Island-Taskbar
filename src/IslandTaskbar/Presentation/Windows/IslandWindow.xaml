@@ -213,19 +213,38 @@
                     Click="OnStatusHudClick">
                 <Border CornerRadius="{StaticResource Radius.Panel}"
                         Padding="{StaticResource StatusHud.Content.Margin}">
-                    <Grid ColumnSpacing="{StaticResource Space.Compact}">
+                    <Grid ColumnSpacing="{StaticResource Space.Standard}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <FontIcon Grid.Column="0" FontFamily="Segoe Fluent Icons"
-                                  Glyph="{x:Bind StatusHudState.Glyph, Mode=OneWay}"
-                                  FontSize="{StaticResource StatusHud.Icon.Size}"
-                                  Foreground="{StaticResource Music.Text.Primary}"
-                                  IsTextScaleFactorEnabled="False"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal"
-                                    Spacing="{StaticResource Space.Micro}" VerticalAlignment="Center">
+                        <Border Width="{StaticResource StatusHud.IconBadge.Size}"
+                                Height="{StaticResource StatusHud.IconBadge.Size}"
+                                CornerRadius="{StaticResource Radius.Panel}"
+                                Background="{StaticResource Surface.ElevatedFallback}"
+                                BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1">
+                            <FontIcon FontFamily="Segoe Fluent Icons" IsTextScaleFactorEnabled="False"
+                                      Glyph="{x:Bind StatusHudState.Glyph, Mode=OneWay}"
+                                      FontSize="{StaticResource StatusHud.Icon.Size}"
+                                      Foreground="{x:Bind StatusIconBrush(StatusHudState.IsMutedOrAlert), Mode=OneWay}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Space.Micro}"
+                                    Visibility="{x:Bind StatusHudState.HasLevelBar, Mode=OneWay}">
+                            <TextBlock Text="{x:Bind StatusHudState.Title, Mode=OneWay}"
+                                       Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Secondary}"
+                                       MaxLines="1" TextTrimming="CharacterEllipsis" />
+                            <Border Height="{StaticResource StatusHud.Bar.Height}" Background="{StaticResource Border.Subtle}"
+                                    CornerRadius="{StaticResource StatusHud.Bar.CornerRadius}">
+                                <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind StatusHudState.LevelPercent, Mode=OneWay}"
+                                             CornerRadius="{StaticResource StatusHud.Bar.CornerRadius}"
+                                             Opacity="{x:Bind StatusBarOpacity(StatusHudState.IsMutedOrAlert), Mode=OneWay}"
+                                             Foreground="{StaticResource Music.Waveform.Fill}" Background="{x:Null}"
+                                             AutomationProperties.AccessibilityView="Raw" />
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center"
+                                    Visibility="{x:Bind StatusTextVisibility(StatusHudState.HasLevelBar), Mode=OneWay}">
                             <TextBlock Text="{x:Bind StatusHudState.Title, Mode=OneWay}"
                                        Style="{StaticResource Type.ControlLabel}"
                                        Foreground="{StaticResource Music.Text.Primary}"
@@ -233,10 +252,15 @@
                                        VerticalAlignment="Center" />
                             <TextBlock Text="{x:Bind StatusHudState.Detail, Mode=OneWay}"
                                        Style="{StaticResource Type.Caption}"
-                                       Foreground="{StaticResource Music.Text.Secondary}"
+                                       Foreground="{StaticResource Text.Secondary}"
                                        MaxLines="1" TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" />
                         </StackPanel>
+                        <TextBlock Grid.Column="2" Text="{x:Bind StatusHudState.Detail, Mode=OneWay}"
+                                   Visibility="{x:Bind StatusHudState.HasLevelBar, Mode=OneWay}"
+                                   MinWidth="{StaticResource StatusHud.Value.MinWidth}" TextAlignment="Right"
+                                   Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"
+                                   Style="{StaticResource Type.ControlLabel}" Foreground="{StaticResource Music.Text.Primary}" />
                     </Grid>
                 </Border>
             </Button>
