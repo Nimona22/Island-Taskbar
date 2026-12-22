@@ -13,6 +13,7 @@
 *.pem
 *.key
 *.pfx
+*.msix
 *.p12
 *.cer
 *.crt
@@ -60,6 +61,7 @@ docs/
 *.LaunchContext.json
 *.TopmostInvestigation.json
 *.ps1
+!packaging/SparsePackage/Register-DevSparsePackage.ps1
 .playwright-mcp/
 *.wav
 *.mp3

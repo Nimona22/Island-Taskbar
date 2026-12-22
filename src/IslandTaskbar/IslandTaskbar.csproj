@@ -15,6 +15,10 @@
     <!-- PROVISIONAL — OD-014: development-only unpackaged configuration; final packaging and distribution model awaits SPIKE-005. -->
     <WindowsPackageType>None</WindowsPackageType>
     <EnableMsixTooling>false</EnableMsixTooling>
+    <!-- SPIKE-005 / D-024: keep the unpackaged bootstrapper for normal launch, but no-op when
+         Windows grants package identity through the external-location sparse package. -->
+    <WindowsAppSDKBootstrapAutoInitializeOptions_OnNoMatch_ShowUI>true</WindowsAppSDKBootstrapAutoInitializeOptions_OnNoMatch_ShowUI>
+    <WindowsAppSDKBootstrapAutoInitializeOptions_OnPackageIdentity_NoOp>true</WindowsAppSDKBootstrapAutoInitializeOptions_OnPackageIdentity_NoOp>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
