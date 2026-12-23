@@ -24,6 +24,25 @@
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Text.Primary}" />
                 </Grid>
             </DataTemplate>
+            <!-- Issue #13: Start & Search launcher app tile; crisp square icon with a glyph fallback. -->
+            <DataTemplate x:Key="LauncherAppTile" x:DataType="viewModels:AppPickerItemViewModel">
+                <StackPanel Width="{StaticResource Launcher.Item.Width}" Height="{StaticResource Launcher.Item.Height}"
+                            Spacing="{StaticResource Space.Micro}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                            AutomationProperties.Name="{x:Bind DisplayName}">
+                    <Grid Width="{StaticResource Launcher.AppIcon.Size}" Height="{StaticResource Launcher.AppIcon.Size}"
+                          HorizontalAlignment="Center">
+                        <Image Source="{x:Bind Icon}" Stretch="Uniform" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE737;" FontSize="{StaticResource Launcher.Icon.Size}"
+                                  Foreground="{StaticResource Text.Secondary}" IsTextScaleFactorEnabled="False"
+                                  Visibility="{x:Bind FallbackVisibility}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Text="{x:Bind DisplayName}" Style="{StaticResource Type.Caption}"
+                               Foreground="{StaticResource Text.Primary}" TextAlignment="Center"
+                               Width="{StaticResource Launcher.ItemTitle.Width}"
+                               MaxLines="1" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </DataTemplate>
             <Style x:Key="PrototypeIconButton" TargetType="Button">
                 <Setter Property="UseSystemFocusVisuals" Value="True" />
                 <Setter Property="MinWidth" Value="0" />
@@ -305,7 +324,7 @@
                                 AutomationProperties.AutomationId="WindowsStart" AutomationProperties.Name="Open Windows Start"
                                 ToolTipService.ToolTip="Open Windows Start (Ctrl+Esc)" Click="OnStartClick">
                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Compact}">
-                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE71D;" FontSize="{StaticResource Taskbar.Icon.Size}" IsTextScaleFactorEnabled="False" />
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF0E2;" FontSize="{StaticResource Taskbar.Icon.Size}" IsTextScaleFactorEnabled="False" />
                                 <TextBlock Text="Start" Style="{StaticResource Type.Caption}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -1440,6 +1459,138 @@
                                Foreground="{StaticResource Text.Primary}"
                                AutomationProperties.AutomationId="NotificationsPanelStatus"
                                AutomationProperties.LiveSetting="Polite" />
+                </Grid>
+            </ScrollViewer>
+            <!-- Issue #13: top-anchored in-Island Start & Search surface (IslandMode.Launcher). -->
+            <ScrollViewer x:Name="LauncherScrollViewer" Visibility="Collapsed"
+                          HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollMode="Enabled" VerticalScrollBarVisibility="Auto"
+                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
+                          IsTabStop="False">
+                <Grid x:Name="LauncherContent" Visibility="Collapsed" Opacity="0"
+                      Margin="{StaticResource Launcher.Content.Margin}" VerticalAlignment="Top"
+                      RowSpacing="{StaticResource Space.Compact}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <!-- Row 0: header, search field and collapse -->
+                    <Grid Grid.Row="0" ColumnSpacing="{StaticResource Space.Compact}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="LauncherBackButton" Style="{StaticResource PrototypeMusicIconButton}"
+                                Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}"
+                                UseSystemFocusVisuals="True" Foreground="{StaticResource Text.Primary}"
+                                AutomationProperties.AutomationId="LauncherBack"
+                                AutomationProperties.Name="Back to Taskbar Mode"
+                                ToolTipService.ToolTip="Taskbar Mode" Click="OnLauncherBackClick">
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE72B;"
+                                      FontSize="{StaticResource Music.Control.IconSize}" IsTextScaleFactorEnabled="False" />
+                        </Button>
+                        <TextBox x:Name="LauncherSearchBox" Grid.Column="1"
+                                 MinHeight="{StaticResource Launcher.Search.MinHeight}"
+                                 PlaceholderText="Search apps…"
+                                 Text="{x:Bind LauncherState.SearchQuery, Mode=TwoWay}"
+                                 AutomationProperties.AutomationId="LauncherSearchBox"
+                                 AutomationProperties.Name="Search applications" />
+                        <Button x:Name="LauncherCollapseButton" Grid.Column="2" Style="{StaticResource PrototypeMusicIconButton}"
+                                Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}"
+                                UseSystemFocusVisuals="True" Foreground="{StaticResource Text.Secondary}"
+                                AutomationProperties.AutomationId="LauncherCollapse"
+                                AutomationProperties.Name="Return Start and Search to idle notch"
+                                ToolTipService.ToolTip="Return to idle" Click="OnCollapseClick">
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE70E;"
+                                      FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
+                        </Button>
+                    </Grid>
+                    <!-- Row 1: four-column application grid -->
+                    <GridView x:Name="LauncherAppsGrid" Grid.Row="1"
+                              MaxHeight="{StaticResource Launcher.Grid.MaxHeight}"
+                              ItemsSource="{x:Bind LauncherState.FilteredApps}"
+                              ItemTemplate="{StaticResource LauncherAppTile}"
+                              SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnLauncherAppClick"
+                              AutomationProperties.AutomationId="LauncherAppsGrid"
+                              AutomationProperties.Name="Applications"
+                              ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                              ScrollViewer.IsVerticalScrollChainingEnabled="False"
+                              ScrollViewer.VerticalScrollMode="Enabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <GridView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="4" HorizontalAlignment="Left" />
+                            </ItemsPanelTemplate>
+                        </GridView.ItemsPanel>
+                        <GridView.ItemContainerStyle>
+                            <Style TargetType="GridViewItem">
+                                <Setter Property="IsTabStop" Value="False" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="MinWidth" Value="0" />
+                                <Setter Property="Width" Value="{StaticResource Launcher.Item.Width}" />
+                                <Setter Property="MinHeight" Value="{StaticResource Launcher.Item.Height}" />
+                                <Setter Property="Margin" Value="{StaticResource Launcher.Item.Margin}" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="GridViewItem">
+                                            <ContentPresenter Content="{TemplateBinding Content}"
+                                                              ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </GridView.ItemContainerStyle>
+                    </GridView>
+                    <!-- Row 2: polite status and footer actions -->
+                    <Grid Grid.Row="2" RowSpacing="{StaticResource Space.Micro}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0"
+                                   Text="{x:Bind LauncherState.StatusText, Mode=OneWay}"
+                                   Visibility="{x:Bind LauncherState.HasStatus, Mode=OneWay}"
+                                   TextWrapping="Wrap" Style="{StaticResource Type.Caption}"
+                                   Foreground="{StaticResource Text.Primary}" VerticalAlignment="Center"
+                                   AutomationProperties.AutomationId="LauncherStatus"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <Grid Grid.Row="1" MinHeight="{StaticResource Launcher.Footer.MinHeight}"
+                              ColumnSpacing="{StaticResource Space.Compact}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="LauncherWindowsStartButton" Style="{StaticResource PrototypeIconButton}"
+                                    HorizontalAlignment="Left" VerticalAlignment="Center" Padding="8,3"
+                                    UseSystemFocusVisuals="True"
+                                    AutomationProperties.AutomationId="LauncherWindowsStart"
+                                    AutomationProperties.Name="Open Windows Start"
+                                    ToolTipService.ToolTip="Open Windows Start"
+                                    Click="OnLauncherWindowsStartClick">
+                                <TextBlock Text="Windows Start" Style="{StaticResource Type.Caption}"
+                                           Foreground="{StaticResource Text.Secondary}" />
+                            </Button>
+                            <Button x:Name="LauncherPowerButton" Grid.Column="1" Style="{StaticResource PrototypeMusicIconButton}"
+                                    Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}"
+                                    UseSystemFocusVisuals="True" Foreground="{StaticResource Text.Primary}"
+                                    AutomationProperties.AutomationId="LauncherPowerButton"
+                                    AutomationProperties.Name="Power options"
+                                    ToolTipService.ToolTip="Power options">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE7E8;"
+                                          FontSize="{StaticResource Music.Control.IconSize}" IsTextScaleFactorEnabled="False" />
+                                <Button.Flyout>
+                                    <MenuFlyout Opening="OnContextFlyoutOpening" Closed="OnContextFlyoutClosed">
+                                        <MenuFlyoutItem Text="Lock" Click="OnLauncherLockClick" />
+                                        <MenuFlyoutItem Text="Sleep" Click="OnLauncherSleepClick" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="Restart…" Click="OnLauncherRestartClick" />
+                                        <MenuFlyoutItem Text="Shut down…" Click="OnLauncherShutdownClick" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Grid>
+                    </Grid>
                 </Grid>
             </ScrollViewer>
         </Grid>

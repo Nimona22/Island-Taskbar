@@ -13,6 +13,7 @@ namespace IslandTaskbar.ViewModels
         public void OpenTaskbar() => SetMode(IslandMode.Taskbar);
         public void OpenControlCenter() => SetMode(IslandMode.ControlCenter);
         public void OpenNotifications() => SetMode(IslandMode.Notifications);
+        public void OpenLauncher() => SetMode(IslandMode.Launcher);
         public void OpenMusic(bool hasSession) { if (hasSession) SetMode(IslandMode.Music); }
         public void ShowStatus() { if (_mode == IslandMode.Idle) SetMode(IslandMode.Status); }
         public void DismissStatus() { if (_mode == IslandMode.Status) SetMode(IslandMode.Idle); }
@@ -20,9 +21,10 @@ namespace IslandTaskbar.ViewModels
 
         public void UpdateMedia(string? id, bool playing, bool hasSession, bool dismissalPending)
         {
-            // Explicit Taskbar, Control Center, or Notifications Mode wins over automatic playback/dismissal,
-            // while tracking the latest session so closing it does not immediately reopen Music Mode.
-            if (_mode is IslandMode.Taskbar or IslandMode.ControlCenter or IslandMode.Notifications)
+            // Explicit Taskbar, Control Center, Notifications, or Launcher Mode wins over automatic
+            // playback/dismissal, while tracking the latest session so closing it does not immediately
+            // reopen Music Mode.
+            if (_mode is IslandMode.Taskbar or IslandMode.ControlCenter or IslandMode.Notifications or IslandMode.Launcher)
             {
                 _lastSessionId = id;
                 _lastPlaying = playing;

@@ -16,6 +16,9 @@ namespace IslandTaskbar.Services
 
         /// <summary>Selects only; the caller explicitly passes a selected source to PinAsync.</summary>
         Task<ApplicationSourceSelectionResult> SelectSourceAsync(CancellationToken cancellationToken);
+
+        /// <summary>Dispatches an explicit launch reference through the same validated native launcher.</summary>
+        Task<ApplicationLaunchResult> LaunchReferenceAsync(LaunchReference source, CancellationToken cancellationToken);
     }
 }
 

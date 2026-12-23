@@ -140,11 +140,13 @@ namespace IslandTaskbar.Presentation.Windows
         internal SystemActivityViewModel SystemActivityState { get; }
         internal StatusHudViewModel StatusHudState { get; }
         internal IslandViewModel IslandState { get; }
+        internal LauncherViewModel LauncherState { get; }
         internal nint NativeWindowHandle => _windowHandle;
         internal bool IsClosing => _closing;
         internal bool UsesOpaqueAppearance => _useOpaqueAppearance;
 
         internal IslandWindow(MusicPrototypeViewModel musicState, TaskbarViewModel taskbarState, IslandViewModel islandState,
+            LauncherViewModel launcherState,
             ShellExperienceViewModel shellState, AudioViewModel audioState, ClockViewModel clockState,
             NetworkStatusViewModel networkState, PowerStatusViewModel powerState, NotificationViewModel notificationState,
             CalendarViewModel calendarState,
@@ -159,6 +161,7 @@ namespace IslandTaskbar.Presentation.Windows
             MusicState = musicState;
             TaskbarState = taskbarState;
             IslandState = islandState;
+            LauncherState = launcherState;
             ShellState = shellState;
             AudioState = audioState;
             ClockState = clockState;
@@ -262,6 +265,8 @@ namespace IslandTaskbar.Presentation.Windows
             MusicState.MediaStateChanged += OnMediaStateChanged;
             MusicState.WaveformLevelsChanged += OnWaveformLevelsChanged;
             IslandState.PropertyChanged += OnModeChanged;
+            LauncherState.PropertyChanged += OnLauncherStateChanged;
+            LauncherState.LaunchAccepted += OnLauncherLaunchAccepted;
             TaskbarState.Windows.CollectionChanged += OnRunningWindowsChanged;
             TaskbarState.Pins.CollectionChanged += OnPinsChanged;
             TaskbarState.PropertyChanged += OnTaskbarStateChanged;
@@ -333,10 +338,12 @@ namespace IslandTaskbar.Presentation.Windows
                 InvalidateTaskbarMeasure(TaskbarContent);
                 InvalidateTaskbarMeasure(ControlCenterContent);
                 InvalidateTaskbarMeasure(NotificationsContent);
+                InvalidateTaskbarMeasure(LauncherContent);
                 _expandedHeight = _expandedMode switch
                 {
                     IslandMode.ControlCenter => CalculateControlCenterHeight(),
                     IslandMode.Notifications => CalculateNotificationsHeight(),
+                    IslandMode.Launcher => CalculateLauncherHeight(),
                     _ => CalculateTaskbarHeight()
                 };
                 if (!_isTransitioning) ApplyProgress(_progress);
@@ -429,6 +436,7 @@ namespace IslandTaskbar.Presentation.Windows
             InvalidateTaskbarMeasure(TaskbarContent);
             InvalidateTaskbarMeasure(ControlCenterContent);
             InvalidateTaskbarMeasure(NotificationsContent);
+            InvalidateTaskbarMeasure(LauncherContent);
             WindowRoot.InvalidateMeasure();
         }
 
@@ -1649,20 +1657,30 @@ namespace IslandTaskbar.Presentation.Windows
             _settingsExitRequested = true;
         }
 
-        private async void OnStartClick(object sender, RoutedEventArgs e)
+        private void OnStartClick(object sender, RoutedEventArgs e)
         {
-            try { await OpenShellAsync(ShellExperience.Start); }
-            catch (Exception failure) { Debug.WriteLine($"Start click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
+            _openedByKeyboard = false;
+            LauncherState.SearchQuery = "";
+            IslandState.OpenLauncher();
+            FocusLauncherSearch();
         }
-        private async void OnSearchClick(object sender, RoutedEventArgs e)
+        private void OnSearchClick(object sender, RoutedEventArgs e)
         {
-            try { await OpenShellAsync(ShellExperience.Search); }
-            catch (Exception failure) { Debug.WriteLine($"Search click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
+            _openedByKeyboard = false;
+            IslandState.OpenLauncher();
+            FocusLauncherSearch();
         }
+
+        private void FocusLauncherSearch() =>
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (_isClosed || _closing || IslandState.Mode != IslandMode.Launcher) return;
+                LauncherSearchBox.Focus(FocusState.Programmatic);
+            });
 
         private async Task OpenShellAsync(ShellExperience experience)
         {
-            if (_closing || _isClosed || IslandState.Mode != IslandMode.Taskbar) return;
+            if (_closing || _isClosed || IslandState.Mode is not (IslandMode.Taskbar or IslandMode.Launcher)) return;
             bool accepted = await ShellState.OpenAsync(experience);
             if (_closing || _isClosed) return;
             if (accepted)
@@ -1672,9 +1690,11 @@ namespace IslandTaskbar.Presentation.Windows
                 try { IslandState.Collapse(); }
                 finally { _yieldingToShell = false; }
             }
-            else if (IslandState.Mode == IslandMode.Taskbar && !ShellState.IsBusy)
+            else if (!ShellState.IsBusy)
             {
-                (experience == ShellExperience.Start ? StartButton : SearchButton).Focus(FocusState.Keyboard);
+                if (IslandState.Mode == IslandMode.Launcher) LauncherWindowsStartButton.Focus(FocusState.Keyboard);
+                else if (IslandState.Mode == IslandMode.Taskbar)
+                    (experience == ShellExperience.Start ? StartButton : SearchButton).Focus(FocusState.Keyboard);
             }
         }
 
@@ -1685,6 +1705,85 @@ namespace IslandTaskbar.Presentation.Windows
             WindowRoot.InvalidateMeasure();
             EvaluateAutoDismiss();
         }
+
+        private void OnLauncherStateChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            if (e.PropertyName is nameof(LauncherViewModel.StatusText) or nameof(LauncherViewModel.HasStatus)
+                or nameof(LauncherViewModel.IsLoading) or nameof(LauncherViewModel.HasApps))
+            {
+                _taskbarMeasureDirty = true;
+                InvalidateTaskbarMeasure(LauncherContent);
+                WindowRoot.InvalidateMeasure();
+            }
+            EvaluateAutoDismiss();
+        }
+
+        private void OnLauncherLaunchAccepted(object? sender, EventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            IslandState.Collapse();
+        }
+
+        private void OnLauncherBackClick(object sender, RoutedEventArgs e) => IslandState.OpenTaskbar();
+
+        private async void OnLauncherAppClick(object sender, ItemClickEventArgs e)
+        {
+            try
+            {
+                if (_closing || _isClosed || e.ClickedItem is not AppPickerItemViewModel item) return;
+                await LauncherState.LaunchAppAsync(item.Candidate);
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Launcher application click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
+        }
+
+        private async void OnLauncherWindowsStartClick(object sender, RoutedEventArgs e)
+        {
+            try { await OpenShellAsync(ShellExperience.Start); }
+            catch (Exception failure) { Debug.WriteLine($"Windows Start fallback failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
+        }
+
+        private async void OnLauncherLockClick(object sender, RoutedEventArgs e) => await RunPowerActionAsync(SystemPowerAction.Lock);
+        private async void OnLauncherSleepClick(object sender, RoutedEventArgs e) => await RunPowerActionAsync(SystemPowerAction.Sleep);
+        private async void OnLauncherRestartClick(object sender, RoutedEventArgs e) => await RunPowerActionAsync(SystemPowerAction.Restart);
+        private async void OnLauncherShutdownClick(object sender, RoutedEventArgs e) => await RunPowerActionAsync(SystemPowerAction.Shutdown);
+
+        private async Task RunPowerActionAsync(SystemPowerAction action)
+        {
+            try
+            {
+                if (_closing || _isClosed) return;
+                if (action is SystemPowerAction.Restart or SystemPowerAction.Shutdown
+                    && !await ConfirmPowerActionAsync(action)) return;
+                if (_closing || _isClosed) return;
+                await LauncherState.ExecutePowerActionAsync(action);
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Launcher power action failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
+        }
+
+        private async Task<bool> ConfirmPowerActionAsync(SystemPowerAction action)
+        {
+            string label = action == SystemPowerAction.Restart ? "Restart" : "Shut down";
+            var dialog = new ContentDialog
+            {
+                Title = label + " this PC?",
+                Content = "IslandTaskbar will ask Windows to " + label.ToLowerInvariant()
+                    + ". Unsaved work may be lost.",
+                PrimaryButtonText = label,
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Close,
+                RequestedTheme = ElementTheme.Dark,
+                XamlRoot = WindowRoot.XamlRoot
+            };
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        }
+
         private void OnOpenTaskbarClick(object sender, RoutedEventArgs e)
         {
             _openedByKeyboard = false;
@@ -1845,6 +1944,7 @@ namespace IslandTaskbar.Presentation.Windows
                     IslandMode.Taskbar => CalculateTaskbarHeight(),
                     IslandMode.ControlCenter => CalculateControlCenterHeight(),
                     IslandMode.Notifications => CalculateNotificationsHeight(),
+                    IslandMode.Launcher => CalculateLauncherHeight(),
                     _ => IslandPrototypeGeometry.ExpandedHeight
                 };
             }
@@ -1879,6 +1979,10 @@ namespace IslandTaskbar.Presentation.Windows
                     SyncCalendarDays();
                     SyncNotificationItems();
                     _ = NotificationState.RefreshFeedAsync(CancellationToken.None);
+                }
+                else if (IslandState.Mode == IslandMode.Launcher)
+                {
+                    _ = LauncherState.LoadAsync();
                 }
             }
             else
@@ -1945,6 +2049,7 @@ namespace IslandTaskbar.Presentation.Windows
             TaskbarContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.Taskbar;
             ControlCenterContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.ControlCenter;
             NotificationsContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.Notifications;
+            LauncherContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.Launcher;
             StatusHudContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.Status;
             // A panel/Music change keeps the envelope expanded, but still changes its input owner.
             if (_isExpanded == expanded) return;
@@ -2182,6 +2287,9 @@ namespace IslandTaskbar.Presentation.Windows
             NotificationsContent.Opacity = ExpandedContent.Opacity;
             NotificationsContent.Visibility = progress > 0.4 && _expandedMode == IslandMode.Notifications ? Visibility.Visible : Visibility.Collapsed;
             NotificationsScrollViewer.Visibility = NotificationsContent.Visibility;
+            LauncherContent.Opacity = ExpandedContent.Opacity;
+            LauncherContent.Visibility = progress > 0.4 && _expandedMode == IslandMode.Launcher ? Visibility.Visible : Visibility.Collapsed;
+            LauncherScrollViewer.Visibility = LauncherContent.Visibility;
             StatusHudContent.Opacity = ExpandedContent.Opacity;
             StatusHudContent.Visibility = progress > 0.4 && _expandedMode == IslandMode.Status ? Visibility.Visible : Visibility.Collapsed;
             // Layout animation is deliberate: layout and native hit testing must use the same geometry.
@@ -2237,7 +2345,8 @@ namespace IslandTaskbar.Presentation.Windows
         {
             if (_taskbarMeasureDirty && (TaskbarContent.Visibility == Visibility.Visible
                 || ControlCenterContent.Visibility == Visibility.Visible
-                || NotificationsContent.Visibility == Visibility.Visible)) UpdateDynamicTaskbarHeight();
+                || NotificationsContent.Visibility == Visibility.Visible
+                || LauncherContent.Visibility == Visibility.Visible)) UpdateDynamicTaskbarHeight();
             if (_surfaceProbeEnabled && TaskbarContent.Visibility == Visibility.Visible && TaskbarClock.XamlRoot is not null)
             {
                 object Bounds(FrameworkElement element)
@@ -2352,6 +2461,7 @@ namespace IslandTaskbar.Presentation.Windows
                 InvalidateTaskbarMeasure(TaskbarContent);
                 InvalidateTaskbarMeasure(ControlCenterContent);
                 InvalidateTaskbarMeasure(NotificationsContent);
+                InvalidateTaskbarMeasure(LauncherContent);
                 WindowRoot.InvalidateMeasure();
             }))
             {
@@ -2429,6 +2539,9 @@ namespace IslandTaskbar.Presentation.Windows
             PinnedAppsListView.ContainerContentChanging -= OnContainerContentChanging;
             RunningWindowsListView.ContainerContentChanging -= OnContainerContentChanging;
             TaskbarState.Dispose();
+            LauncherState.PropertyChanged -= OnLauncherStateChanged;
+            LauncherState.LaunchAccepted -= OnLauncherLaunchAccepted;
+            LauncherState.Dispose();
             ShellState.PropertyChanged -= OnShellStateChanged;
             _ = ShellState.DisposeAsync();
             _autoDismissTimer.Stop();
@@ -2793,6 +2906,7 @@ namespace IslandTaskbar.Presentation.Windows
                 {
                     IslandMode.ControlCenter => CalculateControlCenterHeight(),
                     IslandMode.Notifications => CalculateNotificationsHeight(),
+                    IslandMode.Launcher => CalculateLauncherHeight(),
                     _ when _settingsDialogOpen => Math.Min(_availableDisplayPixels / WindowRoot.XamlRoot.RasterizationScale,
                         Math.Max(CalculateTaskbarHeight(), (double)Application.Current.Resources["Settings.Panel.MinHeight"])),
                     _ when _appPickerDialogOpen => Math.Min(_availableDisplayPixels / WindowRoot.XamlRoot.RasterizationScale,
@@ -2833,7 +2947,18 @@ namespace IslandTaskbar.Presentation.Windows
             return Math.Max(IslandPrototypeGeometry.NotchHeight, Math.Min(available, NotificationsContent.DesiredSize.Height));
         }
 
-        private static bool IsPanelMode(IslandMode mode) => mode is IslandMode.Taskbar or IslandMode.ControlCenter or IslandMode.Notifications;
+        private double CalculateLauncherHeight()
+        {
+            double scale = IslandSurface.XamlRoot?.RasterizationScale ?? 1;
+            double panelWidth = IslandPrototypeGeometry.GetClampedPanelWidth(
+                _taskbarWidthMode, _availableDisplayWidthPixels / scale);
+            double width = panelWidth - LauncherContent.Margin.Left - LauncherContent.Margin.Right;
+            double available = _availableDisplayPixels / scale;
+            LauncherContent.Measure(new Size(width, double.PositiveInfinity));
+            return Math.Max(IslandPrototypeGeometry.NotchHeight, Math.Min(available, LauncherContent.DesiredSize.Height));
+        }
+
+        private static bool IsPanelMode(IslandMode mode) => mode is IslandMode.Taskbar or IslandMode.ControlCenter or IslandMode.Notifications or IslandMode.Launcher;
         private static bool SupportsDismissal(IslandMode mode) => IsPanelMode(mode) || mode == IslandMode.Music;
         private TimeSpan GetAutoDismissInterval(IslandMode mode) =>
             TimeSpan.FromMilliseconds(mode == IslandMode.Music ? Math.Max(5000, _autoDismissDelayMs) : _autoDismissDelayMs);
@@ -2973,6 +3098,13 @@ namespace IslandTaskbar.Presentation.Windows
                 _autoDismissTimer.Stop();
                 return;
             }
+            // Do not dismiss the Launcher out from under someone who is typing or has an active query.
+            if (IslandState.Mode == IslandMode.Launcher
+                && (LauncherSearchBox.FocusState != FocusState.Unfocused || !string.IsNullOrEmpty(LauncherState.SearchQuery)))
+            {
+                _autoDismissTimer.Stop();
+                return;
+            }
             if (_isClosed || !SupportsDismissal(IslandState.Mode))
             {
                 _autoDismissTimer.Stop();
@@ -3037,6 +3169,7 @@ namespace IslandTaskbar.Presentation.Windows
             if (_expandedMode == IslandMode.Taskbar) StartButton.Focus(FocusState.Keyboard);
             else if (_expandedMode == IslandMode.ControlCenter) ControlCenterOpenTaskbarButton.Focus(FocusState.Programmatic);
             else if (_expandedMode == IslandMode.Notifications) NotificationsOpenTaskbarButton.Focus(FocusState.Programmatic);
+            else if (_expandedMode == IslandMode.Launcher) LauncherSearchBox.Focus(FocusState.Programmatic);
             else if (_expandedMode == IslandMode.Music) PlayPauseButton.Focus(FocusState.Programmatic);
         }
 

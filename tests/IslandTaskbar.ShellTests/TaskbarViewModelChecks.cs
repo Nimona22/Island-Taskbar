@@ -17,6 +17,8 @@ namespace Microsoft.UI.Dispatching
         private readonly Queue<Action> _pending = new();
         internal int EnqueuedCount { get; private set; }
 
+        public bool HasThreadAccess => true;
+
         public bool TryEnqueue(Action callback)
         {
             EnqueuedCount++;
@@ -33,7 +35,7 @@ namespace Microsoft.UI.Dispatching
 
 namespace Microsoft.UI.Xaml
 {
-    internal enum Visibility { Visible, Collapsed }
+    public enum Visibility { Visible, Collapsed }
 }
 
 namespace IslandTaskbar.ViewModels
@@ -1208,6 +1210,9 @@ internal static partial class TaskbarViewModelChecks
         internal TaskCompletionSource? ReleaseDispose { get; set; }
 
         public Task<ApplicationLaunchResult> OpenAsync(PinId pinId, CancellationToken cancellationToken) =>
+            Task.FromResult(new ApplicationLaunchResult(ApplicationLaunchStatus.Accepted));
+
+        public Task<ApplicationLaunchResult> LaunchReferenceAsync(LaunchReference source, CancellationToken cancellationToken) =>
             Task.FromResult(new ApplicationLaunchResult(ApplicationLaunchStatus.Accepted));
 
         public Task<ApplicationSourceSelectionResult> SelectSourceAsync(CancellationToken cancellationToken) =>

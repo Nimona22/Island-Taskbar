@@ -185,3 +185,11 @@ SIIGBF
 GetObject
 BITMAP
 GetDIBits
+GetCurrentProcess
+OpenProcessToken
+LookupPrivilegeValue
+AdjustTokenPrivileges
+ExitWindowsEx
+EXIT_WINDOWS_FLAGS
+LockWorkStation
+SetSuspendState

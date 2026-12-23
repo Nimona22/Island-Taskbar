@@ -141,11 +141,13 @@ namespace IslandTaskbar
             var applications = new ApplicationLauncherService(pins, new Win32ApplicationLauncher(),
                 new Win32ApplicationSourcePicker(() => _mainWindow?.NativeWindowHandle ?? 0),
                 new Win32InstalledAppsCatalog(resolver.ReadCatalogShortcutAsync));
+            var powerActions = new Win32PowerActionService();
             _mainWindow = new IslandWindow(new MusicPrototypeViewModel(
                 new MediaPlaybackService(new WindowsMediaSessionService()), dispatcher,
                 new AudioVisualizerService(new Win32LoopbackAudioService(), initialAudioReactiveWaveform)),
                 new TaskbarViewModel(windows, pins, applications, dispatcher),
                 new IslandViewModel(),
+                new LauncherViewModel(applications, powerActions, dispatcher),
                 new ShellExperienceViewModel(new Win32ShellExperienceLauncher(() => _mainWindow?.NativeWindowHandle ?? 0)),
                 new AudioViewModel(audioService, callback =>
                 {

@@ -81,6 +81,17 @@ namespace IslandTaskbar.Services
             return RunAsync(token => _picker.PickAsync(token), cancellationToken, null);
         }
 
+        public Task<ApplicationLaunchResult> LaunchReferenceAsync(LaunchReference source, CancellationToken cancellationToken)
+        {
+            lock (_gate)
+            {
+                ObjectDisposedException.ThrowIf(_disposing, this);
+                _operations++;
+            }
+            // The native adapter revalidates immediately before dispatch; no pin snapshot is involved.
+            return RunAsync(token => _launcher.LaunchAsync(source, token), cancellationToken, null);
+        }
+
         private static ApplicationLaunchResult Stale() => new(ApplicationLaunchStatus.StaleTarget,
             "This pin changed or was removed. Select the current pinned entry.");
 
