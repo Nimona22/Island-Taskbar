@@ -267,6 +267,7 @@ namespace IslandTaskbar.Presentation.Windows
             TaskbarState.PropertyChanged += OnTaskbarStateChanged;
             PinnedAppsListView.ContainerContentChanging += OnContainerContentChanging;
             RunningWindowsListView.ContainerContentChanging += OnContainerContentChanging;
+            TrayItemsRepeater.ElementPrepared += OnTrayElementPrepared;
             InitializeCalendarGridControls();
             SyncCalendarDayHeaders();
             SyncCalendarDays();
@@ -954,6 +955,13 @@ namespace IslandTaskbar.Presentation.Windows
             if (!_closing && !_isClosed) TrayState.Refresh();
         }
 
+        private void OnTrayElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
+        {
+            if (args.Index < 0 || args.Index >= TrayState.Items.Count) return;
+            if (args.Element is FrameworkElement root && FindChild<Grid>(root) is Grid host)
+                UpdateTrayItemIconHost(host, TrayState.Items[args.Index]);
+        }
+
         private void OnTrayItemIconHostLoaded(object sender, RoutedEventArgs e)
         {
             if (sender is not Grid host) return;
@@ -965,7 +973,16 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnTrayItemIconHostUnloaded(object sender, RoutedEventArgs e)
         {
             if (sender is Grid host && host.Resources.TryGetValue("TrayIconToken", out object token))
+            {
                 host.UnregisterPropertyChangedCallback(FrameworkElement.TagProperty, (long)token);
+                host.Resources.Remove("TrayIconToken");
+            }
+        }
+
+        private void OnTrayItemIconHostDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+        {
+            if (sender is Grid host)
+                UpdateTrayItemIconHost(host, args.NewValue as TrayItemViewModel);
         }
 
         private async void UpdateTrayItemIconHost(Grid host, TrayItemViewModel? item)
@@ -974,8 +991,14 @@ namespace IslandTaskbar.Presentation.Windows
                 return;
 
             string? hash = item?.IconHash;
+            TrayItemViewModel? expectedItem = item;
             BitmapImage? decoded = await TryDecodeTrayIconAsync(item);
-            if (_isClosed || _closing || !Equals(host.Tag, hash)) return;
+            if (_isClosed || _closing) return;
+            TrayItemViewModel? currentItem = host.DataContext as TrayItemViewModel;
+            if (expectedItem is not null && currentItem is not null && !string.Equals(currentItem.Id, expectedItem.Id, StringComparison.Ordinal))
+                return;
+            if (currentItem is not null && !string.Equals(currentItem.IconHash, hash, StringComparison.Ordinal))
+                return;
 
             if (decoded is not null)
             {
@@ -987,6 +1010,7 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 image.Source = null;
                 image.Visibility = Visibility.Collapsed;
+                fallback.Glyph = expectedItem?.FallbackGlyph ?? "\uE7E7";
                 fallback.Visibility = Visibility.Visible;
             }
         }
@@ -1003,10 +1027,14 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 // Bound decoded icon cache size cleanly without GC/working-set hacks (D-017).
                 if (_trayIconCache.Count >= 64) _trayIconCache.Clear();
-                var bitmap = new BitmapImage
+                int maxDecode = (int)(double)Application.Current.Resources["Taskbar.Tray.DecodeWidth"];
+                var bitmap = new BitmapImage();
+                if (item.IconPng.Length >= 24)
                 {
-                    DecodePixelWidth = (int)(double)Application.Current.Resources["Taskbar.Tray.DecodeWidth"]
-                };
+                    int pngWidth = (item.IconPng[16] << 24) | (item.IconPng[17] << 16) | (item.IconPng[18] << 8) | item.IconPng[19];
+                    if (pngWidth > maxDecode)
+                        bitmap.DecodePixelWidth = maxDecode;
+                }
                 using var stream = new InMemoryRandomAccessStream();
                 await stream.WriteAsync(item.IconPng.AsBuffer());
                 stream.Seek(0);
@@ -1016,7 +1044,7 @@ namespace IslandTaskbar.Presentation.Windows
             }
             catch (Exception failure)
             {
-                Debug.WriteLine($"Tray icon PNG decode failed: {failure.GetType().Name}.");
+                Debug.WriteLine($"Tray icon PNG decode failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
                 return null;
             }
         }
@@ -2306,6 +2334,7 @@ namespace IslandTaskbar.Presentation.Windows
                     existingDismiss.Click -= OnNotificationDismissClick;
             }
             NotificationItemsPanel.Children.Clear();
+            TrayItemsRepeater.ElementPrepared -= OnTrayElementPrepared;
             TrayState.PropertyChanged -= OnTrayStateChanged;
             TrayState.Items.CollectionChanged -= OnTrayItemsChanged;
             TrayState.Dispose();

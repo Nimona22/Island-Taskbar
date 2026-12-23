@@ -98,6 +98,57 @@ internal static class TrayChecks
             built[2].IconPng is null && built[2].IconHash is null,
             "snapshot builder disambiguates duplicate IDs and leaves unmatched items with clean fallback");
 
+        // 2b. Semantic fallback glyphs & executable-icon PNG fallback when IconSnapshot is missing.
+        check(NotifyIconCorrelation.ResolveFallbackGlyph("Bluetooth Devices") == "\uE702"
+            && NotifyIconCorrelation.ResolveFallbackGlyph("Safely Remove Hardware and Eject Media") == "\uE88E"
+            && NotifyIconCorrelation.ResolveFallbackGlyph("USB drive") == "\uE88E"
+            && NotifyIconCorrelation.ResolveFallbackGlyph("Input Indicator") == "\uE765"
+            && NotifyIconCorrelation.ResolveFallbackGlyph("Touch Keyboard") == "\uE765"
+            && NotifyIconCorrelation.ResolveFallbackGlyph("Microphone in use") == "\uE720"
+            && NotifyIconCorrelation.ResolveFallbackGlyph("Your location is currently in use") == "\uE81D"
+            && NotifyIconCorrelation.ResolveFallbackGlyph("Unknown Utility") == "\uE7E7",
+            "semantic fallback glyphs map Bluetooth, USB, Keyboard, Microphone, Location, and generic items accurately");
+
+        string? resolvedPf = NotifyIconCorrelation.ResolveExecutablePath(@"{6D809377-6AF0-444B-8957-A3773F02200E}\App\app.exe");
+        check(!string.IsNullOrWhiteSpace(resolvedPf) && !resolvedPf.StartsWith("{", StringComparison.Ordinal) &&
+            resolvedPf.EndsWith(@"App\app.exe", StringComparison.OrdinalIgnoreCase),
+            "ResolveExecutablePath expands KnownFolder GUID prefixes to real filesystem paths");
+
+        byte[] encodedPng = NotifyIconCorrelation.EncodeBgraAsPng(2, 2, new byte[16]
+        {
+            255, 0, 0, 255,   0, 255, 0, 255,
+            0, 0, 255, 255,   255, 255, 255, 255
+        })!;
+        check(NotifyIconCorrelation.IsValidPng(encodedPng),
+            "EncodeBgraAsPng produces a valid PNG payload");
+
+        var missingPngEntries = new List<NotifyIconEntry>
+        {
+            new("k_wh_nopng", @"C:\Program Files\Windhawk\windhawk.exe", "windhawk", "Windhawk", null, null, null, IsProcessRunning: true),
+            new("k_bt_nopng", @"{F38BF404-1D43-42F2-9305-67DE0B28FC23}\explorer.exe", "explorer", null,
+                "{6DA68F06-00F1-4E6E-8158-7F1FFD4F9DB9}", true, null, IsProcessRunning: true)
+        };
+        int providerCalls = 0;
+        var exeFallbackSnapshots = NotifyIconCorrelation.BuildSnapshots(
+            new[] { ("Windhawk", true), ("Bluetooth Devices", false) },
+            missingPngEntries,
+            path => { providerCalls++; return encodedPng; });
+        check(providerCalls == 1
+            && exeFallbackSnapshots[0].IconPng == encodedPng
+            && !string.IsNullOrEmpty(exeFallbackSnapshots[0].IconHash)
+            && exeFallbackSnapshots[1].IconPng is null
+            && exeFallbackSnapshots[1].FallbackGlyph == "\uE702",
+            "BuildSnapshots extracts executable icon fallback when IconSnapshot is missing and skips explorer.exe system items");
+
+        var updatingItem = new TrayItemViewModel(built[2]);
+        var updatedProps = new HashSet<string>(StringComparer.Ordinal);
+        updatingItem.PropertyChanged += (_, args) => { if (args.PropertyName is not null) updatedProps.Add(args.PropertyName); };
+        updatingItem.Update(built[2] with { IconPng = encodedPng, IconHash = NotifyIconCorrelation.ComputeIconHash(encodedPng), FallbackGlyph = "\uE702" });
+        check(updatingItem.HasIconPng && updatedProps.Contains(nameof(TrayItemViewModel.IconPng))
+            && updatedProps.Contains(nameof(TrayItemViewModel.IconHash))
+            && updatedProps.Contains(nameof(TrayItemViewModel.FallbackGlyph)),
+            "TrayItemViewModel notifies bindings when IconPng, IconHash, or FallbackGlyph change");
+
         // 3. TrayService + TrayViewModel refresh, reconciliation, coalescing, invoke, overflow, unavailable, disposal.
         var adapter = new FakeTrayService(TraySnapshot.Empty);
         var service = new TrayService(adapter);

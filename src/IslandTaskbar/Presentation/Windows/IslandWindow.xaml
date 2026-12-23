@@ -528,7 +528,8 @@
                                           Height="{StaticResource Taskbar.Tray.IconSize}"
                                           Tag="{x:Bind IconHash, Mode=OneWay}"
                                           Loaded="OnTrayItemIconHostLoaded"
-                                          Unloaded="OnTrayItemIconHostUnloaded">
+                                          Unloaded="OnTrayItemIconHostUnloaded"
+                                          DataContextChanged="OnTrayItemIconHostDataContextChanged">
                                         <Image Stretch="Uniform" Visibility="Collapsed" />
                                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="{x:Bind FallbackGlyph, Mode=OneWay}"
                                                   FontSize="{StaticResource Taskbar.Volume.IconSize}"

@@ -298,32 +298,52 @@ namespace IslandTaskbar.Adapters.Implementations
                 && candidate.ThreadId == window.Id.ThreadId && WindowEligibility.IsEligible(candidate, _ownProcessId);
         }
 
+        private unsafe bool MatchesTrackedIdentity(RunningWindow window)
+        {
+            if (!IsTracked(window.Id)) return false;
+            HWND hwnd = (HWND)window.Id.Handle;
+            if (!PInvoke.IsWindow(hwnd)) return false;
+            uint pid = 0;
+            uint tid = PInvoke.GetWindowThreadProcessId(hwnd, &pid);
+            return pid == window.Id.ProcessId && tid == window.Id.ThreadId;
+        }
+
         public async Task<WindowActivationResult> ActivateAsync(RunningWindow window, CancellationToken cancellationToken)
         {
-            var result = await Task.Run(() => BeginActivation(window), cancellationToken).ConfigureAwait(false);
+            // Execute activation directly on the caller (UI) thread so Windows preserves click foreground rights
+            // without a Task.Run hop, and short-circuit immediately when focus transfers right away.
+            var result = BeginActivation(window, out bool alreadyFocused);
             if (result != WindowActivationResult.Success) return result;
-            for (int attempt = 0; attempt < 8; attempt++)
+            if (alreadyFocused) return WindowActivationResult.Success;
+
+            HWND hwnd = (HWND)window.Id.Handle;
+            for (int attempt = 0; attempt < 20; attempt++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!CanActivate(window)) return WindowActivationResult.Unavailable;
-                if ((nint)PInvoke.GetForegroundWindow() == window.Id.Handle && !PInvoke.IsIconic((HWND)window.Id.Handle))
+                if (!MatchesTrackedIdentity(window)) return WindowActivationResult.Unavailable;
+                if (PInvoke.GetForegroundWindow() == hwnd && !PInvoke.IsIconic(hwnd))
                     return WindowActivationResult.Success;
                 // Only a bounded command-completion wait; discovery itself is event driven.
-                await Task.Delay(25, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(10, cancellationToken).ConfigureAwait(false);
             }
             return WindowActivationResult.Denied;
         }
 
-        private WindowActivationResult BeginActivation(RunningWindow window)
+        private WindowActivationResult BeginActivation(RunningWindow window, out bool alreadyFocused)
         {
+            alreadyFocused = false;
             if (!CanActivate(window)) return WindowActivationResult.Unavailable;
             HWND hwnd = (HWND)window.Id.Handle;
-            if (PInvoke.IsIconic(hwnd) && !PInvoke.ShowWindowAsync(hwnd, SHOW_WINDOW_CMD.SW_RESTORE))
+            bool wasIconic = PInvoke.IsIconic(hwnd);
+            if (wasIconic && !PInvoke.ShowWindowAsync(hwnd, SHOW_WINDOW_CMD.SW_RESTORE))
             { Debug.WriteLine($"Restore window failed: {Marshal.GetLastWin32Error()}"); return WindowActivationResult.Failed; }
             bool accepted = PInvoke.SetForegroundWindow(hwnd);
-            if (!accepted && PInvoke.GetForegroundWindow() != hwnd)
+            bool focusedNow = PInvoke.GetForegroundWindow() == hwnd && !PInvoke.IsIconic(hwnd);
+            if (!accepted && !focusedNow)
                 Debug.WriteLine("Foreground request not yet accepted; verifying asynchronous restoration.");
-            return CanActivate(window) ? WindowActivationResult.Success : WindowActivationResult.Unavailable;
+            if (!MatchesTrackedIdentity(window)) return WindowActivationResult.Unavailable;
+            alreadyFocused = focusedNow;
+            return WindowActivationResult.Success;
         }
 
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]

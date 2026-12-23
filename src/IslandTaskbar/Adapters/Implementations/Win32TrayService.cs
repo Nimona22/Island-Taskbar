@@ -32,6 +32,8 @@ namespace IslandTaskbar.Adapters.Implementations
         private const int MaxWalkDepth = 12;
 
         private readonly object _workerGate = new();
+        private readonly object _iconCacheGate = new();
+        private readonly Dictionary<string, byte[]?> _exeIconPngCache = new(StringComparer.OrdinalIgnoreCase);
         private BlockingCollection<Action<nint>>? _queue;
         private Thread? _worker;
         private int _disposed;
@@ -185,7 +187,7 @@ namespace IslandTaskbar.Adapters.Implementations
             }
         }
 
-        private static TraySnapshot ReadSnapshot(IUIAutomation* uia)
+        private TraySnapshot ReadSnapshot(IUIAutomation* uia)
         {
             var liveTooltips = new List<(string Tooltip, bool IsOverflow)>();
             bool foundAnyBridge = false;
@@ -208,8 +210,34 @@ namespace IslandTaskbar.Adapters.Implementations
                 return TraySnapshot.Unavailable("Windows system tray host is unavailable.");
 
             IReadOnlyList<NotifyIconEntry> registryEntries = ReadNotifyIconRegistry();
-            IReadOnlyList<TrayItemSnapshot> items = NotifyIconCorrelation.BuildSnapshots(liveTooltips, registryEntries);
+            IReadOnlyList<TrayItemSnapshot> items = NotifyIconCorrelation.BuildSnapshots(liveTooltips, registryEntries, GetExecutableIconPng);
             return new TraySnapshot(true, items, null);
+        }
+
+        private byte[]? GetExecutableIconPng(string executablePath)
+        {
+            lock (_iconCacheGate)
+            {
+                if (_exeIconPngCache.TryGetValue(executablePath, out byte[]? cached))
+                    return cached;
+            }
+            byte[]? png = null;
+            try
+            {
+                ApplicationIcon? icon = ApplicationIconLoader.Load(executablePath);
+                if (icon is not null)
+                    png = NotifyIconCorrelation.EncodeBgraAsPng(icon.Width, icon.Height, icon.Pixels.AsSpan());
+            }
+            catch (Exception failure) when (IsExpectedFailure(failure) || failure is System.IO.IOException)
+            {
+                Debug.WriteLine($"Tray executable icon extraction failed: {failure.GetType().Name}.");
+            }
+            lock (_iconCacheGate)
+            {
+                if (_exeIconPngCache.Count >= 64) _exeIconPngCache.Clear();
+                _exeIconPngCache[executablePath] = png;
+            }
+            return png;
         }
 
         private static bool InvokeLiveItem(IUIAutomation* uia, string itemId)
@@ -577,6 +605,7 @@ namespace IslandTaskbar.Adapters.Implementations
                 if (ReferenceEquals(_queue, queue)) _queue = null;
                 if (ReferenceEquals(_worker, worker)) _worker = null;
             }
+            lock (_iconCacheGate) _exeIconPngCache.Clear();
         }
     }
 }

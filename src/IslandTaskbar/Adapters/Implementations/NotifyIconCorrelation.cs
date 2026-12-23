@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using IslandTaskbar.Models;
@@ -166,9 +167,139 @@ namespace IslandTaskbar.Adapters.Implementations
             return null;
         }
 
+        internal static string? ResolveExecutablePath(string? rawPath)
+        {
+            if (string.IsNullOrWhiteSpace(rawPath)) return null;
+            string trimmed = rawPath.Trim();
+            foreach (var (prefix, label) in KnownFolderPrefixes)
+            {
+                if (!trimmed.StartsWith(prefix + "\\", StringComparison.OrdinalIgnoreCase)) continue;
+                string root = label switch
+                {
+                    "ProgramFiles" => Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                    "ProgramFiles(x86)" => Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                    "System32" => Environment.GetFolderPath(Environment.SpecialFolder.System),
+                    "Windows" => Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                    _ => string.Empty
+                };
+                if (!string.IsNullOrEmpty(root))
+                    return Path.GetFullPath(root + trimmed.Substring(prefix.Length));
+            }
+            return trimmed;
+        }
+
+        internal static string ResolveFallbackGlyph(string? tooltip)
+        {
+            if (string.IsNullOrWhiteSpace(tooltip)) return "\uE7E7";
+            if (tooltip.Contains("windows security", StringComparison.OrdinalIgnoreCase))
+                return SecurityHealthy(tooltip) == false ? "\uE7BA" : "\uEA18";
+            if (tooltip.Contains("bluetooth", StringComparison.OrdinalIgnoreCase))
+                return "\uE702";
+            if (tooltip.Contains("safely remove hardware", StringComparison.OrdinalIgnoreCase) ||
+                tooltip.Contains("usb", StringComparison.OrdinalIgnoreCase))
+                return "\uE88E";
+            if (tooltip.Contains("input indicator", StringComparison.OrdinalIgnoreCase) ||
+                tooltip.Contains("touch keyboard", StringComparison.OrdinalIgnoreCase) ||
+                tooltip.Contains("keyboard", StringComparison.OrdinalIgnoreCase))
+                return "\uE765";
+            if (tooltip.Contains("microphone", StringComparison.OrdinalIgnoreCase))
+                return "\uE720";
+            if (tooltip.Contains("location", StringComparison.OrdinalIgnoreCase))
+                return "\uE81D";
+            return "\uE7E7";
+        }
+
+        internal static byte[]? EncodeBgraAsPng(int width, int height, ReadOnlySpan<byte> bgra)
+        {
+            if (width <= 0 || height <= 0) return null;
+            int expected;
+            try { expected = checked(width * height * 4); }
+            catch (OverflowException) { return null; }
+            if (bgra.Length < expected) return null;
+
+            int stride = checked(width * 4);
+            byte[] scanlines = new byte[checked((stride + 1) * height)];
+            for (int y = 0; y < height; y++)
+            {
+                int srcRow = y * stride;
+                int dstRow = y * (stride + 1);
+                scanlines[dstRow] = 0; // Filter type 0 (None)
+                for (int x = 0; x < stride; x += 4)
+                {
+                    // PNG expects RGBA byte order; ApplicationIcon stores BGRA.
+                    scanlines[dstRow + 1 + x] = bgra[srcRow + x + 2];
+                    scanlines[dstRow + 1 + x + 1] = bgra[srcRow + x + 1];
+                    scanlines[dstRow + 1 + x + 2] = bgra[srcRow + x];
+                    scanlines[dstRow + 1 + x + 3] = bgra[srcRow + x + 3];
+                }
+            }
+
+            byte[] compressed;
+            using (var zlibBuffer = new MemoryStream())
+            {
+                using (var zlib = new ZLibStream(zlibBuffer, CompressionLevel.Fastest, leaveOpen: true))
+                    zlib.Write(scanlines);
+                compressed = zlibBuffer.ToArray();
+            }
+
+            using var output = new MemoryStream();
+            output.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+            byte[] ihdr = new byte[13];
+            WriteBigEndianInt32(ihdr, 0, width);
+            WriteBigEndianInt32(ihdr, 4, height);
+            ihdr[8] = 8; // 8-bit depth
+            ihdr[9] = 6; // RGBA
+            WritePngChunk(output, "IHDR"u8, ihdr);
+            WritePngChunk(output, "IDAT"u8, compressed);
+            WritePngChunk(output, "IEND"u8, ReadOnlySpan<byte>.Empty);
+            return output.ToArray();
+        }
+
+        private static void WriteBigEndianInt32(Span<byte> buffer, int offset, int value)
+        {
+            buffer[offset] = (byte)(value >> 24);
+            buffer[offset + 1] = (byte)(value >> 16);
+            buffer[offset + 2] = (byte)(value >> 8);
+            buffer[offset + 3] = (byte)value;
+        }
+
+        private static void WritePngChunk(Stream output, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
+        {
+            Span<byte> length = stackalloc byte[4];
+            WriteBigEndianInt32(length, 0, data.Length);
+            output.Write(length);
+            output.Write(type);
+            output.Write(data);
+
+            uint crc = 0xFFFFFFFFu;
+            crc = UpdateCrc32(crc, type);
+            crc = UpdateCrc32(crc, data);
+            crc ^= 0xFFFFFFFFu;
+            Span<byte> crcBytes = stackalloc byte[4];
+            WriteBigEndianInt32(crcBytes, 0, unchecked((int)crc));
+            output.Write(crcBytes);
+        }
+
+        private static uint UpdateCrc32(uint crc, ReadOnlySpan<byte> bytes)
+        {
+            foreach (byte value in bytes)
+            {
+                crc ^= value;
+                for (int bit = 0; bit < 8; bit++)
+                    crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+            }
+            return crc;
+        }
+
         internal static IReadOnlyList<TrayItemSnapshot> BuildSnapshots(
             IReadOnlyList<(string Tooltip, bool IsOverflow)> liveItems,
-            IReadOnlyList<NotifyIconEntry> registryEntries)
+            IReadOnlyList<NotifyIconEntry> registryEntries) =>
+            BuildSnapshots(liveItems, registryEntries, null);
+
+        internal static IReadOnlyList<TrayItemSnapshot> BuildSnapshots(
+            IReadOnlyList<(string Tooltip, bool IsOverflow)> liveItems,
+            IReadOnlyList<NotifyIconEntry> registryEntries,
+            Func<string, byte[]?>? exeIconPngProvider)
         {
             if (liveItems.Count == 0) return Array.Empty<TrayItemSnapshot>();
 
@@ -183,14 +314,28 @@ namespace IslandTaskbar.Adapters.Implementations
                 string displayName = ExtractDisplayName(tooltip);
                 NotifyIconEntry? matched = Match(tooltip, isOverflow, registryEntries);
                 byte[]? iconPng = matched is not null && IsValidPng(matched.IconPng) ? matched.IconPng : null;
-                string fallbackGlyph = "\uE7E7";
+                string fallbackGlyph = ResolveFallbackGlyph(tooltip);
+                bool suppressExeFallback = false;
                 if (tooltip.Contains("windows security", StringComparison.OrdinalIgnoreCase))
                 {
                     bool? healthy = SecurityHealthy(tooltip);
-                    fallbackGlyph = healthy == false ? "\uE7BA" : "\uEA18";
                     bool? cachedHealthy = SecurityHealthy(matched?.InitialTooltip);
                     if (healthy == true && cachedHealthy != true || healthy == false && cachedHealthy == true)
+                    {
                         iconPng = null;
+                        suppressExeFallback = true;
+                    }
+                }
+                if (iconPng is null && !suppressExeFallback && matched is not null && exeIconPngProvider is not null)
+                {
+                    string? resolvedPath = ResolveExecutablePath(matched.ExecutablePath);
+                    string? exeName = ExtractExecutableName(resolvedPath);
+                    if (!string.IsNullOrWhiteSpace(resolvedPath) &&
+                        !string.Equals(exeName, "explorer", StringComparison.OrdinalIgnoreCase))
+                    {
+                        byte[]? extracted = exeIconPngProvider(resolvedPath);
+                        if (IsValidPng(extracted)) iconPng = extracted;
+                    }
                 }
                 string? iconHash = ComputeIconHash(iconPng);
                 string? exePath = CleanExecutablePath(matched?.ExecutablePath);
