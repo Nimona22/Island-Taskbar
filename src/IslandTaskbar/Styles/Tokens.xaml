@@ -45,6 +45,9 @@
     <x:Double x:Key="Taskbar.Title.Width">68</x:Double>
     <x:Double x:Key="AppPicker.List.MaxHeight">240</x:Double>
     <x:Double x:Key="AppPicker.Panel.MinHeight">512</x:Double>
+    <x:Double x:Key="Settings.Panel.MinHeight">560</x:Double>
+    <x:Double x:Key="Settings.Dialog.MaxWidth">376</x:Double>
+    <x:Double x:Key="Settings.Dialog.MaxHeight">420</x:Double>
     <x:Double x:Key="AppPicker.Icon.Size">24</x:Double>
     <x:Double x:Key="Taskbar.Icon.Size">20</x:Double>
     <x:Double x:Key="Taskbar.Indicator.ActiveWidth">20</x:Double>

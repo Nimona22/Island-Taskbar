@@ -94,7 +94,7 @@ namespace IslandTaskbar.Presentation.Windows
         private bool _measuringTaskbar;
         private bool _taskbarMeasureDirty = true;
         private readonly Dictionary<ListView, (TextBlock Title, FrameworkElement? Sample)> _rowMeasurementProbes = new();
-        private readonly Dictionary<string, BitmapImage> _trayIconCache = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, ImageSource> _trayIconCache = new(StringComparer.Ordinal);
         private bool _yieldingToShell;
         private double _textScaleFactor;
         private double _availableDisplayWidthPixels = double.PositiveInfinity;
@@ -958,31 +958,59 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnTrayElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
         {
             if (args.Index < 0 || args.Index >= TrayState.Items.Count) return;
-            if (args.Element is FrameworkElement root && FindChild<Grid>(root) is Grid host)
-                UpdateTrayItemIconHost(host, TrayState.Items[args.Index]);
+            if (args.Element is FrameworkElement root && FindNamedChild<Grid>(root, "TrayItemIconHost") is Grid host)
+            {
+                TrayItemViewModel item = TrayState.Items[args.Index];
+                host.Resources["TrayItemVm"] = item;
+                UpdateTrayItemIconHost(host, item);
+            }
+        }
+
+        private TrayItemViewModel? ResolveTrayItem(Grid host)
+        {
+            if (host.Resources.TryGetValue("TrayItemVm", out object stored) && stored is TrayItemViewModel prepared)
+                return prepared;
+            if (host.DataContext is TrayItemViewModel dc)
+                return dc;
+            for (DependencyObject? current = VisualTreeHelper.GetParent(host);
+                 current is not null;
+                 current = VisualTreeHelper.GetParent(current))
+            {
+                if (current is Button { Tag: string itemId })
+                    return TrayState.Items.FirstOrDefault(candidate => string.Equals(candidate.Id, itemId, StringComparison.Ordinal));
+            }
+            return null;
         }
 
         private void OnTrayItemIconHostLoaded(object sender, RoutedEventArgs e)
         {
             if (sender is not Grid host) return;
-            host.Resources["TrayIconToken"] = host.RegisterPropertyChangedCallback(FrameworkElement.TagProperty,
-                (_, _) => UpdateTrayItemIconHost(host, host.DataContext as TrayItemViewModel));
-            UpdateTrayItemIconHost(host, host.DataContext as TrayItemViewModel);
+            if (!host.Resources.ContainsKey("TrayIconToken"))
+            {
+                host.Resources["TrayIconToken"] = host.RegisterPropertyChangedCallback(FrameworkElement.TagProperty,
+                    (_, _) => UpdateTrayItemIconHost(host, ResolveTrayItem(host)));
+            }
+            UpdateTrayItemIconHost(host, ResolveTrayItem(host));
         }
 
         private void OnTrayItemIconHostUnloaded(object sender, RoutedEventArgs e)
         {
-            if (sender is Grid host && host.Resources.TryGetValue("TrayIconToken", out object token))
+            if (sender is Grid host)
             {
-                host.UnregisterPropertyChangedCallback(FrameworkElement.TagProperty, (long)token);
-                host.Resources.Remove("TrayIconToken");
+                if (host.Resources.TryGetValue("TrayIconToken", out object token))
+                {
+                    host.UnregisterPropertyChangedCallback(FrameworkElement.TagProperty, (long)token);
+                    host.Resources.Remove("TrayIconToken");
+                }
+                host.Resources.Remove("TrayItemVm");
+                host.Resources.Remove("TrayAppliedHash");
             }
         }
 
         private void OnTrayItemIconHostDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
         {
             if (sender is Grid host)
-                UpdateTrayItemIconHost(host, args.NewValue as TrayItemViewModel);
+                UpdateTrayItemIconHost(host, args.NewValue as TrayItemViewModel ?? ResolveTrayItem(host));
         }
 
         private async void UpdateTrayItemIconHost(Grid host, TrayItemViewModel? item)
@@ -990,12 +1018,21 @@ namespace IslandTaskbar.Presentation.Windows
             if (host.Children.Count < 2 || host.Children[0] is not Image image || host.Children[1] is not FontIcon fallback)
                 return;
 
-            string? hash = item?.IconHash;
-            TrayItemViewModel? expectedItem = item;
-            BitmapImage? decoded = await TryDecodeTrayIconAsync(item);
+            TrayItemViewModel? expectedItem = item ?? ResolveTrayItem(host);
+            if (expectedItem is null) return;
+            string? hash = expectedItem.IconHash;
+            string appliedKey = $"{expectedItem.Id}|{hash ?? expectedItem.FallbackGlyph}";
+            if (host.Resources.TryGetValue("TrayAppliedHash", out object applied) && Equals(applied, appliedKey) &&
+                ((hash is not null && image.Source is not null && image.Visibility == Visibility.Visible) ||
+                 (hash is null && fallback.Visibility == Visibility.Visible)))
+            {
+                return;
+            }
+
+            ImageSource? decoded = await TryDecodeTrayIconAsync(expectedItem);
             if (_isClosed || _closing) return;
-            TrayItemViewModel? currentItem = host.DataContext as TrayItemViewModel;
-            if (expectedItem is not null && currentItem is not null && !string.Equals(currentItem.Id, expectedItem.Id, StringComparison.Ordinal))
+            TrayItemViewModel? currentItem = ResolveTrayItem(host);
+            if (currentItem is not null && !string.Equals(currentItem.Id, expectedItem.Id, StringComparison.Ordinal))
                 return;
             if (currentItem is not null && !string.Equals(currentItem.IconHash, hash, StringComparison.Ordinal))
                 return;
@@ -1010,35 +1047,43 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 image.Source = null;
                 image.Visibility = Visibility.Collapsed;
-                fallback.Glyph = expectedItem?.FallbackGlyph ?? "\uE7E7";
+                fallback.Glyph = expectedItem.FallbackGlyph;
                 fallback.Visibility = Visibility.Visible;
             }
+            host.Resources["TrayAppliedHash"] = appliedKey;
         }
 
-        private async Task<BitmapImage?> TryDecodeTrayIconAsync(TrayItemViewModel? item)
+        private async Task<ImageSource?> TryDecodeTrayIconAsync(TrayItemViewModel? item)
         {
             if (item is null || !item.HasIconPng || item.IconPng is null || string.IsNullOrEmpty(item.IconHash))
                 return null;
             string hash = item.IconHash;
-            if (_trayIconCache.TryGetValue(hash, out BitmapImage? cached))
+            if (_trayIconCache.TryGetValue(hash, out ImageSource? cached))
                 return cached;
 
             try
             {
                 // Bound decoded icon cache size cleanly without GC/working-set hacks (D-017).
                 if (_trayIconCache.Count >= 64) _trayIconCache.Clear();
-                int maxDecode = (int)(double)Application.Current.Resources["Taskbar.Tray.DecodeWidth"];
-                var bitmap = new BitmapImage();
-                if (item.IconPng.Length >= 24)
-                {
-                    int pngWidth = (item.IconPng[16] << 24) | (item.IconPng[17] << 16) | (item.IconPng[18] << 8) | item.IconPng[19];
-                    if (pngWidth > maxDecode)
-                        bitmap.DecodePixelWidth = maxDecode;
-                }
                 using var stream = new InMemoryRandomAccessStream();
                 await stream.WriteAsync(item.IconPng.AsBuffer());
+                await stream.FlushAsync();
                 stream.Seek(0);
-                await bitmap.SetSourceAsync(stream);
+                var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream);
+                var pixelData = await decoder.GetPixelDataAsync(
+                    Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,
+                    Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
+                    new Windows.Graphics.Imaging.BitmapTransform(),
+                    Windows.Graphics.Imaging.ExifOrientationMode.IgnoreExifOrientation,
+                    Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage);
+                byte[] bgra = pixelData.DetachPixelData();
+                int width = checked((int)decoder.PixelWidth);
+                int height = checked((int)decoder.PixelHeight);
+                if (width <= 0 || height <= 0 || bgra.Length < width * height * 4) return null;
+                var bitmap = new WriteableBitmap(width, height);
+                using (Stream pixels = bitmap.PixelBuffer.AsStream())
+                    pixels.Write(bgra, 0, width * height * 4);
+                bitmap.Invalidate();
                 _trayIconCache[hash] = bitmap;
                 return bitmap;
             }
@@ -1230,6 +1275,9 @@ namespace IslandTaskbar.Presentation.Windows
         {
             if (_closing || _isClosed || DialogOpen) return;
             _settingsDialogOpen = true;
+            _autoDismissTimer.Stop();
+            _taskbarMeasureDirty = true;
+            UpdateDynamicTaskbarHeight();
             try
             {
                 await SettingsState.InitializeAsync();
@@ -1345,9 +1393,13 @@ namespace IslandTaskbar.Presentation.Windows
                 var secondaryBrush = (Microsoft.UI.Xaml.Media.Brush)resources["Text.Secondary"];
                 double standardSpace = (double)resources["Space.Standard"];
                 double compactSpace = (double)resources["Space.Compact"];
+                double settingsMaxWidth = (double)resources["Settings.Dialog.MaxWidth"];
+                double settingsMaxHeight = (double)resources["Settings.Dialog.MaxHeight"];
                 var contentPanel = new StackPanel
                 {
                     Spacing = standardSpace,
+                    MaxWidth = settingsMaxWidth,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
                     Children =
                     {
                         new StackPanel
@@ -1393,7 +1445,8 @@ namespace IslandTaskbar.Presentation.Windows
                 var scrollViewer = new ScrollViewer
                 {
                     Content = contentPanel,
-                    MaxHeight = 460,
+                    MaxWidth = settingsMaxWidth,
+                    MaxHeight = settingsMaxHeight,
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                     HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
                 };
@@ -1405,8 +1458,12 @@ namespace IslandTaskbar.Presentation.Windows
                     PrimaryButtonText = "Done",
                     CloseButtonText = "Exit IslandTaskbar",
                     DefaultButton = ContentDialogButton.Primary,
+                    RequestedTheme = ElementTheme.Dark,
                     XamlRoot = WindowRoot.XamlRoot
                 };
+                dialog.Resources["ContentDialogPadding"] = new Thickness(16);
+                dialog.Resources["ContentDialogMinWidth"] = 320d;
+                dialog.Resources["ContentDialogMaxWidth"] = 408d;
                 dialog.CloseButtonClick += OnSettingsExitClick;
                 _settingsExitRequested = false;
                 await dialog.ShowAsync();
@@ -1420,6 +1477,7 @@ namespace IslandTaskbar.Presentation.Windows
                     Title = "Settings unavailable",
                     Content = "IslandTaskbar settings could not be opened. Try again after dismissing any other dialog.",
                     CloseButtonText = "Close",
+                    RequestedTheme = ElementTheme.Dark,
                     XamlRoot = WindowRoot.XamlRoot
                 };
                 try { await dialog.ShowAsync(); }
@@ -1441,7 +1499,13 @@ namespace IslandTaskbar.Presentation.Windows
                 _dismissDelayComboBox = null;
                 _settingsStatusText = null;
                 _settingsDialogOpen = false;
-                if (!_closing && !_isClosed) EvaluateAutoDismiss();
+                if (!_closing && !_isClosed)
+                {
+                    _taskbarMeasureDirty = true;
+                    UpdateDynamicTaskbarHeight();
+                    WindowRoot.InvalidateMeasure();
+                    EvaluateAutoDismiss();
+                }
             }
         }
 
@@ -2729,6 +2793,8 @@ namespace IslandTaskbar.Presentation.Windows
                 {
                     IslandMode.ControlCenter => CalculateControlCenterHeight(),
                     IslandMode.Notifications => CalculateNotificationsHeight(),
+                    _ when _settingsDialogOpen => Math.Min(_availableDisplayPixels / WindowRoot.XamlRoot.RasterizationScale,
+                        Math.Max(CalculateTaskbarHeight(), (double)Application.Current.Resources["Settings.Panel.MinHeight"])),
                     _ when _appPickerDialogOpen => Math.Min(_availableDisplayPixels / WindowRoot.XamlRoot.RasterizationScale,
                         Math.Max(CalculateTaskbarHeight(), (double)Application.Current.Resources["AppPicker.Panel.MinHeight"])),
                     _ => CalculateTaskbarHeight()
@@ -3004,6 +3070,17 @@ namespace IslandTaskbar.Presentation.Windows
                     }
                 }
             });
+        }
+
+        private static T? FindNamedChild<T>(DependencyObject root, string name) where T : FrameworkElement
+        {
+            for (int index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+            {
+                var child = VisualTreeHelper.GetChild(root, index);
+                if (child is T match && string.Equals(match.Name, name, StringComparison.Ordinal)) return match;
+                if (FindNamedChild<T>(child, name) is T descendant) return descendant;
+            }
+            return null;
         }
 
         private static T? FindChild<T>(DependencyObject root) where T : DependencyObject

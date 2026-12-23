@@ -305,7 +305,7 @@
                                 AutomationProperties.AutomationId="WindowsStart" AutomationProperties.Name="Open Windows Start"
                                 ToolTipService.ToolTip="Open Windows Start (Ctrl+Esc)" Click="OnStartClick">
                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Compact}">
-                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE782;" FontSize="{StaticResource Taskbar.Icon.Size}" IsTextScaleFactorEnabled="False" />
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE71D;" FontSize="{StaticResource Taskbar.Icon.Size}" IsTextScaleFactorEnabled="False" />
                                 <TextBlock Text="Start" Style="{StaticResource Type.Caption}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -524,7 +524,8 @@
                                         ToolTipService.ToolTip="{x:Bind Tooltip, Mode=OneWay}"
                                         Tag="{x:Bind Id, Mode=OneWay}"
                                         Click="OnTrayItemClick">
-                                    <Grid Width="{StaticResource Taskbar.Tray.IconSize}"
+                                    <Grid Name="TrayItemIconHost"
+                                          Width="{StaticResource Taskbar.Tray.IconSize}"
                                           Height="{StaticResource Taskbar.Tray.IconSize}"
                                           Tag="{x:Bind IconHash, Mode=OneWay}"
                                           Loaded="OnTrayItemIconHostLoaded"
