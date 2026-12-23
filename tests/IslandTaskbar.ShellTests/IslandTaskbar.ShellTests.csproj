@@ -93,6 +93,9 @@
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/INativeTaskbarPinsReader.cs" Link="INativeTaskbarPinsReader.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/Win32NativeTaskbarPinsReader.cs" Link="Win32NativeTaskbarPinsReader.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/WindowIconPixels.cs" Link="WindowIconPixels.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/WindowIconLoader.cs" Link="WindowIconLoader.cs" />
+    <Compile Include="../../src/IslandTaskbar/ViewModels/AppIconCache.cs" Link="AppIconCache.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/LifecycleTrace.cs" Link="LifecycleTrace.cs" />
     <Compile Include="../../src/IslandTaskbar/Persistence/IPinsFileStore.cs" Link="IPinsFileStore.cs" />
     <Compile Include="../../src/IslandTaskbar/Persistence/PinsFileService.cs" Link="PinsFileService.cs" />
     <Compile Include="../../src/IslandTaskbar/Persistence/PinsStorageContract.cs" Link="PinsStorageContract.cs" />

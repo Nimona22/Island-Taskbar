@@ -15,6 +15,7 @@
     <AdditionalFiles Include="NativeMethods.txt" />
     <Compile Include="../../src/IslandTaskbar/Models/TaskbarVisibilityState.cs" Link="TaskbarVisibilityState.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/ITaskbar*.cs" Link="Interfaces/%(Filename)%(Extension)" />
+    <Compile Include="../../src/IslandTaskbar/Services/LifecycleTrace.cs" Link="LifecycleTrace.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/TaskbarLifecycleService.cs" Link="TaskbarLifecycleService.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/Win32TaskbarVisibilityController.cs" Link="Win32TaskbarVisibilityController.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/TaskbarRecoveryAgent.cs" Link="TaskbarRecoveryAgent.cs" />

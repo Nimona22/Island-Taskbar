@@ -109,6 +109,7 @@ internal sealed class TaskbarLifecycleService : IAsyncDisposable
                 return State == TaskbarOwnershipState.RecoveryRequired
                     ? TaskbarLifecycleResult.Failure(LastError) : TaskbarLifecycleResult.Success("No active visibility ownership.");
             string? failure = null;
+            string? traceReason = null;
             try
             {
                 if (_snapshot is not null && _lease?.IsAlive == true &&
@@ -127,12 +128,29 @@ internal sealed class TaskbarLifecycleService : IAsyncDisposable
                         await OwnershipAvailabilityChangedAsync(true).ConfigureAwait(false);
                     return TaskbarLifecycleResult.Success("Replacement taskbar windows acquired with fresh recovery protection.");
                 }
-                if (_snapshot is null || _lease?.IsAlive != true ||
-                    !await Task.Run(() => _visibility.AreHidden(_snapshot)).ConfigureAwait(false))
+                if (_snapshot is null)
+                {
+                    traceReason = "SnapshotNull";
                     failure = "The captured taskbar windows or recovery protection changed.";
+                }
+                else if (_lease?.IsAlive != true)
+                {
+                    traceReason = "LeaseDead";
+                    failure = "The captured taskbar windows or recovery protection changed.";
+                }
+                else if (!await Task.Run(() => _visibility.AreHidden(_snapshot)).ConfigureAwait(false))
+                {
+                    traceReason = "AreHiddenFalse";
+                    failure = "The captured taskbar windows or recovery protection changed.";
+                }
             }
-            catch (Exception error) { failure = "Taskbar ownership could not be revalidated: " + error.Message; }
+            catch (Exception error)
+            {
+                traceReason = $"ValidateException:{error.GetType().Name}:0x{error.HResult:X8}";
+                failure = "Taskbar ownership could not be revalidated: " + error.Message;
+            }
             if (failure is null) return TaskbarLifecycleResult.Success("Visibility ownership is still verified.");
+            LifecycleTrace.Write("OwnershipLost", traceReason ?? "Unknown");
             var restored = await RestoreCoreAsync().ConfigureAwait(false);
             LastError = failure + " " + restored.Message;
             result = TaskbarLifecycleResult.Failure(LastError);
@@ -196,6 +214,7 @@ internal sealed class TaskbarLifecycleService : IAsyncDisposable
         {
             if (ReferenceEquals(_lease, observed) && State == TaskbarOwnershipState.Owned)
             {
+                LifecycleTrace.Write("RecoveryHelperExited");
                 await RestoreCoreAsync().ConfigureAwait(false);
                 LastError = "The recovery helper exited unexpectedly. Taskbar ownership has ended. " + LastError;
                 notify = true;

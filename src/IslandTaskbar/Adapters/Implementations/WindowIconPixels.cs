@@ -17,6 +17,18 @@ namespace IslandTaskbar.Adapters.Implementations
             !string.IsNullOrWhiteSpace(executablePath)
             && string.Equals(Path.GetFileName(executablePath), "ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase);
 
+        internal static bool IsSharedHostExecutable(string? executablePath)
+        {
+            if (string.IsNullOrWhiteSpace(executablePath)) return false;
+            string name = Path.GetFileName(executablePath).ToUpperInvariant();
+            return name is "CHROME_PROXY.EXE" or "MSEDGE_PROXY.EXE" or "APPLICATIONFRAMEHOST.EXE"
+                or "RUNTIMEBROKER.EXE" or "DLLHOST.EXE" or "RUNDLL32.EXE" or "SVCHOST.EXE"
+                or "DOTNET.EXE" or "JAVA.EXE" or "JAVAW.EXE" or "PYTHON.EXE" or "PYTHONW.EXE"
+                or "PY.EXE" or "NODE.EXE" or "DENO.EXE" or "BUN.EXE" or "POWERSHELL.EXE"
+                or "PWSH.EXE" or "WSCRIPT.EXE" or "CSCRIPT.EXE" or "MSHTA.EXE" or "CMD.EXE"
+                or "CONHOST.EXE" or "OPENCONSOLE.EXE" or "WSLG.EXE";
+        }
+
         internal static WindowIcon? NormalizeToIcon32(int sourceWidth, int sourceHeight, byte[] sourceBgra)
         {
             if (sourceWidth <= 0 || sourceHeight <= 0 || sourceBgra is null)

@@ -9,21 +9,22 @@ namespace IslandTaskbar.ViewModels
 {
     public sealed class AppPickerItemViewModel
     {
+        private WriteableBitmap? _icon;
+        private bool _iconLoaded;
+
         internal AppPickerItemViewModel(InstalledAppCandidate candidate) => Candidate = candidate;
         internal InstalledAppCandidate Candidate { get; }
         public string DisplayName => Candidate.DisplayName;
-        public Visibility FallbackVisibility => Candidate.Icon is null ? Visibility.Visible : Visibility.Collapsed;
-        public WriteableBitmap? Icon
+        public Visibility FallbackVisibility => Candidate.Icon is not { Width: > 0, Height: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+        public WriteableBitmap? Icon => AppIconCache.GetOrCreate(Candidate.Icon, CreateBitmap, ref _iconLoaded, ref _icon);
+
+        private static WriteableBitmap CreateBitmap(ApplicationIcon icon)
         {
-            get
-            {
-                if (Candidate.Icon is not { } icon) return null;
-                var bitmap = new WriteableBitmap(icon.Width, icon.Height);
-                using Stream pixels = bitmap.PixelBuffer.AsStream();
-                pixels.Write(icon.Pixels.AsSpan());
-                bitmap.Invalidate();
-                return bitmap;
-            }
+            var bitmap = new WriteableBitmap(icon.Width, icon.Height);
+            using Stream pixels = bitmap.PixelBuffer.AsStream();
+            pixels.Write(icon.Pixels.AsSpan());
+            bitmap.Invalidate();
+            return bitmap;
         }
     }
 }

@@ -1551,7 +1551,11 @@ namespace IslandTaskbar.Presentation.Windows
             SettingsState.RequestExit();
         }
 
-        private void OnSettingsExitRequested(object? sender, EventArgs e) => _settingsExitRequested = true;
+        private void OnSettingsExitRequested(object? sender, EventArgs e)
+        {
+            LifecycleTrace.Write("SettingsExitRequested");
+            _settingsExitRequested = true;
+        }
 
         private async void OnStartClick(object sender, RoutedEventArgs e)
         {
@@ -1818,6 +1822,7 @@ namespace IslandTaskbar.Presentation.Windows
 
             e.Handled = true;
             if (_closing || _isClosed) return;
+            LifecycleTrace.Write("Alt+F4");
 
             try
             {

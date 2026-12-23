@@ -229,8 +229,8 @@ namespace IslandTaskbar.Adapters.Implementations
                 string? appId = null;
                 if (link->QueryInterface(out properties).Value >= 0) appId = ReadAppId(properties);
                 char[] buffer = new char[32768];
-                fixed (char* text = buffer) link->GetDescription(text, buffer.Length);
-                name = ReadBuffer(buffer);
+                // Use the shortcut filename instead of GetDescription(), which stores taglines like "Browse the web".
+                name = Path.GetFileNameWithoutExtension(path).Trim();
                 if (appId is not null)
                 {
                     // An explicit shortcut AUMID is trustworthy for presence, but not necessarily a package ID.

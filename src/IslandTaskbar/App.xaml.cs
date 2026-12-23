@@ -85,6 +85,7 @@ namespace IslandTaskbar
                     _taskbarLifecycle.OwnershipLost += (_, _) => dispatcher.TryEnqueue(() =>
                     {
                         if (_shuttingDown) return;
+                        LifecycleTrace.Write("OwnershipLostDispatch", _taskbarLifecycle is null ? "null" : $"state={_taskbarLifecycle.State}");
                         Debug.WriteLine(_taskbarLifecycle?.LastError);
                         if (_mainWindow is not null) _mainWindow.Close();
                         else Exit();
@@ -92,6 +93,7 @@ namespace IslandTaskbar
                     var acquired = await _taskbarLifecycle.AcquireAsync(waitForWindows: true);
                     if (!acquired.Succeeded || !_taskbarLifecycle.OwnsVisibility)
                     {
+                        LifecycleTrace.Write("AcquireFailed", $"owns={_taskbarLifecycle.OwnsVisibility}");
                         await RestoreNativeTaskbarAsync();
                         Win32TaskbarVisibilityController.ReportStartupFailure(acquired.Message);
                         Environment.ExitCode = 1;
@@ -227,6 +229,7 @@ namespace IslandTaskbar
                     }
                     catch (Exception failure)
                     {
+                        LifecycleTrace.Write("DisplayRefreshFailed", $"{failure.GetType().Name}:0x{failure.HResult:X8}");
                         Debug.WriteLine($"Display adaptation failed: {failure}");
                         _mainWindow.Close(); // Existing close path restores native taskbar ownership.
                     }
@@ -248,7 +251,11 @@ namespace IslandTaskbar
                     callback => dispatcher.TryEnqueue(DispatcherQueuePriority.Low, () => callback()),
                     RefreshOnShellLifecycle,
                     RefreshOnShellLifecycle,
-                    ShutdownForExit);
+                    () =>
+                    {
+                        LifecycleTrace.Write("WM_ENDSESSION");
+                        ShutdownForExit();
+                    });
             }
             catch
             {
@@ -319,6 +326,7 @@ namespace IslandTaskbar
             }
             catch (Win32Exception failure)
             {
+                LifecycleTrace.Write("SurfaceRegionFailed", $"{failure.GetType().Name}:0x{failure.HResult:X8}:win32={failure.NativeErrorCode}");
                 Debug.WriteLine($"Prototype surface region failed ({failure.NativeErrorCode}): {failure.Message}");
                 var window = _mainWindow;
                 if (window is null)
@@ -354,12 +362,16 @@ namespace IslandTaskbar
         }
 
         private void OnMainWindowClosed(object sender, WindowEventArgs args)
-            => ShutdownForExit();
+        {
+            LifecycleTrace.Write("MainWindowClosed");
+            ShutdownForExit();
+        }
 
         private void ShutdownForExit()
         {
             if (_shuttingDown) return;
             _shuttingDown = true;
+            LifecycleTrace.Write("ShutdownForExit");
             _shellLifecycle?.Dispose();
             _shellLifecycle = null;
             _displayRefresh?.Dispose();
@@ -418,6 +430,7 @@ namespace IslandTaskbar
         {
             // Phase 1 bootstrap: minimal local diagnostic output until IAppLogger (OD-022) is introduced.
             // Intentionally leave e.Handled as false so unexpected faults are not silently swallowed (CONVENTIONS.md §H.2).
+            LifecycleTrace.Write("UnhandledUiException", $"{e.Exception.GetType().Name}:0x{e.Exception.HResult:X8}");
             Debug.WriteLine($"Unhandled UI exception: {e.Exception.GetType().Name}");
         }
     }

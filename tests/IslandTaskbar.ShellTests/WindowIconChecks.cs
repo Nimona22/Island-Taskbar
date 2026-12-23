@@ -142,5 +142,50 @@ static class WindowIconChecks
             _ => exeIcon);
         check(ReferenceEquals(win32ExeFallback, exeIcon),
             "standard Win32 window falls back to executable icon when HWND icon is null");
+
+        // 9. Shared host detection and WindowIconLoader collision prevention.
+        check(WindowIconPixels.IsSharedHostExecutable(@"C:\Program Files\Google\Chrome\Application\chrome_proxy.exe")
+            && WindowIconPixels.IsSharedHostExecutable(@"C:\Program Files (x86)\Microsoft\Edge\Application\msedge_proxy.exe")
+            && WindowIconPixels.IsSharedHostExecutable(@"C:\Windows\System32\cmd.exe")
+            && WindowIconPixels.IsSharedHostExecutable(@"C:\Program Files\WSL\wslg.exe")
+            && !WindowIconPixels.IsSharedHostExecutable(@"C:\Windows\System32\notepad.exe"),
+            "IsSharedHostExecutable identifies browser proxy and generic shared launchers");
+
+        check(WindowIconLoader.BuildCacheKey(@"C:\Program Files\Google\Chrome\Application\chrome_proxy.exe", null) is null
+            && WindowIconLoader.BuildCacheKey(@"C:\Program Files (x86)\Microsoft\Edge\Application\msedge_proxy.exe", "") is null,
+            "WindowIconLoader refuses to cache shared-host launchers by exe path alone");
+
+        var iconA = new WindowIcon(32, 32, new byte[32 * 32 * 4]);
+        var iconB = new WindowIcon(32, 32, new byte[32 * 32 * 4]);
+        var loads = new List<(string Exe, string? Key)>();
+        using var loader = new WindowIconLoader((exe, key) =>
+        {
+            lock (loads) loads.Add((exe, key));
+            return key == "app-a" ? iconA : key == "app-b" ? iconB : exeIcon;
+        });
+
+        using var loadedA = new ManualResetEventSlim();
+        using var loadedB = new ManualResetEventSlim();
+        int eventCount = 0;
+        loader.Changed += (_, _) =>
+        {
+            int count = Interlocked.Increment(ref eventCount);
+            if (count == 1) loadedA.Set();
+            else if (count == 2) loadedB.Set();
+        };
+
+        const string chromeProxy = @"C:\Program Files\Google\Chrome\Application\chrome_proxy.exe";
+        check(loader.Get(chromeProxy, null) is null && loads.Count == 0,
+            "WindowIconLoader skips shared-host fallback lookup when no appKey is provided");
+
+        _ = loader.Get(chromeProxy, "app-a");
+        check(loadedA.Wait(TimeSpan.FromSeconds(5)), "WindowIconLoader loads first shared-host appKey asynchronously");
+        _ = loader.Get(chromeProxy, "app-b");
+        check(loadedB.Wait(TimeSpan.FromSeconds(5)), "WindowIconLoader loads second shared-host appKey separately");
+
+        check(ReferenceEquals(loader.Get(chromeProxy, "app-a"), iconA)
+            && ReferenceEquals(loader.Get(chromeProxy, "app-b"), iconB)
+            && !ReferenceEquals(iconA, iconB),
+            "WindowIconLoader caches distinct icons per appKey for shared-host executables");
     }
 }

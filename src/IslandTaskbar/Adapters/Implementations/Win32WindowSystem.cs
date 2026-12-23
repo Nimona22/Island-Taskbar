@@ -14,9 +14,12 @@ using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
 using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.System.Com;
+using Windows.Win32.System.Com.StructuredStorage;
 using Windows.Win32.System.Threading;
+using Windows.Win32.System.Variant;
 using Windows.Win32.UI.Accessibility;
 using Windows.Win32.UI.Shell;
+using Windows.Win32.UI.Shell.PropertiesSystem;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace IslandTaskbar.Adapters.Implementations
@@ -25,6 +28,8 @@ namespace IslandTaskbar.Adapters.Implementations
     internal sealed class Win32WindowSystem : IWindowSystem
     {
         private static readonly object OwnersGate = new();
+        private static readonly PROPERTYKEY AppIdKey = new()
+        { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
         private static readonly Dictionary<nint, Win32WindowSystem> HookOwners = new();
         private readonly object _gate = new();
         private readonly uint _ownProcessId = (uint)Environment.ProcessId;
@@ -187,6 +192,8 @@ namespace IslandTaskbar.Adapters.Implementations
                 if (!cached || recheckFrame)
                 {
                     string? aumid = ReadProcessAumid(effectiveProcessId);
+                    if (isFrameWindow && string.IsNullOrWhiteSpace(aumid))
+                        aumid = ReadWindowAppId(hwnd);
                     icon = WindowIconPixels.SelectWindowIcon(
                         isFrameWindow,
                         childProcessId is not null,
@@ -194,13 +201,16 @@ namespace IslandTaskbar.Adapters.Implementations
                         executable,
                         GetOrReadPackagedAppIcon,
                         () => ReadIcon(hwnd),
-                        _executableIcons.Get);
+                        exe => _executableIcons.Get(exe, aumid));
                 }
                 else if (icon is null && executable is not null && !WindowIconPixels.IsApplicationFrameHostExecutable(executable))
                 {
                     // A shell result may complete before this pass stores its null fallback.
                     // Consult its cache on later snapshots without requerying the window icon.
-                    icon = _executableIcons.Get(executable);
+                    string? aumid = WindowIconPixels.IsSharedHostExecutable(executable)
+                        ? (ReadWindowAppId(hwnd) ?? ReadProcessAumid(effectiveProcessId))
+                        : null;
+                    icon = _executableIcons.Get(executable, aumid);
                 }
                 if ((!cached && !(isFrameWindow && childProcessId is null && icon is null)) || icon is not null)
                 {
@@ -386,6 +396,35 @@ namespace IslandTaskbar.Adapters.Implementations
             }
         }
 
+        private static unsafe string? ReadWindowAppId(HWND hwnd)
+        {
+            if (hwnd == default) return null;
+            Guid iid = typeof(IPropertyStore).GUID;
+            IPropertyStore* store = null;
+            int result = PInvoke.SHGetPropertyStoreForWindow(hwnd, &iid, (void**)&store).Value;
+            if (result < 0 || store == null) return null;
+            PROPERTYKEY key = AppIdKey;
+            PROPVARIANT value = default;
+            try
+            {
+                store->GetValue(&key, &value);
+                string? appId = value.vt == VARENUM.VT_LPWSTR && value.pwszVal.Value != null
+                    ? value.pwszVal.ToString()
+                    : null;
+                return string.IsNullOrWhiteSpace(appId) ? null : appId;
+            }
+            catch (COMException failure)
+            {
+                Debug.WriteLine($"Read window AUMID failed: 0x{failure.HResult:X8}");
+                return null;
+            }
+            finally
+            {
+                PInvoke.PropVariantClear(ref value);
+                store->Release();
+            }
+        }
+
         private WindowIcon? GetOrReadPackagedAppIcon(string aumid)
         {
             lock (_gate)
@@ -401,9 +440,33 @@ namespace IslandTaskbar.Adapters.Implementations
             return icon;
         }
 
-        internal static unsafe WindowIcon? ReadPackagedAppIcon(string aumid)
+        internal static WindowIcon? ReadPackagedAppIcon(string aumid)
         {
             if (string.IsNullOrWhiteSpace(aumid)) return null;
+            if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
+                return ReadPackagedAppIconOnSta(aumid);
+
+            WindowIcon? result = null;
+            Exception? failure = null;
+            Thread sta = new(() =>
+            {
+                try { result = ReadPackagedAppIconOnSta(aumid); }
+                catch (Exception error) { failure = error; }
+            })
+            {
+                IsBackground = true,
+                Name = "IslandTaskbar packaged icon loader"
+            };
+            sta.SetApartmentState(ApartmentState.STA);
+            sta.Start();
+            sta.Join();
+            if (failure is not null)
+                Debug.WriteLine($"STA packaged icon load failed: {failure.GetType().Name} (0x{failure.HResult:X8})");
+            return result;
+        }
+
+        private static unsafe WindowIcon? ReadPackagedAppIconOnSta(string aumid)
+        {
             int comResult = PInvoke.CoInitializeEx(null, COINIT.COINIT_APARTMENTTHREADED).Value;
             IShellItemImageFactory* factory = null;
             HBITMAP hBitmap = default;
