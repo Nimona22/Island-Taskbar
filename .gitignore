@@ -3,12 +3,6 @@
 # =============================================================================
 
 # ── 1. Security & Secrets (STRICT: Never commit credentials) ─────────────────
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-.env*.local
 .env*
 *.pem
 *.key
@@ -37,6 +31,10 @@ Clean up*
 
 # ── 2b. Internal Planning & Agent Documents (never public) ───────────────────
 .junie/
+/.internal/
+/.ccode/
+/.codex/
+/.agents/
 AGENT.md
 DECISIONS.md
 PRD.md
@@ -54,7 +52,10 @@ TESTING.md
 metadata.json
 US-000.*
 US-000.Verification/
-docs/
+docs/*
+!/docs/public/
+/docs/public/*
+!/docs/public/README.md
 .husky/
 *.VerificationReport.json
 *.RuntimeResults*.json
@@ -71,6 +72,7 @@ index2.html
 
 # ── 3. Diagnostics, Debuggers, Symbols & Memory Dumps ────────────────────────
 .diagnostics/
+/--nologo/
 *.pdb
 *.ilk
 *.dmp
@@ -81,8 +83,6 @@ index2.html
 *.lib
 
 # ── 4. .NET / WinUI 3 Build Outputs (FILE_STRUCTURE.md §I.1) ─────────────────
-bin/
-obj/
 [Bb]in/
 [Oo]bj/
 AppPackages/

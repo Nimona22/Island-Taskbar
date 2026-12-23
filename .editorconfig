@@ -22,5 +22,8 @@ indent_size = 4
 [*.{json,yml,yaml}]
 indent_size = 2
 
+[*.{yml,yaml,sh}]
+end_of_line = lf
+
 [*.md]
 trim_trailing_whitespace = false

@@ -1,5 +1,7 @@
 # IslandTaskbar
 
+[![Windows CI](https://github.com/Nimona22/Island-Taskbar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Nimona22/Island-Taskbar/actions/workflows/ci.yml)
+
 A native Windows 11 taskbar replacement in development. IslandTaskbar renders a
 compact notch at the top center of the screen that expands into a warm-glass
 island with pinned applications, open windows, media controls, and a clock.
@@ -9,6 +11,8 @@ Windows integration is isolated behind adapter interfaces. Operation is
 local-first: no cloud account, backend, database, or telemetry.
 
 ## Status
+
+See the [changelog](CHANGELOG.md) for unreleased changes.
 
 IslandTaskbar is under active development and is not yet a complete Windows
 taskbar replacement.
@@ -67,15 +71,18 @@ switching or media-session behavior.
 
 ## Tests
 
-Test suites are standalone console executables under `tests/`:
+Windows CI builds Debug and Release x64 on pushes and pull requests to `main`.
+Run the same automated checks locally:
 
 ```powershell
 dotnet run --project tests/IslandTaskbar.ShellTests -c Release
-dotnet run --project tests/IslandTaskbar.TaskbarLifecycleTests -c Release
-dotnet run --project tests/IslandTaskbar.PerformanceTests -c Release
+dotnet run --project tests/IslandTaskbar.TaskbarLifecycleTests -c Release -- --display-only
+dotnet build tests/IslandTaskbar.PerformanceTests -c Release
 ```
 
-Some desktop-level checks require an interactive Windows session.
+The display checks use a hidden test window. CI never launches the taskbar or
+registers packages. The performance verifier requires a recorded run directory
+as its first argument, so CI builds it without running it.
 
 ## Repository layout
 
