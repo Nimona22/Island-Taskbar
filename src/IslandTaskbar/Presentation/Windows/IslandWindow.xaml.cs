@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Text.Json;
 using Microsoft.UI.Composition;
+using Microsoft.UI.Input;
 using DispatcherQueuePriority = Microsoft.UI.Dispatching.DispatcherQueuePriority;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -1807,6 +1808,27 @@ namespace IslandTaskbar.Presentation.Windows
             EvaluateAutoDismiss();
         }
 
+        private async void OnWindowRootPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key != VirtualKey.F4
+                || (InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu) & Windows.UI.Core.CoreVirtualKeyStates.Down) == 0)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            if (_closing || _isClosed) return;
+
+            try
+            {
+                await CloseAfterCleanupAsync();
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Alt+F4 shutdown failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
+        }
+
         private void OnPrototypeKeyDown(object sender, KeyRoutedEventArgs e)
         {
             if (_isExpanded && !DialogOpen && e.Key == VirtualKey.Escape)
@@ -2335,6 +2357,7 @@ namespace IslandTaskbar.Presentation.Windows
             IslandSurface.LostFocus -= OnSurfaceLostFocus;
             IslandSurface.EffectiveViewportChanged -= OnEffectiveViewportChanged;
             WindowRoot.SizeChanged -= OnRootSizeChanged;
+            WindowRoot.PreviewKeyDown -= OnWindowRootPreviewKeyDown;
             if (_observedXamlRoot is not null) _observedXamlRoot.Changed -= OnXamlRootChanged;
             Closed -= OnPrototypeClosed;
         }

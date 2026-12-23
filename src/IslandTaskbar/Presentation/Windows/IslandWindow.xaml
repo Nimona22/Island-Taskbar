@@ -7,7 +7,7 @@
     xmlns:viewModels="using:IslandTaskbar.ViewModels"
     Title="IslandTaskbar">
     <!-- Phase 3.2: one native drawing/input surface; independent controls inside it. -->
-    <Grid x:Name="WindowRoot" LayoutUpdated="OnSurfaceLayoutUpdated" KeyDown="OnPrototypeKeyDown">
+    <Grid x:Name="WindowRoot" LayoutUpdated="OnSurfaceLayoutUpdated" KeyDown="OnPrototypeKeyDown" PreviewKeyDown="OnWindowRootPreviewKeyDown">
         <Grid.Resources>
             <DataTemplate x:Key="AppPickerRow" x:DataType="viewModels:AppPickerItemViewModel">
                 <Grid ColumnSpacing="{StaticResource Space.Standard}">
