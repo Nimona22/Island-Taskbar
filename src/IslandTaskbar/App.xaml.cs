@@ -136,7 +136,8 @@ namespace IslandTaskbar
             var networkService = new NetworkStatusService(new WinRTNetworkStatusService());
             var powerService = new PowerStatusService(new Win32PowerStatusService());
             var applications = new ApplicationLauncherService(pins, new Win32ApplicationLauncher(),
-                new Win32ApplicationSourcePicker(() => _mainWindow?.NativeWindowHandle ?? 0));
+                new Win32ApplicationSourcePicker(() => _mainWindow?.NativeWindowHandle ?? 0),
+                new Win32InstalledAppsCatalog(resolver.ReadCatalogShortcutAsync));
             _mainWindow = new IslandWindow(new MusicPrototypeViewModel(
                 new MediaPlaybackService(new WindowsMediaSessionService()), dispatcher,
                 new AudioVisualizerService(new Win32LoopbackAudioService(), initialAudioReactiveWaveform)),

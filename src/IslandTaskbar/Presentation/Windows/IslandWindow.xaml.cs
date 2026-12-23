@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading;
@@ -112,6 +113,8 @@ namespace IslandTaskbar.Presentation.Windows
         private const float IdleWaveBarScale = 0.16f;
         private bool _settingsExitRequested;
         private bool _settingsDialogOpen;
+        private bool _appPickerDialogOpen;
+        private bool DialogOpen => _appPickerDialogOpen || _settingsDialogOpen || TaskbarState.PickerActive;
         private readonly bool _surfaceProbeEnabled = Environment.GetEnvironmentVariable("IslandTaskbar_SurfaceProbe") == "1";
         private long _surfaceProbeSequence;
         private HighContrastCoordinator? _appearanceCoordinator;
@@ -1196,7 +1199,7 @@ namespace IslandTaskbar.Presentation.Windows
 
         private async void OnSettingsClick(object sender, RoutedEventArgs e)
         {
-            if (_closing || _isClosed || _settingsDialogOpen) return;
+            if (_closing || _isClosed || DialogOpen) return;
             _settingsDialogOpen = true;
             try
             {
@@ -1409,6 +1412,7 @@ namespace IslandTaskbar.Presentation.Windows
                 _dismissDelayComboBox = null;
                 _settingsStatusText = null;
                 _settingsDialogOpen = false;
+                if (!_closing && !_isClosed) EvaluateAutoDismiss();
             }
         }
 
@@ -1805,7 +1809,7 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void OnPrototypeKeyDown(object sender, KeyRoutedEventArgs e)
         {
-            if (_isExpanded && e.Key == VirtualKey.Escape)
+            if (_isExpanded && !DialogOpen && e.Key == VirtualKey.Escape)
             {
                 if (IslandState.Mode == IslandMode.Status) StatusHudState.Dismiss();
                 IslandState.Collapse();
@@ -2367,10 +2371,95 @@ namespace IslandTaskbar.Presentation.Windows
             }
         }
 
+        private async Task ShowAppPickerAsync()
+        {
+            using var cancellation = new CancellationTokenSource();
+            var resources = Application.Current.Resources;
+            var search = new TextBox { PlaceholderText = "Search installed apps…" };
+            var status = new TextBlock
+            {
+                Text = "Loading installed apps…", Style = (Style)resources["Type.Caption"],
+                Foreground = (Brush)resources["Text.Secondary"], TextWrapping = TextWrapping.Wrap
+            };
+            var list = new ListView
+            {
+                IsItemClickEnabled = true, SelectionMode = ListViewSelectionMode.None,
+                MaxHeight = (double)resources["AppPicker.List.MaxHeight"],
+                ItemTemplate = (DataTemplate)WindowRoot.Resources["AppPickerRow"]
+            };
+            var browse = new Button { Content = "Browse .exe / .lnk…", HorizontalAlignment = HorizontalAlignment.Stretch };
+            AutomationProperties.SetAutomationId(search, "AppPickerSearchBox");
+            AutomationProperties.SetAutomationId(list, "AppPickerListView");
+            AutomationProperties.SetAutomationId(browse, "AppPickerBrowseButton");
+            var dialog = new ContentDialog
+            {
+                Title = "Add application", CloseButtonText = "Cancel", XamlRoot = WindowRoot.XamlRoot,
+                RequestedTheme = ElementTheme.Dark,
+                Content = new StackPanel { Spacing = (double)resources["Space.Compact"],
+                    Children = { search, status, list, browse } }
+            };
+            InstalledAppCandidate? selected = null;
+            bool useBrowse = false;
+            list.ItemClick += (_, args) =>
+            {
+                selected = ((AppPickerItemViewModel)args.ClickedItem).Candidate;
+                dialog.Hide();
+            };
+            browse.Click += (_, _) => { useBrowse = true; dialog.Hide(); };
+            var shown = dialog.ShowAsync();
+            _ = LoadAppsAsync(cancellation.Token);
+            try { await shown; }
+            finally { cancellation.Cancel(); }
+            if (_closing || _isClosed) return;
+            if (useBrowse) await TaskbarState.AddApplicationAsync();
+            else if (selected is not null) await TaskbarState.PinSourceAsync(selected.LaunchReference, CancellationToken.None);
+
+            async Task LoadAppsAsync(CancellationToken token)
+            {
+                try
+                {
+                    var apps = await TaskbarState.GetInstalledAppsAsync(token);
+                    if (token.IsCancellationRequested || _closing || _isClosed) return;
+                    void Filter()
+                    {
+                        var rows = TaskbarViewModel.FilterApps(apps, search.Text)
+                            .Select(app => new AppPickerItemViewModel(app)).ToList();
+                        list.ItemsSource = rows;
+                        status.Text = "No matching applications found.";
+                        status.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                    }
+                    search.TextChanged += (_, _) => Filter();
+                    Filter();
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested || _closing || _isClosed) { }
+                catch (Exception failure)
+                {
+                    Debug.WriteLine($"Installed apps unavailable: {failure.GetType().Name}.");
+                    if (!token.IsCancellationRequested) status.Text = "Installed apps unavailable. Browse for an application instead.";
+                }
+            }
+        }
+
         private async void OnAddApplicationClick(object sender, RoutedEventArgs e)
         {
-            try { await TaskbarState.AddApplicationAsync(); }
+            if (_closing || _isClosed || DialogOpen) return;
+            _appPickerDialogOpen = true;
+            _autoDismissTimer.Stop();
+            try
+            {
+                UpdateDynamicTaskbarHeight();
+                await ShowAppPickerAsync();
+            }
             catch (Exception failure) { Debug.WriteLine($"Add application click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
+            finally
+            {
+                _appPickerDialogOpen = false;
+                if (!_closing && !_isClosed)
+                {
+                    UpdateDynamicTaskbarHeight();
+                    EvaluateAutoDismiss();
+                }
+            }
         }
         private async void OnReloadPinsClick(object sender, RoutedEventArgs e)
         {
@@ -2582,6 +2671,8 @@ namespace IslandTaskbar.Presentation.Windows
                 {
                     IslandMode.ControlCenter => CalculateControlCenterHeight(),
                     IslandMode.Notifications => CalculateNotificationsHeight(),
+                    _ when _appPickerDialogOpen => Math.Min(_availableDisplayPixels / WindowRoot.XamlRoot.RasterizationScale,
+                        Math.Max(CalculateTaskbarHeight(), (double)Application.Current.Resources["AppPicker.Panel.MinHeight"])),
                     _ => CalculateTaskbarHeight()
                 };
             }
@@ -2693,7 +2784,7 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
         {
             if (_isClosed || args.WindowActivationState != WindowActivationState.Deactivated) return;
-            if (_isExpanded && SupportsDismissal(IslandState.Mode) && !_isPointerPressedInside && !_isContextMenuOpen && !TaskbarState.PickerActive)
+            if (_isExpanded && SupportsDismissal(IslandState.Mode) && !_isPointerPressedInside && !_isContextMenuOpen && !DialogOpen)
             {
                 IslandState.Collapse();
             }
@@ -2703,7 +2794,7 @@ namespace IslandTaskbar.Presentation.Windows
         {
             _autoDismissTimer.Stop();
             if (_isClosed || !SupportsDismissal(IslandState.Mode)) return;
-            if (_isPointerInside || _isPointerPressedInside || _hasKeyboardFocusInside || _isContextMenuOpen || TaskbarState.PickerActive || ShellState.IsBusy || NotificationState.IsBusy || TrayState.IsBusy || ControlCenterState.IsBusy) return;
+            if (_isPointerInside || _isPointerPressedInside || _hasKeyboardFocusInside || _isContextMenuOpen || DialogOpen || ShellState.IsBusy || NotificationState.IsBusy || TrayState.IsBusy || ControlCenterState.IsBusy) return;
             IslandState.Collapse();
         }
 
@@ -2747,13 +2838,13 @@ namespace IslandTaskbar.Presentation.Windows
                 }
             }
 
-            if (!newPress || nowInside || _isPointerPressedInside || _isContextMenuOpen || TaskbarState.PickerActive) return;
+            if (!newPress || nowInside || _isPointerPressedInside || _isContextMenuOpen || DialogOpen) return;
             IslandState.Collapse();
         }
 
         private void EvaluateAutoDismiss()
         {
-            if (TaskbarState.PickerActive || ShellState.IsBusy || NotificationState.IsBusy || TrayState.IsBusy || ControlCenterState.IsBusy)
+            if (DialogOpen || ShellState.IsBusy || NotificationState.IsBusy || TrayState.IsBusy || ControlCenterState.IsBusy)
             {
                 _autoDismissTimer.Stop();
                 return;

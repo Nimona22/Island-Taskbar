@@ -304,6 +304,21 @@ namespace IslandTaskbar.ViewModels
             }
         }
 
+        internal Task<IReadOnlyList<InstalledAppCandidate>> GetInstalledAppsAsync(CancellationToken cancellationToken) =>
+            _applications.GetInstalledAppsAsync(cancellationToken);
+
+        internal static IEnumerable<InstalledAppCandidate> FilterApps(IEnumerable<InstalledAppCandidate> apps, string search)
+        {
+            string query = search.Trim();
+            return apps.Where(app => app.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase));
+        }
+
+        internal Task PinSourceAsync(LaunchReference source, CancellationToken cancellationToken) => RunCommandAsync(async token =>
+        {
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, cancellationToken);
+            _commandStatus = MutationMessage(await _pins.PinAsync(source, linked.Token), "Application added to Pinned.");
+        });
+
         public Task AddApplicationAsync() => RunCommandAsync(async token =>
         {
             _pickerActive = true; NotifyProperty(nameof(PickerActive));

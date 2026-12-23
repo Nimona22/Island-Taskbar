@@ -131,6 +131,7 @@ await CustomizationChecks.RunAsync(Check);
 Console.WriteLine($"{checks - beforeCustomization} customization checks passed; {checks} total checks passed.");
 await FirstRunChecks.RunAsync(Check);
 int beforeTaskbarVm = checks;
+await TaskbarViewModelChecks.RunAppPickerChecksAsync(Check);
 await TaskbarViewModelChecks.RunAsync(Check);
 Console.WriteLine($"{checks - beforeTaskbarVm} taskbar view model checks passed; {checks} total checks passed.");
 int beforeMusicMode = checks;

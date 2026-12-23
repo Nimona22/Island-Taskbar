@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using IslandTaskbar.Models;
@@ -8,6 +9,8 @@ namespace IslandTaskbar.Services
     /// <summary>Owns launcher/picker; borrows pins/resolver. Pin clicks are launch-only (D-014).</summary>
     internal interface IApplicationLauncherService : IAsyncDisposable
     {
+        Task<IReadOnlyList<InstalledAppCandidate>> GetInstalledAppsAsync(CancellationToken cancellationToken);
+
         /// <summary>Snapshots and revalidates a pin, rejecting stale targets and duplicate in-flight dispatch.</summary>
         Task<ApplicationLaunchResult> OpenAsync(PinId pinId, CancellationToken cancellationToken);
 

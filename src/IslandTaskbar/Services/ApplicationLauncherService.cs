@@ -14,6 +14,7 @@ namespace IslandTaskbar.Services
         private readonly IPinManagerService _pins;
         private readonly IApplicationLauncher _launcher;
         private readonly IApplicationSourcePicker _picker;
+        private readonly IInstalledAppsCatalog? _catalog;
         private readonly object _gate = new();
         private readonly HashSet<PinId> _opening = new();
         private readonly CancellationTokenSource _lifetime = new();
@@ -23,11 +24,23 @@ namespace IslandTaskbar.Services
         private Task? _disposeTask;
 
         internal ApplicationLauncherService(IPinManagerService pins, IApplicationLauncher launcher,
-            IApplicationSourcePicker picker)
+            IApplicationSourcePicker picker, IInstalledAppsCatalog? catalog = null)
         {
             _pins = pins;
             _launcher = launcher;
             _picker = picker;
+            _catalog = catalog;
+        }
+
+        public Task<IReadOnlyList<InstalledAppCandidate>> GetInstalledAppsAsync(CancellationToken cancellationToken)
+        {
+            lock (_gate)
+            {
+                ObjectDisposedException.ThrowIf(_disposing, this);
+                if (_catalog is null) return Task.FromResult<IReadOnlyList<InstalledAppCandidate>>([]);
+                _operations++;
+            }
+            return RunAsync(_catalog.GetInstalledAppsAsync, cancellationToken, null);
         }
 
         public Task<ApplicationLaunchResult> OpenAsync(PinId pinId, CancellationToken cancellationToken)

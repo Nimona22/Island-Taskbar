@@ -65,7 +65,7 @@ namespace IslandTaskbar.ViewModels
     }
 }
 
-internal static class TaskbarViewModelChecks
+internal static partial class TaskbarViewModelChecks
 {
     private static readonly TimeSpan BoundedWait = TimeSpan.FromSeconds(10);
 
@@ -1131,8 +1131,9 @@ internal static class TaskbarViewModelChecks
                 : Task.FromResult(EmptyLoadResult);
         }
 
+        internal Func<LaunchReference, PinMutationResult>? PinHandler { get; set; }
         public Task<PinMutationResult> PinAsync(LaunchReference source, CancellationToken cancellationToken) =>
-            Task.FromResult(new PinMutationResult(PinMutationStatus.Unchanged));
+            Task.FromResult(PinHandler?.Invoke(source) ?? new PinMutationResult(PinMutationStatus.Unchanged));
 
         public Task<PinMutationResult> UnpinAsync(PinId pinId, CancellationToken cancellationToken) =>
             Task.FromResult(new PinMutationResult(PinMutationStatus.Unchanged));
@@ -1166,6 +1167,8 @@ internal static class TaskbarViewModelChecks
     {
         private readonly List<string> _disposeOrder;
         internal FakeApplicationLauncherService(List<string> disposeOrder) => _disposeOrder = disposeOrder;
+        public Task<IReadOnlyList<InstalledAppCandidate>> GetInstalledAppsAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<InstalledAppCandidate>>([]);
         internal int DisposeCalls { get; private set; }
         internal Exception? DisposeFailure { get; set; }
         internal TaskCompletionSource? DisposeStarted { get; set; }

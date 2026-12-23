@@ -80,6 +80,9 @@
     <Compile Include="../../src/IslandTaskbar/ViewModels/SettingsViewModel.cs" Link="SettingsViewModel.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/FirstRunCoordinator.cs" Link="FirstRunCoordinator.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/Application*.cs" Link="Models/%(Filename)%(Extension)" />
+    <Compile Include="../../src/IslandTaskbar/Models/InstalledAppCandidate.cs" Link="Models/InstalledAppCandidate.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IInstalledAppsCatalog.cs" Link="IInstalledAppsCatalog.cs" />
+    <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/Win32InstalledAppsCatalog.cs" Link="Win32InstalledAppsCatalog.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/LaunchReference.cs" Link="Models/LaunchReference.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/Pin*.cs" Link="Models/%(Filename)%(Extension)" />
     <Compile Include="../../src/IslandTaskbar/Models/RunningWindow*.cs" Link="Models/%(Filename)%(Extension)" />

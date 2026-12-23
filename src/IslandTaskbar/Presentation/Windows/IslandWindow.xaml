@@ -9,6 +9,21 @@
     <!-- Phase 3.2: one native drawing/input surface; independent controls inside it. -->
     <Grid x:Name="WindowRoot" LayoutUpdated="OnSurfaceLayoutUpdated" KeyDown="OnPrototypeKeyDown">
         <Grid.Resources>
+            <DataTemplate x:Key="AppPickerRow" x:DataType="viewModels:AppPickerItemViewModel">
+                <Grid ColumnSpacing="{StaticResource Space.Standard}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Width="{StaticResource AppPicker.Icon.Size}" Height="{StaticResource AppPicker.Icon.Size}">
+                        <Image Source="{x:Bind Icon}" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE737;" Visibility="{x:Bind FallbackVisibility}"
+                                  FontSize="{StaticResource Taskbar.Icon.Size}" Foreground="{StaticResource Text.Secondary}" />
+                    </Grid>
+                    <TextBlock Grid.Column="1" Text="{x:Bind DisplayName}" Style="{StaticResource Type.ControlLabel}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Text.Primary}" />
+                </Grid>
+            </DataTemplate>
             <Style x:Key="PrototypeIconButton" TargetType="Button">
                 <Setter Property="UseSystemFocusVisuals" Value="True" />
                 <Setter Property="MinWidth" Value="0" />

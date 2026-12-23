@@ -39,6 +39,21 @@ namespace IslandTaskbar.Adapters.Implementations
         public Task<ApplicationWindowIdentityResult> IdentifyWindowAsync(RunningWindowId runningWindowId, CancellationToken cancellationToken)
             => _worker.RunAsync(token => IdentifyOnApartment(runningWindowId, token), cancellationToken);
 
+        internal Task<(LaunchReference Target, string Arguments, ApplicationIcon? Icon)?> ReadCatalogShortcutAsync(
+            LaunchReference source, CancellationToken cancellationToken) =>
+            _worker.RunAsync<(LaunchReference, string, ApplicationIcon?)?>(token =>
+            {
+                try
+                {
+                    DispatchPlan plan = PrepareDispatch(source);
+                    if (string.Equals(Path.GetFileName(plan.Target.Value), "IslandTaskbar.exe", StringComparison.OrdinalIgnoreCase))
+                        return null;
+                    token.ThrowIfCancellationRequested();
+                    return (plan.Target, plan.Arguments, ApplicationIconLoader.Load(source.Value));
+                }
+                catch (Exception failure) when (IsExpectedFailure(failure)) { return null; }
+            }, cancellationToken);
+
         internal bool IsSelfShortcut(string shortcutPath)
         {
             if (string.IsNullOrWhiteSpace(shortcutPath)) return false;
