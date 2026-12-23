@@ -8,6 +8,7 @@ namespace IslandTaskbar.Adapters.Implementations
     internal static class WindowIconPixels
     {
         internal const int IconSize = 32;
+        internal const int HighResIconSize = 64;
         internal const string ApplicationFrameWindowClass = "ApplicationFrameWindow";
 
         internal static bool IsApplicationFrameWindow(string? className) =>
@@ -29,9 +30,12 @@ namespace IslandTaskbar.Adapters.Implementations
                 or "CONHOST.EXE" or "OPENCONSOLE.EXE" or "WSLG.EXE";
         }
 
-        internal static WindowIcon? NormalizeToIcon32(int sourceWidth, int sourceHeight, byte[] sourceBgra)
+        internal static WindowIcon? NormalizeToIcon32(int sourceWidth, int sourceHeight, byte[] sourceBgra) =>
+            NormalizeToIcon(IconSize, sourceWidth, sourceHeight, sourceBgra);
+
+        internal static WindowIcon? NormalizeToIcon(int targetSize, int sourceWidth, int sourceHeight, byte[] sourceBgra)
         {
-            if (sourceWidth <= 0 || sourceHeight <= 0 || sourceBgra is null)
+            if (targetSize <= 0 || sourceWidth <= 0 || sourceHeight <= 0 || sourceBgra is null)
                 return null;
             int requiredBytes;
             try { requiredBytes = checked(sourceWidth * sourceHeight * 4); }
@@ -40,14 +44,14 @@ namespace IslandTaskbar.Adapters.Implementations
                 return null;
 
             byte[] output;
-            if (sourceWidth == IconSize && sourceHeight == IconSize)
+            if (sourceWidth == targetSize && sourceHeight == targetSize)
             {
-                output = new byte[IconSize * IconSize * 4];
+                output = new byte[checked(targetSize * targetSize * 4)];
                 Buffer.BlockCopy(sourceBgra, 0, output, 0, output.Length);
             }
             else
             {
-                output = ResampleBilinear(sourceWidth, sourceHeight, sourceBgra, IconSize, IconSize);
+                output = ResampleBilinear(sourceWidth, sourceHeight, sourceBgra, targetSize, targetSize);
             }
 
             // Legacy 32-bpp RGB bitmaps can leave every alpha byte at zero while RGB carries visible pixels.
@@ -63,7 +67,7 @@ namespace IslandTaskbar.Adapters.Implementations
                 for (int index = 3; index < output.Length; index += 4)
                     output[index] = 255;
             }
-            return new WindowIcon(IconSize, IconSize, output);
+            return new WindowIcon(targetSize, targetSize, output);
         }
 
         internal static WindowIcon? SelectWindowIcon(

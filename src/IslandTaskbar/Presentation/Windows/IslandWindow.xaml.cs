@@ -1759,6 +1759,7 @@ namespace IslandTaskbar.Presentation.Windows
             if (IslandState.Mode != IslandMode.Taskbar)
             {
                 ShellState.CancelPending();
+                TaskbarState.ClearStatus();
             }
             if (IslandState.Mode is not (IslandMode.Taskbar or IslandMode.Notifications))
             {

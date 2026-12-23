@@ -484,7 +484,7 @@ namespace IslandTaskbar.Adapters.Implementations
                 if (hr.Failed || rawFactory == null) return null;
                 factory = (IShellItemImageFactory*)rawFactory;
 
-                SIZE size = new() { cx = WindowIconPixels.IconSize, cy = WindowIconPixels.IconSize };
+                SIZE size = new() { cx = WindowIconPixels.HighResIconSize, cy = WindowIconPixels.HighResIconSize };
                 factory->GetImage(size, SIIGBF.SIIGBF_ICONONLY | SIIGBF.SIIGBF_BIGGERSIZEOK, &hBitmap);
                 if (hBitmap == default) return null;
 
@@ -515,7 +515,7 @@ namespace IslandTaskbar.Adapters.Implementations
                     int rows = PInvoke.GetDIBits(dc, hBitmap, 0, (uint)height, buffer, &info, DIB_USAGE.DIB_RGB_COLORS);
                     if (rows == 0) return null;
                 }
-                return WindowIconPixels.NormalizeToIcon32(width, height, pixels);
+                return WindowIconPixels.NormalizeToIcon(WindowIconPixels.HighResIconSize, width, height, pixels);
             }
             catch (Exception failure) when (failure is OverflowException or COMException or Win32Exception)
             {

@@ -15,16 +15,19 @@ namespace IslandTaskbar.ViewModels
 {
     internal sealed class TaskbarViewModel : INotifyPropertyChanged, IDisposable, IAsyncDisposable
     {
+        internal static readonly TimeSpan StatusAutoClearDelay = TimeSpan.FromMilliseconds(3500);
         private readonly WindowManagerService _windows;
         private readonly IPinManagerService _pins;
         private readonly IApplicationLauncherService _applications;
         private readonly DispatcherQueue _dispatcher;
+        private readonly TimeSpan _statusClearDelay;
         private readonly CancellationTokenSource _lifetime = new();
         private readonly object _disposalGate = new();
         private bool _busy;
         private bool _pickerActive;
         private bool _disposed;
         private string? _commandStatus;
+        private CancellationTokenSource? _statusClearCts;
         private TaskCompletionSource? _commandDrained;
         private Task? _initialization;
         private Task? _disposal;
@@ -32,12 +35,13 @@ namespace IslandTaskbar.ViewModels
         private TaskCompletionSource? _launchesDrained;
 
         internal TaskbarViewModel(WindowManagerService windows, IPinManagerService pins,
-            IApplicationLauncherService applications, DispatcherQueue dispatcher)
+            IApplicationLauncherService applications, DispatcherQueue dispatcher, TimeSpan? statusClearDelay = null)
         {
             _windows = windows;
             _pins = pins;
             _applications = applications;
             _dispatcher = dispatcher;
+            _statusClearDelay = statusClearDelay ?? StatusAutoClearDelay;
             _windows.Changed += OnWindowsChanged;
             _pins.Changed += OnPinsChanged;
         }
@@ -300,7 +304,11 @@ namespace IslandTaskbar.ViewModels
             finally
             {
                 if (--_launches == 0) _launchesDrained?.TrySetResult();
-                if (!_disposed) NotifyState();
+                if (!_disposed)
+                {
+                    NotifyState();
+                    ScheduleStatusClear();
+                }
             }
         }
 
@@ -403,8 +411,81 @@ namespace IslandTaskbar.ViewModels
             finally { EndCommand(); }
         }
 
+        public void ClearStatus()
+        {
+            CancelStatusClear();
+            if (_commandStatus is null) return;
+            _commandStatus = null;
+            if (!_disposed) NotifyState();
+        }
+
+        private void CancelStatusClear()
+        {
+            CancellationTokenSource? previous;
+            lock (_disposalGate)
+            {
+                previous = _statusClearCts;
+                _statusClearCts = null;
+            }
+            if (previous is null) return;
+            try { previous.Cancel(); }
+            catch (ObjectDisposedException) { }
+            finally { previous.Dispose(); }
+        }
+
+        private void ScheduleStatusClear()
+        {
+            CancellationTokenSource cts;
+            lock (_disposalGate)
+            {
+                CancelStatusClearLocked();
+                if (_disposed || string.IsNullOrEmpty(_commandStatus)) return;
+                cts = new CancellationTokenSource();
+                _statusClearCts = cts;
+            }
+            _ = AutoClearStatusAsync(cts, _statusClearDelay);
+        }
+
+        private void CancelStatusClearLocked()
+        {
+            var previous = _statusClearCts;
+            _statusClearCts = null;
+            if (previous is null) return;
+            try { previous.Cancel(); }
+            catch (ObjectDisposedException) { }
+            finally { previous.Dispose(); }
+        }
+
+        private async Task AutoClearStatusAsync(CancellationTokenSource cts, TimeSpan delay)
+        {
+            try
+            {
+                await Task.Delay(delay, cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { return; }
+            catch (ObjectDisposedException) { return; }
+            _dispatcher.TryEnqueue(() =>
+            {
+                bool active;
+                lock (_disposalGate)
+                {
+                    active = !_disposed && !cts.IsCancellationRequested && ReferenceEquals(_statusClearCts, cts);
+                    if (active)
+                    {
+                        _statusClearCts = null;
+                        cts.Dispose();
+                    }
+                }
+                if (!active) return;
+                if (_commandStatus is null) return;
+                _commandStatus = null;
+                NotifyState();
+            });
+        }
+
         private void BeginCommand()
         {
+            CancelStatusClear();
             _commandDrained = new(TaskCreationOptions.RunContinuationsAsynchronously);
             _busy = true; _commandStatus = null; NotifyState();
         }
@@ -412,7 +493,11 @@ namespace IslandTaskbar.ViewModels
         private void EndCommand()
         {
             _busy = false; _commandDrained?.TrySetResult();
-            if (!_disposed) NotifyState();
+            if (!_disposed)
+            {
+                NotifyState();
+                ScheduleStatusClear();
+            }
         }
 
         private static string? MutationMessage(PinMutationResult result, string success) => result.Status switch
@@ -441,6 +526,7 @@ namespace IslandTaskbar.ViewModels
             {
                 if (_disposal is not null) return new(_disposal);
                 _disposed = true;
+                CancelStatusClearLocked();
                 _windows.Changed -= OnWindowsChanged; _pins.Changed -= OnPinsChanged;
                 initialization = _initialization;
                 completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

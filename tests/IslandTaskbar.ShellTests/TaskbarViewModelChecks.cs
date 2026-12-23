@@ -94,6 +94,39 @@ internal static partial class TaskbarViewModelChecks
         await CheckFaultedOperationCanceledExceptionRemainsFailureAsync(check);
         await CheckRepeatedInitializationSharesTaskAsync(check);
         await CheckInitializationWinsPublicationDisposalRaceAsync(check);
+        await CheckStatusClearAndAutoClearAsync(check);
+    }
+
+    private static async Task CheckStatusClearAndAutoClearAsync(Action<bool, string> check)
+    {
+        var order = new List<string>();
+        var dispatcher = new DispatcherQueue();
+        var pins = new FakePinManagerService(order) { PinHandler = _ => new(PinMutationStatus.AlreadyPinned) };
+        await using var vm = new TaskbarViewModel(
+            new WindowManagerService(new FakeWindowSystem(order)),
+            pins,
+            new FakeApplicationLauncherService(order),
+            dispatcher,
+            TimeSpan.FromMilliseconds(50));
+
+        await vm.PinSourceAsync(new LaunchReference(LaunchReferenceKind.Shortcut, "sample.lnk"), CancellationToken.None);
+        check(vm.StatusText == "That application is already pinned." && vm.StatusVisibility == Microsoft.UI.Xaml.Visibility.Visible,
+            "TaskbarViewModel surfaces status text after a pin command");
+
+        vm.ClearStatus();
+        check(vm.StatusText == "No open windows" && vm.StatusVisibility == Microsoft.UI.Xaml.Visibility.Visible,
+            "ClearStatus immediately clears transient command status text");
+
+        await vm.PinSourceAsync(new LaunchReference(LaunchReferenceKind.Shortcut, "sample.lnk"), CancellationToken.None);
+        check(vm.StatusText == "That application is already pinned.",
+            "TaskbarViewModel re-surfaces status text on a subsequent command");
+
+        var deadline = DateTime.UtcNow.AddSeconds(2);
+        while (DateTime.UtcNow < deadline && dispatcher.EnqueuedCount == 0)
+            await Task.Delay(10);
+        dispatcher.Drain();
+        check(vm.StatusText == "No open windows",
+            "TaskbarViewModel auto-clears transient command status text after the timer expires");
     }
 
     private static async Task CheckFailedPinsInitStillCleansUpAllServicesAsync(Action<bool, string> check)

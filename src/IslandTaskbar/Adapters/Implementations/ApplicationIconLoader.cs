@@ -17,7 +17,7 @@ namespace IslandTaskbar.Adapters.Implementations
     /// <summary>Copies optional shell icons via IShellItemImageFactory first, falling back to SHGetFileInfo (D-014).</summary>
     internal static class ApplicationIconLoader
     {
-        private const int IconSize = WindowIconPixels.IconSize;
+        private const int IconSize = WindowIconPixels.HighResIconSize;
 
         internal static ApplicationIcon? Load(string path)
         {
@@ -109,7 +109,7 @@ namespace IslandTaskbar.Adapters.Implementations
                     if (rows == 0) return null;
                 }
 
-                WindowIcon? normalized = WindowIconPixels.NormalizeToIcon32(width, height, pixels);
+                WindowIcon? normalized = WindowIconPixels.NormalizeToIcon(IconSize, width, height, pixels);
                 if (normalized is null || !IsUsableIconPixels(normalized.Pixels)) return null;
                 return new ApplicationIcon(normalized.Width, normalized.Height, ImmutableArray.CreateRange(normalized.Pixels));
             }
