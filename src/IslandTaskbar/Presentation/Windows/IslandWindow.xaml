@@ -574,51 +574,92 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <!-- US-015: inline volume mute, slider, and tabular percentage on the left; clock on the right. -->
-                    <Grid Grid.Column="0"
-                          Margin="{StaticResource Taskbar.Item.Margin}"
-                          ColumnSpacing="{StaticResource Space.Compact}"
-                          VerticalAlignment="Center">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Button x:Name="VolumeMuteButton" Grid.Column="0"
-                                Style="{StaticResource PrototypeMusicIconButton}"
-                                Width="{StaticResource Taskbar.Volume.MuteSize}"
-                                Height="{StaticResource Taskbar.Volume.MuteSize}"
-                                UseSystemFocusVisuals="True"
-                                IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
-                                AutomationProperties.AutomationId="TaskbarVolumeMute"
-                                AutomationProperties.Name="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
-                                ToolTipService.ToolTip="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
-                                Click="OnVolumeMuteClick">
-                            <FontIcon FontFamily="Segoe Fluent Icons"
-                                      Glyph="{x:Bind AudioState.MuteGlyph, Mode=OneWay}"
+                    <!-- US-015: inline volume mute, slider, and tabular percentage (plus conditional brightness) on the left; clock on the right. -->
+                    <StackPanel Grid.Column="0"
+                                Margin="{StaticResource Taskbar.Item.Margin}"
+                                Spacing="{StaticResource Space.Micro}"
+                                VerticalAlignment="Center">
+                        <Grid ColumnSpacing="{StaticResource Space.Compact}"
+                              VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="VolumeMuteButton" Grid.Column="0"
+                                    Style="{StaticResource PrototypeMusicIconButton}"
+                                    Width="{StaticResource Taskbar.Volume.MuteSize}"
+                                    Height="{StaticResource Taskbar.Volume.MuteSize}"
+                                    UseSystemFocusVisuals="True"
+                                    IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
+                                    AutomationProperties.AutomationId="TaskbarVolumeMute"
+                                    AutomationProperties.Name="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
+                                    Click="OnVolumeMuteClick">
+                                <FontIcon FontFamily="Segoe Fluent Icons"
+                                          Glyph="{x:Bind AudioState.MuteGlyph, Mode=OneWay}"
+                                          FontSize="{StaticResource Taskbar.Volume.IconSize}"
+                                          IsTextScaleFactorEnabled="False" />
+                            </Button>
+                            <Slider x:Name="VolumeSlider" Grid.Column="1"
+                                    Minimum="0" Maximum="100" StepFrequency="1" SmallChange="1" LargeChange="10"
+                                    MinWidth="{StaticResource Taskbar.Volume.SliderMinWidth}"
+                                    HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                    UseSystemFocusVisuals="True"
+                                    IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
+                                    Value="{x:Bind AudioState.VolumePercent, Mode=OneWay}"
+                                    ValueChanged="OnVolumeSliderValueChanged"
+                                    AutomationProperties.AutomationId="TaskbarVolumeSlider"
+                                    AutomationProperties.Name="{x:Bind AudioState.AccessibleName, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind AudioState.AccessibleName, Mode=OneWay}" />
+                            <TextBlock x:Name="VolumePercentText" Grid.Column="2"
+                                       Text="{x:Bind AudioState.VolumeText, Mode=OneWay}"
+                                       MinWidth="{StaticResource Taskbar.Volume.LabelMinWidth}"
+                                       VerticalAlignment="Center" TextAlignment="Right"
+                                       Style="{StaticResource Type.Caption}"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{StaticResource Music.Text.Secondary}"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                        </Grid>
+                        <!-- Fix #14: conditional display brightness slider (DDC/CI or laptop WMI). -->
+                        <Grid Visibility="{x:Bind ControlCenterState.HasBrightness, Mode=OneWay}"
+                              ColumnSpacing="{StaticResource Space.Compact}"
+                              VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Grid.Column="0"
+                                      FontFamily="Segoe Fluent Icons"
+                                      Glyph="&#xE706;"
+                                      Width="{StaticResource Taskbar.Volume.MuteSize}"
                                       FontSize="{StaticResource Taskbar.Volume.IconSize}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      Foreground="{StaticResource Music.Text.Primary}"
                                       IsTextScaleFactorEnabled="False" />
-                        </Button>
-                        <Slider x:Name="VolumeSlider" Grid.Column="1"
-                                Minimum="0" Maximum="100" StepFrequency="1" SmallChange="1" LargeChange="10"
-                                MinWidth="{StaticResource Taskbar.Volume.SliderMinWidth}"
-                                HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                                UseSystemFocusVisuals="True"
-                                IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
-                                Value="{x:Bind AudioState.VolumePercent, Mode=OneWay}"
-                                ValueChanged="OnVolumeSliderValueChanged"
-                                AutomationProperties.AutomationId="TaskbarVolumeSlider"
-                                AutomationProperties.Name="{x:Bind AudioState.AccessibleName, Mode=OneWay}"
-                                ToolTipService.ToolTip="{x:Bind AudioState.AccessibleName, Mode=OneWay}" />
-                        <TextBlock x:Name="VolumePercentText" Grid.Column="2"
-                                   Text="{x:Bind AudioState.VolumeText, Mode=OneWay}"
-                                   MinWidth="{StaticResource Taskbar.Volume.LabelMinWidth}"
-                                   VerticalAlignment="Center" TextAlignment="Right"
-                                   Style="{StaticResource Type.Caption}"
-                                   Typography.NumeralAlignment="Tabular"
-                                   Foreground="{StaticResource Music.Text.Secondary}"
-                                   AutomationProperties.AccessibilityView="Raw" />
-                    </Grid>
+                            <Slider x:Name="TaskbarBrightnessSlider" Grid.Column="1"
+                                    Minimum="0" Maximum="100" StepFrequency="1" SmallChange="5" LargeChange="10"
+                                    MinWidth="{StaticResource Taskbar.Volume.SliderMinWidth}"
+                                    HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                    UseSystemFocusVisuals="True"
+                                    IsEnabled="{x:Bind ControlCenterState.HasBrightness, Mode=OneWay}"
+                                    Value="{x:Bind ControlCenterState.BrightnessPercent, Mode=OneWay}"
+                                    ValueChanged="OnBrightnessSliderValueChanged"
+                                    AutomationProperties.AutomationId="TaskbarBrightnessSlider"
+                                    AutomationProperties.Name="Display brightness"
+                                    ToolTipService.ToolTip="{x:Bind ControlCenterState.BrightnessAccessibleName, Mode=OneWay}" />
+                            <TextBlock x:Name="TaskbarBrightnessPercentText" Grid.Column="2"
+                                       Text="{x:Bind ControlCenterState.BrightnessText, Mode=OneWay}"
+                                       MinWidth="{StaticResource Taskbar.Volume.LabelMinWidth}"
+                                       VerticalAlignment="Center" TextAlignment="Right"
+                                       Style="{StaticResource Type.Caption}"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Foreground="{StaticResource Music.Text.Secondary}"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                        </Grid>
+                    </StackPanel>
                     <!-- US-017 / US-016: battery and network status handoffs immediately left of the clock on the row-7 footer. -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal"
                                 Spacing="{StaticResource Space.Compact}"

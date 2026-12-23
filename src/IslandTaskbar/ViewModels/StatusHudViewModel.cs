@@ -40,16 +40,19 @@ namespace IslandTaskbar.ViewModels
         private const string BatteryGlyph = "\uE83F";
         private const string BatteryFullGlyph = "\uEA93";
         private const string BatterySaverGlyph = "\uEA94";
+        private const string BrightnessGlyph = "\uE706";
 
         private readonly object _gate = new();
         private readonly StatusHudService _hud;
         private readonly AudioService _audio;
         private readonly PowerStatusService _power;
         private readonly NetworkStatusService _network;
+        private readonly ControlCenterService? _controlCenter;
         private readonly Action<Action> _dispatcher;
         private AudioSnapshot? _audioBaseline;
         private PowerStatusSnapshot? _powerBaseline;
         private NetworkSnapshot? _networkBaseline;
+        private int? _brightnessBaseline;
         private bool _disposed;
         private bool _hasNotice;
         private double? _levelFraction;
@@ -60,20 +63,22 @@ namespace IslandTaskbar.ViewModels
         private string _accessibleText = string.Empty;
 
         public StatusHudViewModel(StatusHudService hud, AudioService audio, PowerStatusService power,
-            NetworkStatusService network, Action<Action> dispatcher)
+            NetworkStatusService network, Action<Action> dispatcher, ControlCenterService? controlCenter = null)
         {
             _hud = hud ?? throw new ArgumentNullException(nameof(hud));
             _audio = audio ?? throw new ArgumentNullException(nameof(audio));
             _power = power ?? throw new ArgumentNullException(nameof(power));
             _network = network ?? throw new ArgumentNullException(nameof(network));
             _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
+            _controlCenter = controlCenter;
 
-            SeedIfPresent(_audio.Current, _power.Current, _network.Current);
+            SeedIfPresent(_audio.Current, _power.Current, _network.Current, _controlCenter?.Current);
             _hud.Changed += OnHudChanged;
             _audio.Changed += OnAudioChanged;
             _power.Changed += OnPowerChanged;
             _network.Changed += OnNetworkChanged;
-            SeedIfPresent(_audio.Current, _power.Current, _network.Current);
+            if (_controlCenter is not null) _controlCenter.Changed += OnControlCenterChanged;
+            SeedIfPresent(_audio.Current, _power.Current, _network.Current, _controlCenter?.Current);
             SyncFromHud();
         }
 
@@ -103,7 +108,8 @@ namespace IslandTaskbar.ViewModels
             if (!Volatile.Read(ref _disposed)) _hud.Dismiss();
         }
 
-        private void SeedIfPresent(AudioSnapshot audio, PowerStatusSnapshot power, NetworkSnapshot network)
+        private void SeedIfPresent(AudioSnapshot audio, PowerStatusSnapshot power, NetworkSnapshot network,
+            ControlCenterSnapshot? controlCenter)
         {
             lock (_gate)
             {
@@ -111,6 +117,8 @@ namespace IslandTaskbar.ViewModels
                 if (_audioBaseline is null && audio.IsAvailable) _audioBaseline = audio;
                 if (_powerBaseline is null && power.IsAvailable) _powerBaseline = power;
                 if (_networkBaseline is null && network.IsAvailable) _networkBaseline = network;
+                if (_brightnessBaseline is null && controlCenter?.Brightness is { IsSupported: true } brightness)
+                    _brightnessBaseline = Math.Clamp(brightness.Percent, 0, 100);
             }
         }
 
@@ -180,6 +188,39 @@ namespace IslandTaskbar.ViewModels
             if (Volatile.Read(ref _disposed)) return;
             NetworkSnapshot snapshot = _network.Current;
             _dispatcher(() => ApplyNetworkSnapshot(snapshot));
+        }
+
+        private void OnControlCenterChanged(object? sender, EventArgs e)
+        {
+            if (Volatile.Read(ref _disposed) || _controlCenter is null) return;
+            BrightnessState brightness = _controlCenter.Current.Brightness;
+            _dispatcher(() => ApplyBrightnessSnapshot(brightness));
+        }
+
+        private void ApplyBrightnessSnapshot(BrightnessState brightness)
+        {
+            TemporaryStatusNotice? notice = null;
+            lock (_gate)
+            {
+                if (_disposed) return;
+                if (!brightness.IsSupported)
+                {
+                    _brightnessBaseline = null;
+                    return;
+                }
+                int level = Math.Clamp(brightness.Percent, 0, 100);
+                if (_brightnessBaseline is not int previous)
+                {
+                    _brightnessBaseline = level;
+                    return;
+                }
+                if (previous == level) return;
+                _brightnessBaseline = level;
+                string percentText = level.ToString(CultureInfo.InvariantCulture) + "%";
+                notice = new(TemporaryStatusKind.Display, BrightnessGlyph, "Brightness", percentText,
+                    "Brightness " + percentText, NoticeDuration, level / 100.0);
+            }
+            if (notice is not null) _hud.Show(notice);
         }
 
         private void ApplyAudioSnapshot(AudioSnapshot snapshot)
@@ -402,6 +443,7 @@ namespace IslandTaskbar.ViewModels
             _audio.Changed -= OnAudioChanged;
             _power.Changed -= OnPowerChanged;
             _network.Changed -= OnNetworkChanged;
+            if (_controlCenter is not null) _controlCenter.Changed -= OnControlCenterChanged;
             _hud.Dispose();
         }
     }

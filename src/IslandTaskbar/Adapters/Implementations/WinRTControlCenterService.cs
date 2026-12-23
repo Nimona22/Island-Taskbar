@@ -14,6 +14,9 @@ using Windows.Win32;
 using Windows.Win32.Devices.Display;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.System.Com;
+using Windows.Win32.System.Variant;
+using Windows.Win32.System.Wmi;
 
 namespace IslandTaskbar.Adapters.Implementations
 {
@@ -99,7 +102,9 @@ namespace IslandTaskbar.Adapters.Implementations
             try
             {
                 if (Volatile.Read(ref _disposed)) return Current.Brightness;
-                BrightnessState updated = TrySetMonitorBrightness((HWND)_owner(), clamped);
+                nint owner = _owner();
+                BrightnessState updated = await Task.Run(() => TrySetBrightness(owner, clamped), linked.Token)
+                    .ConfigureAwait(false);
                 UpdateSnapshot(snapshot => snapshot with { IsProbed = true, Brightness = updated });
                 return updated;
             }
@@ -224,7 +229,9 @@ namespace IslandTaskbar.Adapters.Implementations
         private async Task RefreshUnderGateAsync(CancellationToken cancellationToken)
         {
             await RefreshRadiosUnderGateAsync(cancellationToken).ConfigureAwait(false);
-            BrightnessState brightness = ProbeMonitorBrightness((HWND)_owner());
+            nint owner = _owner();
+            BrightnessState brightness = await Task.Run(() => ProbeBrightness(owner), cancellationToken)
+                .ConfigureAwait(false);
             UpdateSnapshot(_ => new ControlCenterSnapshot(
                 true,
                 BuildRadioState(RadioKind.WiFi, _wifiRadio, _radioAccess),
@@ -357,6 +364,18 @@ namespace IslandTaskbar.Adapters.Implementations
             }
         }
 
+        private static BrightnessState ProbeBrightness(nint hwnd)
+        {
+            BrightnessState ddc = ProbeMonitorBrightness((HWND)hwnd);
+            return ddc.IsSupported ? ddc : TryReadWmiBrightness();
+        }
+
+        private static BrightnessState TrySetBrightness(nint hwnd, int percent)
+        {
+            BrightnessState ddc = TrySetMonitorBrightness((HWND)hwnd, percent);
+            return ddc.IsSupported ? ddc : TrySetWmiBrightness(percent);
+        }
+
         private static BrightnessState ProbeMonitorBrightness(HWND hwnd) =>
             QueryBrightnessMonitor(hwnd, static (physical, min, current, max) =>
             {
@@ -426,6 +445,232 @@ namespace IslandTaskbar.Adapters.Implementations
                 return BrightnessState.Unsupported;
             }
         }
+
+        // Built-in laptop panel fallback via root\WMI (pure CsWin32 COM, zero extra packages).
+        private static readonly Guid WbemLocatorClsid = new("4590F811-1D3A-11D0-891F-00AA004B2E24");
+        private const uint RpcCAuthnWinnt = 10;
+        private const uint RpcCAuthzNone = 0;
+        private const int WbemInfinite = -1;
+
+        private unsafe delegate BrightnessState WmiServicesOperation(IWbemServices* services);
+
+        private sealed class NullBstrHandle : SafeHandle
+        {
+            internal static readonly NullBstrHandle Instance = new();
+            private NullBstrHandle() : base(nint.Zero, ownsHandle: false) { }
+            public override bool IsInvalid => false;
+            protected override bool ReleaseHandle() => true;
+        }
+
+        private static unsafe BrightnessState TryReadWmiBrightness() =>
+            WithWmiServices("read", services =>
+            {
+                using SysFreeStringSafeHandle queryLang = PInvoke.SysAllocString("WQL");
+                using SysFreeStringSafeHandle query = PInvoke.SysAllocString("SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active = TRUE");
+                IEnumWbemClassObject* enumerator = null;
+                IWbemClassObject* instance = null;
+                try
+                {
+                    services->ExecQuery(
+                        queryLang,
+                        query,
+                        WBEM_GENERIC_FLAG_TYPE.WBEM_FLAG_FORWARD_ONLY | WBEM_GENERIC_FLAG_TYPE.WBEM_FLAG_RETURN_IMMEDIATELY,
+                        null,
+                        &enumerator);
+                    if (enumerator is null) return BrightnessState.Unsupported;
+
+                    uint returned = 0;
+                    var batch = new IWbemClassObject*[1];
+                    fixed (IWbemClassObject** pBatch = batch)
+                    {
+                        enumerator->Next(WbemInfinite, 1, pBatch, out returned);
+                    }
+                    if (returned == 0 || batch[0] is null) return BrightnessState.Unsupported;
+                    instance = batch[0];
+
+                    VARIANT value = default;
+                    try
+                    {
+                        fixed (char* pName = "CurrentBrightness")
+                        {
+                            instance->Get(pName, 0, &value, null, null);
+                        }
+                        int percent = ExtractWmiByteOrInt(value);
+                        if (percent < 0) return BrightnessState.Unsupported;
+                        return new BrightnessState(true, Math.Clamp(percent, 0, 100), 0, 100);
+                    }
+                    finally
+                    {
+                        PInvoke.VariantClear(ref value);
+                    }
+                }
+                finally
+                {
+                    if (instance is not null) instance->Release();
+                    if (enumerator is not null) enumerator->Release();
+                }
+            });
+
+        private static unsafe BrightnessState TrySetWmiBrightness(int percent)
+        {
+            int clamped = Math.Clamp(percent, 0, 100);
+            return WithWmiServices("write", services =>
+            {
+                using SysFreeStringSafeHandle queryLang = PInvoke.SysAllocString("WQL");
+                using SysFreeStringSafeHandle query = PInvoke.SysAllocString("SELECT __RELPATH FROM WmiMonitorBrightnessMethods WHERE Active = TRUE");
+                using SysFreeStringSafeHandle classNameHandle = PInvoke.SysAllocString("WmiMonitorBrightnessMethods");
+                using SysFreeStringSafeHandle methodNameHandle = PInvoke.SysAllocString("WmiSetBrightness");
+                SysFreeStringSafeHandle? relPathHandle = null;
+                IEnumWbemClassObject* enumerator = null;
+                IWbemClassObject* instance = null;
+                IWbemClassObject* classObj = null;
+                IWbemClassObject* inParamsDef = null;
+                IWbemClassObject* inParams = null;
+                try
+                {
+                    services->ExecQuery(
+                        queryLang,
+                        query,
+                        WBEM_GENERIC_FLAG_TYPE.WBEM_FLAG_FORWARD_ONLY | WBEM_GENERIC_FLAG_TYPE.WBEM_FLAG_RETURN_IMMEDIATELY,
+                        null,
+                        &enumerator);
+                    if (enumerator is null) return BrightnessState.Unsupported;
+
+                    uint returned = 0;
+                    var batch = new IWbemClassObject*[1];
+                    fixed (IWbemClassObject** pBatch = batch)
+                    {
+                        enumerator->Next(WbemInfinite, 1, pBatch, out returned);
+                    }
+                    if (returned == 0 || batch[0] is null) return BrightnessState.Unsupported;
+                    instance = batch[0];
+
+                    VARIANT pathVar = default;
+                    try
+                    {
+                        fixed (char* pRelPath = "__RELPATH")
+                        {
+                            instance->Get(pRelPath, 0, &pathVar, null, null);
+                        }
+                        if (pathVar.Anonymous.Anonymous.vt != VARENUM.VT_BSTR || pathVar.Anonymous.Anonymous.Anonymous.bstrVal.Value is null)
+                            return BrightnessState.Unsupported;
+                        relPathHandle = PInvoke.SysAllocString(pathVar.Anonymous.Anonymous.Anonymous.bstrVal.ToString());
+                    }
+                    finally
+                    {
+                        PInvoke.VariantClear(ref pathVar);
+                    }
+
+                    BSTR className = new((char*)classNameHandle.DangerousGetHandle());
+                    BSTR methodName = new((char*)methodNameHandle.DangerousGetHandle());
+                    BSTR relPathBstr = new((char*)relPathHandle.DangerousGetHandle());
+
+                    services->GetObject(className, 0, null, &classObj, null);
+                    if (classObj is null) return BrightnessState.Unsupported;
+                    classObj->GetMethod("WmiSetBrightness", 0, &inParamsDef, null);
+                    if (inParamsDef is null) return BrightnessState.Unsupported;
+                    inParamsDef->SpawnInstance(0, &inParams);
+                    if (inParams is null) return BrightnessState.Unsupported;
+
+                    VARIANT timeoutVar = default;
+                    timeoutVar.Anonymous.Anonymous.vt = VARENUM.VT_I4;
+                    timeoutVar.Anonymous.Anonymous.Anonymous.lVal = 0;
+                    fixed (char* pTimeout = "Timeout")
+                    {
+                        inParams->Put(pTimeout, 0, &timeoutVar, (int)CIMTYPE_ENUMERATION.CIM_UINT32);
+                    }
+
+                    VARIANT brightnessVar = default;
+                    brightnessVar.Anonymous.Anonymous.vt = VARENUM.VT_UI1;
+                    brightnessVar.Anonymous.Anonymous.Anonymous.bVal = (byte)clamped;
+                    fixed (char* pBrightness = "Brightness")
+                    {
+                        inParams->Put(pBrightness, 0, &brightnessVar, (int)CIMTYPE_ENUMERATION.CIM_UINT8);
+                    }
+
+                    services->ExecMethod(relPathBstr, methodName, 0, null, inParams, null, null);
+                    return new BrightnessState(true, clamped, 0, 100);
+                }
+                finally
+                {
+                    if (inParams is not null) inParams->Release();
+                    if (inParamsDef is not null) inParamsDef->Release();
+                    if (classObj is not null) classObj->Release();
+                    if (instance is not null) instance->Release();
+                    if (enumerator is not null) enumerator->Release();
+                    relPathHandle?.Dispose();
+                }
+            });
+        }
+
+        private static unsafe BrightnessState WithWmiServices(string operation, WmiServicesOperation action)
+        {
+            int comResult = PInvoke.CoInitializeEx(null, COINIT.COINIT_MULTITHREADED).Value;
+            try
+            {
+                IWbemLocator* locator = null;
+                IWbemServices* services = null;
+                using SysFreeStringSafeHandle namespaceHandle = PInvoke.SysAllocString(@"root\WMI");
+                try
+                {
+                    Guid clsid = WbemLocatorClsid;
+                    Guid iidLocator = typeof(IWbemLocator).GUID;
+                    void* rawLocator = null;
+                    PInvoke.CoCreateInstance(&clsid, null, CLSCTX.CLSCTX_INPROC_SERVER, &iidLocator, &rawLocator)
+                        .ThrowOnFailure();
+                    locator = (IWbemLocator*)rawLocator;
+
+                    locator->ConnectServer(
+                        namespaceHandle,
+                        NullBstrHandle.Instance,
+                        NullBstrHandle.Instance,
+                        NullBstrHandle.Instance,
+                        0,
+                        NullBstrHandle.Instance,
+                        null,
+                        &services);
+                    if (services is null) return BrightnessState.Unsupported;
+
+                    PInvoke.CoSetProxyBlanket(
+                        (IUnknown*)services,
+                        RpcCAuthnWinnt,
+                        RpcCAuthzNone,
+                        default,
+                        RPC_C_AUTHN_LEVEL.RPC_C_AUTHN_LEVEL_CALL,
+                        RPC_C_IMP_LEVEL.RPC_C_IMP_LEVEL_IMPERSONATE,
+                        null,
+                        EOLE_AUTHENTICATION_CAPABILITIES.EOAC_NONE).ThrowOnFailure();
+
+                    return action(services);
+                }
+                finally
+                {
+                    if (services is not null) services->Release();
+                    if (locator is not null) locator->Release();
+                }
+            }
+            catch (Exception failure) when (failure is COMException or UnauthorizedAccessException
+                or Win32Exception or InvalidOperationException or NotSupportedException)
+            {
+                Debug.WriteLine($"WMI brightness {operation} failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+                return BrightnessState.Unsupported;
+            }
+            finally
+            {
+                if (comResult >= 0) PInvoke.CoUninitialize();
+            }
+        }
+
+        private static int ExtractWmiByteOrInt(VARIANT value) => value.Anonymous.Anonymous.vt switch
+        {
+            VARENUM.VT_UI1 => value.Anonymous.Anonymous.Anonymous.bVal,
+            VARENUM.VT_I1 => value.Anonymous.Anonymous.Anonymous.cVal,
+            VARENUM.VT_I2 => value.Anonymous.Anonymous.Anonymous.iVal,
+            VARENUM.VT_UI2 => value.Anonymous.Anonymous.Anonymous.uiVal,
+            VARENUM.VT_I4 => value.Anonymous.Anonymous.Anonymous.lVal,
+            VARENUM.VT_UI4 => (int)Math.Min(value.Anonymous.Anonymous.Anonymous.ulVal, int.MaxValue),
+            _ => -1
+        };
 
         private void UpdateSnapshot(Func<ControlCenterSnapshot, ControlCenterSnapshot> transform)
         {

@@ -88,6 +88,8 @@
     <Thickness x:Key="Calendar.TodayButton.Padding">10,3,10,3</Thickness>
     <x:Double x:Key="Calendar.Grid.Spacing">2</x:Double>
     <!-- US-026: temporary top-edge status HUD, DIP; uses existing typography, color and Radius.Panel tokens. -->
+    <x:Double x:Key="StatusHud.TopMargin">8</x:Double>
+    <CornerRadius x:Key="StatusHud.CornerRadius">23</CornerRadius>
     <Thickness x:Key="StatusHud.Content.Margin">24,0,24,0</Thickness>
     <x:Double x:Key="StatusHud.Icon.Size">16</x:Double>
     <x:Double x:Key="StatusHud.IconBadge.Size">28</x:Double>

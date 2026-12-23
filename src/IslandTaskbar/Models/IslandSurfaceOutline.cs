@@ -46,6 +46,21 @@ namespace IslandTaskbar.Models
             return points;
         }
 
+        /// <summary>Closed rounded-pill outline with zero shoulder inset and equal corner radii.</summary>
+        internal static IReadOnlyList<IslandSurfacePoint> CreatePill(double width, double height, double cornerRadius)
+        {
+            double radius = Math.Clamp(cornerRadius, 0, Math.Min(width / 2, height / 2));
+            var points = new List<IslandSurfacePoint> { new(radius, 0), new(width - radius, 0) };
+            Curve(points, new(width - radius, 0), new(width, 0), new(width, radius));
+            points.Add(new(width, height - radius));
+            Curve(points, new(width, height - radius), new(width, height), new(width - radius, height));
+            points.Add(new(radius, height));
+            Curve(points, new(radius, height), new(0, height), new(0, height - radius));
+            points.Add(new(0, radius));
+            Curve(points, new(0, radius), new(0, 0), new(radius, 0));
+            return points;
+        }
+
         private static void Curve(List<IslandSurfacePoint> points, IslandSurfacePoint from,
             IslandSurfacePoint control, IslandSurfacePoint to)
         {

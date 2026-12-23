@@ -19,6 +19,8 @@ internal static class StatusHudChecks
         CheckStartupNeverFalsePopup(check);
         CheckModePrecedence(check);
         await CheckSettingsAndDisableAsync(check);
+        CheckBrightnessStatusHudAndDisposal(check);
+        CheckFloatingStatusPillOutline(check);
         CheckDisposal(check);
     }
 
@@ -454,6 +456,91 @@ internal static class StatusHudChecks
         }
     }
 
+    private static void CheckBrightnessStatusHudAndDisposal(Action<bool, string> check)
+    {
+        var audioAdapter = new FakeAudio(AudioSnapshot.Unavailable);
+        var powerAdapter = new FakePower(PowerStatusSnapshot.Unavailable);
+        var networkAdapter = new FakeNetwork(NetworkSnapshot.Unavailable);
+        var ccAdapter = new FakeControlCenter(new ControlCenterSnapshot(
+            true,
+            RadioControlState.Unavailable,
+            RadioControlState.Unavailable,
+            new BrightnessState(true, 65, 0, 100)));
+        var audioService = new AudioService(audioAdapter);
+        var powerService = new PowerStatusService(powerAdapter);
+        var networkService = new NetworkStatusService(networkAdapter);
+        var ccService = new ControlCenterService(ccAdapter);
+        var gate = new DelayGate();
+        var hud = new StatusHudService(gate.WaitAsync);
+        var vm = new StatusHudViewModel(hud, audioService, powerService, networkService, action => action(), ccService);
+        try
+        {
+            check(hud.Current is null && gate.Count == 0 && !vm.HasNotice,
+                "supported brightness snapshot seeds baseline silently at startup");
+
+            ccAdapter.Push(ccAdapter.Current with { Brightness = new BrightnessState(true, 65, 0, 100) });
+            check(hud.Current is null && gate.Count == 0,
+                "unchanged brightness snapshot does not emit a status notice");
+
+            ccAdapter.Push(ccAdapter.Current with { Brightness = new BrightnessState(true, 40, 0, 100) });
+            var wait1 = gate.ExpectWait();
+            check(hud.Current is { Kind: TemporaryStatusKind.Display, Glyph: "\uE706", Title: "Brightness", Detail: "40%" } notice
+                && notice.AccessibleText == "Brightness 40%"
+                && notice.LevelFraction is double fraction && Math.Abs(fraction - 0.40) < 0.001
+                && vm.HasNotice && vm.HasLevelBar && Math.Abs(vm.LevelPercent - 40) < 0.001 && !vm.IsMutedOrAlert,
+                "brightness change emits Display status pill with glyph, percent, and LevelFraction");
+
+            ccAdapter.Push(ccAdapter.Current with { Brightness = BrightnessState.Unsupported });
+            wait1.Release();
+            ccAdapter.Push(ccAdapter.Current with { Brightness = new BrightnessState(true, 80, 0, 100) });
+            check(hud.Current is null && gate.Count == 0,
+                "re-acquiring brightness after unsupported state re-seeds silently without a false popup");
+
+            ccAdapter.Push(ccAdapter.Current with { Brightness = new BrightnessState(true, 100, 0, 100) });
+            var wait2 = gate.ExpectWait();
+            check(hud.Current is { Kind: TemporaryStatusKind.Display, Detail: "100%" } && Math.Abs(vm.LevelPercent - 100) < 0.001,
+                "post-reseed brightness transition emits a full-scale Display status notice");
+
+            vm.Dispose();
+            check(wait2.Cancellation.IsCancellationRequested && !ccAdapter.Disposed,
+                "disposing status HUD view model does not dispose the shared ControlCenterService");
+            ccAdapter.Push(ccAdapter.Current with { Brightness = new BrightnessState(true, 20, 0, 100) });
+            check(gate.Count == 0 && hud.Current is null,
+                "late brightness updates after disposal are ignored");
+        }
+        finally
+        {
+            vm.Dispose();
+            ccService.Dispose();
+            audioService.Dispose();
+            powerService.Dispose();
+            networkService.Dispose();
+        }
+    }
+
+    private static void CheckFloatingStatusPillOutline(Action<bool, string> check)
+    {
+        const double width = IslandPrototypeGeometry.StatusWidth;
+        const double height = IslandPrototypeGeometry.StatusHeight;
+        const double radius = 23;
+        var pill = IslandSurfaceOutline.CreatePill(width, height, radius);
+        check(pill.Count >= 64, "floating status pill generates a smooth closed rounded-rectangle outline");
+        check(Math.Abs(pill[0].X - radius) < 0.001 && Math.Abs(pill[0].Y) < 0.001
+            && Math.Abs(pill[pill.Count - 1].X - pill[0].X) < 0.001 && Math.Abs(pill[pill.Count - 1].Y - pill[0].Y) < 0.001,
+            "floating status pill starts and closes cleanly at the top tangent with zero shoulder inset");
+        check(IslandSurfaceOutline.Contains(pill, width / 2, height / 2)
+            && IslandSurfaceOutline.Contains(pill, width / 2, 0.5)
+            && IslandSurfaceOutline.Contains(pill, width / 2, height - 0.5)
+            && IslandSurfaceOutline.Contains(pill, 0.5, height / 2)
+            && IslandSurfaceOutline.Contains(pill, width - 0.5, height / 2),
+            "floating status pill contains center and all four edge midpoints");
+        check(!IslandSurfaceOutline.Contains(pill, 1, 1)
+            && !IslandSurfaceOutline.Contains(pill, width - 1, 1)
+            && !IslandSurfaceOutline.Contains(pill, 1, height - 1)
+            && !IslandSurfaceOutline.Contains(pill, width - 1, height - 1),
+            "floating status pill rounds all four corners symmetrically (upper and lower radii equal)");
+    }
+
     private static void CheckDisposal(Action<bool, string> check)
     {
         var audioAdapter = new FakeAudio(new AudioSnapshot(true, 0.30f, false));
@@ -587,6 +674,31 @@ internal static class StatusHudChecks
             Changed?.Invoke(this, EventArgs.Empty);
         }
         public Task<bool> OpenNetworkSettingsAsync(CancellationToken cancellationToken) => Task.FromResult(true);
+        public void Dispose()
+        {
+            Disposed = true;
+            Changed = null;
+        }
+    }
+
+    private sealed class FakeControlCenter : IControlCenterService
+    {
+        private ControlCenterSnapshot _current;
+        internal FakeControlCenter(ControlCenterSnapshot initial) => _current = initial;
+        public ControlCenterSnapshot Current => _current;
+        public event EventHandler? Changed;
+        internal bool Disposed { get; private set; }
+        internal void Push(ControlCenterSnapshot snapshot)
+        {
+            _current = snapshot;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+        public Task RefreshAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<RadioControlState> SetWifiAsync(bool enabled, CancellationToken cancellationToken) => Task.FromResult(_current.Wifi);
+        public Task<RadioControlState> SetBluetoothAsync(bool enabled, CancellationToken cancellationToken) => Task.FromResult(_current.Bluetooth);
+        public Task<BrightnessState> SetBrightnessAsync(int percent, CancellationToken cancellationToken) => Task.FromResult(_current.Brightness);
+        public Task<bool> OpenSettingsAsync(ControlCenterTarget target, CancellationToken cancellationToken) => Task.FromResult(true);
+        public Task<ShellExperienceResult> OpenQuickSettingsAsync(CancellationToken cancellationToken) => Task.FromResult(new ShellExperienceResult(ShellExperienceStatus.Accepted));
         public void Dispose()
         {
             Disposed = true;

@@ -7,7 +7,8 @@ namespace IslandTaskbar.Models
     {
         Audio,
         Power,
-        Network
+        Network,
+        Display
     }
 
     /// <summary>Immutable description of one temporary status surface notice (US-026).</summary>

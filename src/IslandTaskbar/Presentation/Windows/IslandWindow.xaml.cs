@@ -56,6 +56,7 @@ namespace IslandTaskbar.Presentation.Windows
         private readonly double _notchRadius;
         private readonly double _expandedRadius;
         private readonly double _statusRadius;
+        private readonly double _statusTopMargin;
         private readonly double _durationMilliseconds;
         private bool _isExpanded;
         private bool _isClosed;
@@ -193,7 +194,8 @@ namespace IslandTaskbar.Presentation.Windows
             ResourceDictionary resources = Application.Current.Resources;
             _notchRadius = ((CornerRadius)resources["Radius.Notch"]).BottomLeft;
             _expandedRadius = ((CornerRadius)resources["Radius.Island"]).BottomLeft;
-            _statusRadius = ((CornerRadius)resources["Radius.Panel"]).BottomLeft;
+            _statusRadius = ((CornerRadius)resources["StatusHud.CornerRadius"]).BottomLeft;
+            _statusTopMargin = (double)resources["StatusHud.TopMargin"];
             _durationMilliseconds = (double)resources["Motion.Standard"];
             // A glass-inspired highlight using existing palette tokens, without implying desktop blur.
             var glass = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
@@ -1805,6 +1807,7 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 _taskbarMeasureDirty = true;
                 InvalidateTaskbarMeasure(ControlCenterContent);
+                InvalidateTaskbarMeasure(TaskbarContent);
                 WindowRoot.InvalidateMeasure();
             }
             EvaluateAutoDismiss();
@@ -1966,6 +1969,11 @@ namespace IslandTaskbar.Presentation.Windows
                 {
                     _taskbarActivated = true;
                     TrayState.Refresh();
+                    if (!_controlCenterActivated)
+                    {
+                        _controlCenterActivated = true;
+                        _ = ControlCenterState.RefreshAsync(CancellationToken.None);
+                    }
                 }
                 else if (IslandState.Mode == IslandMode.ControlCenter)
                 {
@@ -2257,21 +2265,29 @@ namespace IslandTaskbar.Presentation.Windows
             _progress = progress;
             IslandSurface.Width = Lerp(IslandPrototypeGeometry.NotchWidth, _expandedWidth, progress);
             IslandSurface.Height = Lerp(IslandPrototypeGeometry.NotchHeight, _expandedHeight, progress);
-            IslandSurface.Margin = new Thickness(0, 0, 0, 0);
+            bool isStatusPill = _expandedMode == IslandMode.Status;
+            IslandSurface.Margin = isStatusPill
+                ? new Thickness(0, _statusTopMargin * progress, 0, 0)
+                : new Thickness(0, 0, 0, 0);
             IdleSurface.Opacity = 1 - progress;
             MusicSurface.Opacity = progress;
             MusicSurface.Visibility = progress > 0 ? Visibility.Visible : Visibility.Collapsed;
             MusicSurfaceRim.Opacity = progress;
             MusicSurfaceRim.Visibility = MusicSurface.Visibility;
             IslandToggle.CornerRadius = (CornerRadius)Application.Current.Resources["Radius.Notch"];
-            double targetRadius = _expandedMode == IslandMode.Status ? _statusRadius : _expandedRadius;
-            _surfaceOutline = progress > 0 ? IslandSurfaceOutline.Create(IslandSurface.Width, IslandSurface.Height,
-                IslandPrototypeGeometry.ShoulderInset * progress, Lerp(_notchRadius, targetRadius, progress)) : null;
+            double targetRadius = isStatusPill ? _statusRadius : _expandedRadius;
+            double currentRadius = Lerp(_notchRadius, targetRadius, progress);
+            _surfaceOutline = progress > 0
+                ? (isStatusPill
+                    ? IslandSurfaceOutline.CreatePill(IslandSurface.Width, IslandSurface.Height, currentRadius)
+                    : IslandSurfaceOutline.Create(IslandSurface.Width, IslandSurface.Height,
+                        IslandPrototypeGeometry.ShoulderInset * progress, currentRadius))
+                : null;
             if (_surfaceOutline is not null)
             {
                 UpdateSurfaceGeometry(MusicSurface, _surfaceOutline, 0, true);
-                // Trace shoulders, sides, and bottom while omitting the top y=0 edge so the notch stays flush.
-                UpdateSurfaceGeometry(MusicSurfaceRim, _surfaceOutline, 1, false);
+                // Status pill renders as a detached closed border; notch-attached panels omit the top y=0 edge.
+                UpdateSurfaceGeometry(MusicSurfaceRim, _surfaceOutline, isStatusPill ? 0 : 1, isStatusPill);
             }
             // Fade the whole idle button, including any pointer-over wash retained after the click.
             IslandToggle.Opacity = 1 - Math.Min(1, progress * 3);
@@ -2308,6 +2324,7 @@ namespace IslandTaskbar.Presentation.Windows
                 surface.Data = geometry;
             }
             PathFigure figure = geometry.Figures[0];
+            figure.IsClosed = isClosed;
             figure.StartPoint = new Point(outline[firstPoint].X, outline[firstPoint].Y);
             int segmentCount = outline.Count - 1;
             for (int index = 0; index < segmentCount; index++)
@@ -2387,14 +2404,16 @@ namespace IslandTaskbar.Presentation.Windows
             _surfaceLayoutDirty = false;
 
             Point position = IslandSurface.TransformToVisual(WindowRoot).TransformPoint(new Point(0, 0));
-            double targetRadius = _expandedMode == IslandMode.Status ? _statusRadius : _expandedRadius;
+            bool isStatusPill = _expandedMode == IslandMode.Status;
+            double targetRadius = isStatusPill ? _statusRadius : _expandedRadius;
             double currentRadius = Lerp(_notchRadius, targetRadius, _progress);
+            double upperRadius = isStatusPill ? currentRadius : 0;
             double? requestedHostWidth = IsPanelMode(_expandedMode)
                 ? Math.Max(IslandPrototypeGeometry.HostWidth, _expandedWidth + IslandPrototypeGeometry.TaskbarPanelHostMargin)
                 : null;
             var layout = new IslandSurfaceLayoutEventArgs(position.X, position.Y,
                 IslandSurface.ActualWidth, IslandSurface.ActualHeight, currentRadius,
-                IslandSurface.XamlRoot.RasterizationScale, 0, _surfaceOutline,
+                IslandSurface.XamlRoot.RasterizationScale, upperRadius, _surfaceOutline,
                 IsPanelMode(_expandedMode) ? Math.Max(IslandSurface.ActualHeight, _expandedHeight) : null,
                 WindowRoot.ActualWidth,
                 requestedHostWidth);

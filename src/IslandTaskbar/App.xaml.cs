@@ -142,6 +142,7 @@ namespace IslandTaskbar
                 new Win32ApplicationSourcePicker(() => _mainWindow?.NativeWindowHandle ?? 0),
                 new Win32InstalledAppsCatalog(resolver.ReadCatalogShortcutAsync));
             var powerActions = new Win32PowerActionService();
+            var controlCenterService = new ControlCenterService(new WinRTControlCenterService(() => _mainWindow?.NativeWindowHandle ?? 0));
             _mainWindow = new IslandWindow(new MusicPrototypeViewModel(
                 new MediaPlaybackService(new WindowsMediaSessionService()), dispatcher,
                 new AudioVisualizerService(new Win32LoopbackAudioService(), initialAudioReactiveWaveform)),
@@ -179,7 +180,7 @@ namespace IslandTaskbar
                         Debug.WriteLine("Tray refresh rejected by the shutting-down UI dispatcher.");
                 }),
                 new SettingsViewModel(new SettingsService(settingsStore, new WindowsStartupRegistration())),
-                new ControlCenterViewModel(new ControlCenterService(new WinRTControlCenterService(() => _mainWindow?.NativeWindowHandle ?? 0)), callback =>
+                new ControlCenterViewModel(controlCenterService, callback =>
                 {
                     if (!dispatcher.TryEnqueue(() => callback()))
                         Debug.WriteLine("Control Center refresh rejected by the shutting-down UI dispatcher.");
@@ -194,7 +195,8 @@ namespace IslandTaskbar
                     {
                         if (!dispatcher.TryEnqueue(() => callback()))
                             Debug.WriteLine("Status HUD refresh rejected by the shutting-down UI dispatcher.");
-                    }),
+                    },
+                    controlCenterService),
                 RestoreNativeTaskbarAsync,
                 new Win32PointerInputProbe(),
                 handle => new WindowsHighContrastSource(handle),
