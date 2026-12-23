@@ -109,6 +109,37 @@ internal static class LifecycleChecks
             await lost.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Check(!owner.OwnsVisibility && native.Visible, "unexpected helper death restores in the live main process and reports ownership loss");
         }
+        {
+            var native = new Visibility(true, 0);
+            var helper = new Recovery();
+            native.IsProtected = () => helper.Lease.IsAlive;
+            await using var owner = new TaskbarLifecycleService(native, helper, reassertVisibility: true);
+            bool lostFired = false;
+            owner.OwnershipLost += (_, _) => lostFired = true;
+            Check((await owner.AcquireAsync()).Succeeded, "reassert setup acquires visibility");
+            int hidesBefore = native.HideCalls;
+            native.Reveal();
+            Check((await owner.ValidateOwnershipAsync()).Succeeded && owner.OwnsVisibility && !native.Visible &&
+                native.HideCalls == hidesBefore + 1 && !lostFired,
+                "transient visibility show with intact markers and lease reasserts hide without losing ownership");
+            native.MissingMarker = true;
+            native.Reveal();
+            Check(!(await owner.ValidateOwnershipAsync()).Succeeded && !owner.OwnsVisibility && lostFired,
+                "reassert mode still ends ownership cleanly when the ownership marker is missing");
+        }
+        {
+            var native = new Visibility(true, 0);
+            var helper = new Recovery();
+            native.IsProtected = () => helper.Lease.IsAlive;
+            await using var owner = new TaskbarLifecycleService(native, helper, reassertVisibility: true);
+            var lost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            owner.OwnershipLost += (_, _) => lost.TrySetResult();
+            Check((await owner.AcquireAsync()).Succeeded, "reassert helper-loss setup acquires visibility");
+            helper.Lease.Crash();
+            await lost.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Check(!owner.OwnsVisibility && native.Visible,
+                "reassert mode still ends ownership and restores when the recovery lease dies");
+        }
         Console.WriteLine($"{checks} lifecycle component checks passed.");
     }
 
@@ -119,6 +150,7 @@ internal static class LifecycleChecks
         public uint AutoHide { get; } = autoHide;
         public bool FailHide { get; init; }
         public bool FailCapture { get; init; }
+        public bool MissingMarker { get; set; }
         public Action? AfterHide { get; set; }
         public void Reveal() => Visible = true;
         public bool FailRestore { get; set; }
@@ -130,6 +162,7 @@ internal static class LifecycleChecks
         public TaskbarLifecycleResult ReleaseProtection(TaskbarVisibilityState snapshot) => TaskbarLifecycleResult.Success();
         public void SetVisible(TaskbarVisibilityState snapshot, TaskbarWindowState window, bool visible)
         {
+            if (MissingMarker) throw new InvalidOperationException("Ownership marker is missing.");
             if (!IsProtected()) throw new Exception("Hide attempted without recovery readiness.");
             HideCalls++;
             Visible = visible;

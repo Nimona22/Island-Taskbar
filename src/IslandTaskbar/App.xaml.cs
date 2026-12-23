@@ -79,7 +79,8 @@ namespace IslandTaskbar
                     }
                     var dispatcher = DispatcherQueue.GetForCurrentThread();
                     _taskbarLifecycle = new TaskbarLifecycleService(new Win32TaskbarVisibilityController(),
-                        new TaskbarRecoveryAgent(Path.Combine(AppContext.BaseDirectory, "IslandTaskbar.RecoveryHelper.exe")));
+                        new TaskbarRecoveryAgent(Path.Combine(AppContext.BaseDirectory, "IslandTaskbar.RecoveryHelper.exe")),
+                        reassertVisibility: true);
                     _taskbarLifecycle.OwnershipAvailabilityChangedAsync = available =>
                         SetTaskbarAvailabilityAsync(dispatcher, available);
                     _taskbarLifecycle.OwnershipLost += (_, _) => dispatcher.TryEnqueue(() =>

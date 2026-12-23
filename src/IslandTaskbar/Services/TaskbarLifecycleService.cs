@@ -11,6 +11,7 @@ internal sealed class TaskbarLifecycleService : IAsyncDisposable
 {
     private readonly ITaskbarVisibilityController _visibility;
     private readonly ITaskbarRecoveryAgent _recovery;
+    private readonly bool _reassertVisibility;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private TaskbarVisibilityState? _snapshot;
     private ITaskbarRecoveryLease? _lease;
@@ -23,10 +24,12 @@ internal sealed class TaskbarLifecycleService : IAsyncDisposable
     // Composition supplies an awaited suspend/resume callback; this service has no UI dependency.
     public Func<bool, Task>? OwnershipAvailabilityChangedAsync { get; set; }
 
-    public TaskbarLifecycleService(ITaskbarVisibilityController visibility, ITaskbarRecoveryAgent recovery)
+    public TaskbarLifecycleService(ITaskbarVisibilityController visibility, ITaskbarRecoveryAgent recovery,
+        bool reassertVisibility = false)
     {
         _visibility = visibility;
         _recovery = recovery;
+        _reassertVisibility = reassertVisibility;
     }
 
     public Task<TaskbarLifecycleResult> AcquireAsync(CancellationToken cancellationToken = default)
@@ -140,8 +143,29 @@ internal sealed class TaskbarLifecycleService : IAsyncDisposable
                 }
                 else if (!await Task.Run(() => _visibility.AreHidden(_snapshot)).ConfigureAwait(false))
                 {
-                    traceReason = "AreHiddenFalse";
-                    failure = "The captured taskbar windows or recovery protection changed.";
+                    bool allHidden = false;
+                    if (_reassertVisibility)
+                    {
+                        var snapshot = _snapshot;
+                        var lease = _lease;
+                        allHidden = await Task.Run(() =>
+                        {
+                            if (lease?.IsAlive != true) return false;
+                            foreach (var window in snapshot.Windows)
+                            {
+                                cancellationToken.ThrowIfCancellationRequested();
+                                if (lease.IsAlive != true) return false;
+                                _visibility.SetVisible(snapshot, window, false);
+                            }
+                            return lease.IsAlive && _visibility.AreHidden(snapshot);
+                        }, cancellationToken).ConfigureAwait(false);
+                        LifecycleTrace.Write("OwnershipReasserted", allHidden ? "RestoredHide" : "Failed");
+                    }
+                    if (!allHidden)
+                    {
+                        traceReason = "AreHiddenFalse";
+                        failure = "The captured taskbar windows or recovery protection changed.";
+                    }
                 }
             }
             catch (Exception error)
