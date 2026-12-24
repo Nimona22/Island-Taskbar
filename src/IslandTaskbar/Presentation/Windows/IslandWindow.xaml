@@ -24,24 +24,81 @@
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Text.Primary}" />
                 </Grid>
             </DataTemplate>
-            <!-- Issue #13: Start & Search launcher app tile; crisp square icon with a glyph fallback. -->
+            <!-- Fix #16: compact Start & Search launcher templates (28 DIP grid tiles + 20 DIP Spotlight rows). -->
             <DataTemplate x:Key="LauncherAppTile" x:DataType="viewModels:AppPickerItemViewModel">
-                <StackPanel Width="{StaticResource Launcher.Item.Width}" Height="{StaticResource Launcher.Item.Height}"
-                            Spacing="{StaticResource Space.Micro}" VerticalAlignment="Center" HorizontalAlignment="Center"
-                            AutomationProperties.Name="{x:Bind DisplayName}">
-                    <Grid Width="{StaticResource Launcher.AppIcon.Size}" Height="{StaticResource Launcher.AppIcon.Size}"
-                          HorizontalAlignment="Center">
-                        <Image Source="{x:Bind Icon}" Stretch="Uniform" />
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE737;" FontSize="{StaticResource Launcher.Icon.Size}"
-                                  Foreground="{StaticResource Text.Secondary}" IsTextScaleFactorEnabled="False"
-                                  Visibility="{x:Bind FallbackVisibility}"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Button Style="{StaticResource PrototypeMusicIconButton}" UseSystemFocusVisuals="True"
+                        Width="{StaticResource Launcher.Item.Width}" Height="{StaticResource Launcher.Item.Height}"
+                        Margin="{StaticResource Launcher.Item.Margin}" Padding="4,6"
+                        Tag="{x:Bind}" Click="OnLauncherAppTileClick"
+                        AutomationProperties.Name="{x:Bind DisplayName}"
+                        ToolTipService.ToolTip="{x:Bind DisplayName}">
+                    <StackPanel Spacing="{StaticResource Space.Micro}" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Grid Width="{StaticResource Launcher.Icon.Size}" Height="{StaticResource Launcher.Icon.Size}"
+                              HorizontalAlignment="Center">
+                            <Image Source="{x:Bind Icon}" Stretch="Uniform" />
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE737;" FontSize="{StaticResource Launcher.SearchIcon.Size}"
+                                      Foreground="{StaticResource Text.Secondary}" IsTextScaleFactorEnabled="False"
+                                      Visibility="{x:Bind FallbackVisibility}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Text="{x:Bind DisplayName}" Style="{StaticResource Type.Caption}"
+                                   Foreground="{StaticResource Text.Primary}" TextAlignment="Center"
+                                   Width="{StaticResource Launcher.ItemTitle.Width}"
+                                   MaxLines="1" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Button>
+            </DataTemplate>
+            <DataTemplate x:Key="LauncherPinnedTile" x:DataType="viewModels:LauncherSearchResultItemViewModel">
+                <Button Style="{StaticResource PrototypeMusicIconButton}" UseSystemFocusVisuals="True"
+                        Width="{StaticResource Launcher.Item.Width}" Height="{StaticResource Launcher.Item.Height}"
+                        Margin="{StaticResource Launcher.Item.Margin}" Padding="4,6"
+                        Tag="{x:Bind}" Click="OnLauncherSearchResultClick"
+                        AutomationProperties.Name="{x:Bind AccessibleName}"
+                        ToolTipService.ToolTip="{x:Bind DisplayName}">
+                    <StackPanel Spacing="{StaticResource Space.Micro}" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Grid Width="{StaticResource Launcher.Icon.Size}" Height="{StaticResource Launcher.Icon.Size}"
+                              HorizontalAlignment="Center">
+                            <Image Source="{x:Bind Icon}" Stretch="Uniform" Visibility="{x:Bind IconVisibility}" />
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE737;" FontSize="{StaticResource Launcher.SearchIcon.Size}"
+                                      Foreground="{StaticResource Text.Secondary}" IsTextScaleFactorEnabled="False"
+                                      Visibility="{x:Bind FallbackVisibility}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Text="{x:Bind DisplayName}" Style="{StaticResource Type.Caption}"
+                                   Foreground="{StaticResource Text.Primary}" TextAlignment="Center"
+                                   Width="{StaticResource Launcher.ItemTitle.Width}"
+                                   MaxLines="1" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Button>
+            </DataTemplate>
+            <DataTemplate x:Key="LauncherSearchResultRow" x:DataType="viewModels:LauncherSearchResultItemViewModel">
+                <Button Style="{StaticResource PrototypeMusicIconButton}" UseSystemFocusVisuals="True"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        MinHeight="{StaticResource Launcher.SearchRow.MinHeight}"
+                        Padding="{StaticResource Launcher.SearchRow.Padding}"
+                        Tag="{x:Bind}" Click="OnLauncherSearchResultClick"
+                        AutomationProperties.Name="{x:Bind AccessibleName}">
+                    <Grid ColumnSpacing="{StaticResource Space.Compact}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid Width="{StaticResource Launcher.SearchIcon.Size}" Height="{StaticResource Launcher.SearchIcon.Size}"
+                              VerticalAlignment="Center">
+                            <Image Source="{x:Bind Icon}" Stretch="Uniform" Visibility="{x:Bind IconVisibility}" />
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE737;" FontSize="{StaticResource ControlCenter.Icon.Size}"
+                                      Foreground="{StaticResource Text.Secondary}" IsTextScaleFactorEnabled="False"
+                                      Visibility="{x:Bind FallbackVisibility}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Grid.Column="1" Text="{x:Bind DisplayName}" Style="{StaticResource Type.ControlLabel}"
+                                   Foreground="{StaticResource Text.Primary}" VerticalAlignment="Center"
+                                   MaxLines="1" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" Text="{x:Bind BadgeText}" Style="{StaticResource Type.Caption}"
+                                   Foreground="{StaticResource Text.Muted}" VerticalAlignment="Center" />
                     </Grid>
-                    <TextBlock Text="{x:Bind DisplayName}" Style="{StaticResource Type.Caption}"
-                               Foreground="{StaticResource Text.Primary}" TextAlignment="Center"
-                               Width="{StaticResource Launcher.ItemTitle.Width}"
-                               MaxLines="1" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
+                </Button>
             </DataTemplate>
             <Style x:Key="PrototypeIconButton" TargetType="Button">
                 <Setter Property="UseSystemFocusVisuals" Value="True" />
@@ -1547,10 +1604,10 @@
                         </Button>
                         <TextBox x:Name="LauncherSearchBox" Grid.Column="1"
                                  MinHeight="{StaticResource Launcher.Search.MinHeight}"
-                                 PlaceholderText="Search apps…"
+                                 PlaceholderText="Search windows and apps…"
                                  Text="{x:Bind LauncherState.SearchQuery, Mode=TwoWay}"
                                  AutomationProperties.AutomationId="LauncherSearchBox"
-                                 AutomationProperties.Name="Search applications" />
+                                 AutomationProperties.Name="Search windows and applications" />
                         <Button x:Name="LauncherCollapseButton" Grid.Column="2" Style="{StaticResource PrototypeMusicIconButton}"
                                 Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}"
                                 UseSystemFocusVisuals="True" Foreground="{StaticResource Text.Secondary}"
@@ -1561,41 +1618,112 @@
                                       FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
                         </Button>
                     </Grid>
-                    <!-- Row 1: four-column application grid -->
-                    <GridView x:Name="LauncherAppsGrid" Grid.Row="1"
-                              MaxHeight="{StaticResource Launcher.Grid.MaxHeight}"
-                              ItemsSource="{x:Bind LauncherState.FilteredApps}"
-                              ItemTemplate="{StaticResource LauncherAppTile}"
-                              SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnLauncherAppClick"
-                              AutomationProperties.AutomationId="LauncherAppsGrid"
-                              AutomationProperties.Name="Applications"
-                              ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                              ScrollViewer.IsVerticalScrollChainingEnabled="False"
-                              ScrollViewer.VerticalScrollMode="Enabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
-                        <GridView.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="4" HorizontalAlignment="Left" />
-                            </ItemsPanelTemplate>
-                        </GridView.ItemsPanel>
-                        <GridView.ItemContainerStyle>
-                            <Style TargetType="GridViewItem">
-                                <Setter Property="IsTabStop" Value="False" />
-                                <Setter Property="Padding" Value="0" />
-                                <Setter Property="MinWidth" Value="0" />
-                                <Setter Property="Width" Value="{StaticResource Launcher.Item.Width}" />
-                                <Setter Property="MinHeight" Value="{StaticResource Launcher.Item.Height}" />
-                                <Setter Property="Margin" Value="{StaticResource Launcher.Item.Margin}" />
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="GridViewItem">
-                                            <ContentPresenter Content="{TemplateBinding Content}"
-                                                              ContentTemplate="{TemplateBinding ContentTemplate}" />
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
-                            </Style>
-                        </GridView.ItemContainerStyle>
-                    </GridView>
+                    <!-- Row 1: compact Start Mode (Pinned strip + 28 DIP All apps grid) or Spotlight Search list -->
+                    <Grid Grid.Row="1">
+                        <StackPanel x:Name="LauncherStartView" Spacing="{StaticResource Space.Compact}"
+                                    Visibility="{x:Bind LauncherState.ShowStartGrid, Mode=OneWay}">
+                            <StackPanel Spacing="{StaticResource Space.Micro}"
+                                        Visibility="{x:Bind LauncherState.HasPinnedQuickApps, Mode=OneWay}">
+                                <TextBlock Text="Pinned" Style="{StaticResource Type.Caption}"
+                                           Foreground="{StaticResource Text.Muted}" Margin="2,0,0,0" />
+                                <ListView x:Name="LauncherPinnedList"
+                                          MaxHeight="{StaticResource Launcher.Pinned.MaxHeight}"
+                                          ItemsSource="{x:Bind LauncherState.PinnedQuickApps}"
+                                          ItemTemplate="{StaticResource LauncherPinnedTile}"
+                                          SelectionMode="None" IsTabStop="False"
+                                          AutomationProperties.AutomationId="LauncherPinnedList"
+                                          AutomationProperties.Name="Pinned applications"
+                                          ScrollViewer.HorizontalScrollMode="Enabled" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                          ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                    <ListView.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <ItemsStackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ListView.ItemsPanel>
+                                    <ListView.ItemContainerStyle>
+                                        <Style TargetType="ListViewItem">
+                                            <Setter Property="IsTabStop" Value="False" />
+                                            <Setter Property="Padding" Value="0" />
+                                            <Setter Property="MinWidth" Value="0" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListViewItem">
+                                                        <ContentPresenter Content="{TemplateBinding Content}"
+                                                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListView.ItemContainerStyle>
+                                </ListView>
+                                <Border Height="1" Background="{StaticResource Divider.Subtle}" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <StackPanel Spacing="{StaticResource Space.Micro}">
+                                <TextBlock Text="All apps" Style="{StaticResource Type.Caption}"
+                                           Foreground="{StaticResource Text.Muted}" Margin="2,0,0,0" />
+                                <GridView x:Name="LauncherAppsGrid"
+                                          MaxHeight="{StaticResource Launcher.Grid.MaxHeight}"
+                                          ItemsSource="{x:Bind LauncherState.FilteredApps}"
+                                          ItemTemplate="{StaticResource LauncherAppTile}"
+                                          SelectionMode="None" IsTabStop="False"
+                                          AutomationProperties.AutomationId="LauncherAppsGrid"
+                                          AutomationProperties.Name="Applications"
+                                          ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                          ScrollViewer.IsVerticalScrollChainingEnabled="False"
+                                          ScrollViewer.VerticalScrollMode="Enabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                    <GridView.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="4" HorizontalAlignment="Left" />
+                                        </ItemsPanelTemplate>
+                                    </GridView.ItemsPanel>
+                                    <GridView.ItemContainerStyle>
+                                        <Style TargetType="GridViewItem">
+                                            <Setter Property="IsTabStop" Value="False" />
+                                            <Setter Property="Padding" Value="0" />
+                                            <Setter Property="MinWidth" Value="0" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="GridViewItem">
+                                                        <ContentPresenter Content="{TemplateBinding Content}"
+                                                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </GridView.ItemContainerStyle>
+                                </GridView>
+                            </StackPanel>
+                        </StackPanel>
+                        <ListView x:Name="LauncherSearchResults"
+                                  MaxHeight="{StaticResource Launcher.Grid.MaxHeight}"
+                                  Visibility="{x:Bind LauncherState.ShowSearchList, Mode=OneWay}"
+                                  ItemsSource="{x:Bind LauncherState.SearchResults}"
+                                  ItemTemplate="{StaticResource LauncherSearchResultRow}"
+                                  SelectionMode="None" IsTabStop="False"
+                                  AutomationProperties.AutomationId="LauncherSearchResults"
+                                  AutomationProperties.Name="Search results"
+                                  ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ScrollViewer.IsVerticalScrollChainingEnabled="False"
+                                  ScrollViewer.VerticalScrollMode="Enabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="IsTabStop" Value="False" />
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="MinWidth" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListViewItem">
+                                                <ContentPresenter Content="{TemplateBinding Content}"
+                                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                                  HorizontalAlignment="Stretch" />
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                        </ListView>
+                    </Grid>
                     <!-- Row 2: polite status and footer actions -->
                     <Grid Grid.Row="2" RowSpacing="{StaticResource Space.Micro}">
                         <Grid.RowDefinitions>

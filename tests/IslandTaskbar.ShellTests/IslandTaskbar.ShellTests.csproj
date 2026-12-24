@@ -107,6 +107,7 @@
     <Compile Include="../../src/IslandTaskbar/Models/SystemPowerAction.cs" Link="SystemPowerAction.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IPowerActionService.cs" Link="IPowerActionService.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/AppPickerItemViewModel.cs" Link="AppPickerItemViewModel.cs" />
+    <Compile Include="../../src/IslandTaskbar/ViewModels/LauncherSearchResultItemViewModel.cs" Link="LauncherSearchResultItemViewModel.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/LauncherViewModel.cs" Link="LauncherViewModel.cs" />
   </ItemGroup>
 </Project>

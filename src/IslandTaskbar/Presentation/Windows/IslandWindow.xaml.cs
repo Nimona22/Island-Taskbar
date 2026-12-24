@@ -1662,13 +1662,13 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnStartClick(object sender, RoutedEventArgs e)
         {
             _openedByKeyboard = false;
-            LauncherState.SearchQuery = "";
+            LauncherState.SetMode(searchFirst: false);
             IslandState.OpenLauncher();
-            FocusLauncherSearch();
         }
         private void OnSearchClick(object sender, RoutedEventArgs e)
         {
             _openedByKeyboard = false;
+            LauncherState.SetMode(searchFirst: true);
             IslandState.OpenLauncher();
             FocusLauncherSearch();
         }
@@ -1712,7 +1712,10 @@ namespace IslandTaskbar.Presentation.Windows
         {
             if (_closing || _isClosed) return;
             if (e.PropertyName is nameof(LauncherViewModel.StatusText) or nameof(LauncherViewModel.HasStatus)
-                or nameof(LauncherViewModel.IsLoading) or nameof(LauncherViewModel.HasApps))
+                or nameof(LauncherViewModel.IsLoading) or nameof(LauncherViewModel.HasApps)
+                or nameof(LauncherViewModel.IsSearchFirst) or nameof(LauncherViewModel.ShowStartGrid)
+                or nameof(LauncherViewModel.ShowSearchList) or nameof(LauncherViewModel.HasPinnedQuickApps)
+                or nameof(LauncherViewModel.HasSearchResults))
             {
                 _taskbarMeasureDirty = true;
                 InvalidateTaskbarMeasure(LauncherContent);
@@ -1729,16 +1732,29 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void OnLauncherBackClick(object sender, RoutedEventArgs e) => IslandState.OpenTaskbar();
 
-        private async void OnLauncherAppClick(object sender, ItemClickEventArgs e)
+        private async void OnLauncherAppTileClick(object sender, RoutedEventArgs e)
         {
             try
             {
-                if (_closing || _isClosed || e.ClickedItem is not AppPickerItemViewModel item) return;
+                if (_closing || _isClosed || sender is not FrameworkElement { Tag: AppPickerItemViewModel item }) return;
                 await LauncherState.LaunchAppAsync(item.Candidate);
             }
             catch (Exception failure)
             {
                 Debug.WriteLine($"Launcher application click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
+        }
+
+        private async void OnLauncherSearchResultClick(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_closing || _isClosed || sender is not FrameworkElement { Tag: LauncherSearchResultItemViewModel item }) return;
+                await LauncherState.ActivateOrLaunchAsync(item);
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Launcher search result click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
             }
         }
 

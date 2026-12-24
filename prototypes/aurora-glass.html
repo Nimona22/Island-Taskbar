@@ -178,26 +178,25 @@ body{
 .a-mini .ico{width:13px;height:13px}
 
 /* Level faders: vertical cylinders, frameless, paired with quick toggles */
-.a-mix{display:flex;align-items:center;gap:18px;padding:0 6px;margin:2px 0 8px}
-.a-cyls{display:flex;gap:14px;flex:none}
-.a-cyl{display:flex;flex-direction:column;align-items:center;gap:7px;background:none;border:0;padding:0;cursor:ns-resize;user-select:none}
-.a-cyl-val{font-size:9.5px;font-weight:600;color:var(--a-text2);font-variant-numeric:tabular-nums}
-/* Vertical bar-chart meter: ghost bars show full scale, lit bars scale with value */
-.a-cyl-track{--v:.5;position:relative;width:34px;height:84px;display:flex;align-items:flex-end;gap:3px}
+.a-mix{display:flex;align-items:center;gap:22px;padding:0 8px;margin:2px 0 8px}
+.a-cyls{display:flex;gap:18px;flex:none}
+.a-cyl{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;cursor:ns-resize;user-select:none}
+.a-cyl-val{font-size:10px;font-weight:600;color:var(--a-text2);font-variant-numeric:tabular-nums}
+/* Vertical bar-chart meter: one bar column per control, ghost shows full scale */
+.a-cyl-track{--v:.5;position:relative;width:26px;height:84px;display:flex;align-items:flex-end}
 .a-bar{flex:1;height:100%;position:relative;display:flex;align-items:flex-end}
-.a-bar::before{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--h)*1%);border-radius:2.5px;
+.a-bar::before{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--h)*1%);border-radius:5px;
   background:rgba(255,255,255,.075);box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
-.a-bar i{position:relative;display:block;width:100%;height:calc(var(--h)*var(--v)*1%);border-radius:2.5px;
+.a-bar i{position:relative;display:block;width:100%;height:calc(var(--h)*var(--v)*1%);border-radius:5px;
   background:linear-gradient(180deg,var(--a-accent2),var(--a-accent) 55%, #A8461C);
-  box-shadow:0 0 10px rgba(249,119,61,.45)}
-.a-bar:last-child i,.a-bar:last-child::before{border-radius:2.5px 2.5px 0 0}
+  box-shadow:0 0 12px rgba(249,119,61,.45)}
 .a-cyl-ico{color:var(--a-muted);transition:color 130ms ease}
 .a-cyl:hover .a-cyl-ico{color:var(--a-accent2)}
 .a-cyl-ico .ico{width:14px;height:14px}
-.a-side{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
-.a-side-tg{display:flex;align-items:center;gap:7px;height:26px;padding:0 8px;border-radius:8px;
+.a-side{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
+.a-side-tg{display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;border-radius:9px;
   border:1px solid var(--a-card-border);background:var(--a-card);color:var(--a-muted);
-  font:inherit;font-size:9.5px;cursor:pointer;transition:all 130ms ease;white-space:nowrap}
+  font:inherit;font-size:10px;cursor:pointer;transition:all 130ms ease;white-space:nowrap}
 .a-side-tg:hover{color:var(--a-text2);border-color:rgba(255,255,255,.14)}
 .a-side-tg.on{background:rgba(249,119,61,.15);border-color:rgba(249,119,61,.34);color:var(--a-accent2)}
 .a-side-tg:active{transform:scale(.97)}
@@ -374,7 +373,9 @@ function renderControl(){
     +'<span class="a-switch"></span></button>';
   const cyl = (ic,label,val) => '<div class="a-cyl" role="slider" tabindex="0" aria-label="'+label+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+val+'">'
     +'<span class="a-cyl-val">'+val+'</span>'
-    +'<div class="a-cyl-track"><i style="height:'+val+'%"></i><b style="bottom:'+val+'%"></b></div>'
+    +'<div class="a-cyl-track" style="--v:'+(val/100)+'">'
+    +'<span class="a-bar" style="--h:100"><i></i></span>'
+    +'</div>'
     +'<span class="a-cyl-ico">'+ico(ic)+'</span></div>';
   return '<section class="a-surface a-panel a-controls" aria-label="Control center">'
     +'<header class="a-head"><span class="a-eyebrow">Controls</span><div class="a-head-right">'
@@ -459,8 +460,7 @@ function bindIsland(){
     const apply = v => {
       v = Math.max(0, Math.min(100, Math.round(v)));
       el.setAttribute('aria-valuenow', v);
-      track.querySelector('i').style.height = v+'%';
-      track.querySelector('b').style.bottom = v+'%';
+      track.style.setProperty('--v', v/100);
       el.querySelector('.a-cyl-val').textContent = v;
     };
     const fromEvent = ev => {
