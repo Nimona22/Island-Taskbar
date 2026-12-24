@@ -1,0 +1,32 @@
+name: Code quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  warnings-as-errors:
+    name: Build with warnings as errors
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - name: Restore x64 solution
+        run: dotnet restore IslandTaskbar.sln -p:Platform=x64
+      - name: Build Release x64 with warnings as errors
+        run: dotnet build IslandTaskbar.sln -c Release -p:Platform=x64 --no-restore -warnaserror

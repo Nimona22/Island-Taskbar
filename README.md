@@ -1,6 +1,7 @@
 # IslandTaskbar
 
 [![Windows CI](https://github.com/Nimona22/Island-Taskbar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Nimona22/Island-Taskbar/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/Nimona22/Island-Taskbar/badge)](https://securityscorecards.dev/viewer/?uri=github.com/Nimona22/Island-Taskbar)
 
 A native Windows 11 taskbar replacement in development. IslandTaskbar renders a
 compact notch at the top center of the screen that expands into a warm-glass
