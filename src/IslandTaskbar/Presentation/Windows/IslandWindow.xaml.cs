@@ -268,6 +268,8 @@ namespace IslandTaskbar.Presentation.Windows
             MusicState.WaveformLevelsChanged += OnWaveformLevelsChanged;
             IslandState.PropertyChanged += OnModeChanged;
             LauncherState.PropertyChanged += OnLauncherStateChanged;
+            LauncherState.AvailableCategories.CollectionChanged += OnLauncherCategoriesChanged;
+            LauncherState.RecentSearchChips.CollectionChanged += OnLauncherRecentSearchesChanged;
             LauncherState.LaunchAccepted += OnLauncherLaunchAccepted;
             TaskbarState.Windows.CollectionChanged += OnRunningWindowsChanged;
             TaskbarState.Pins.CollectionChanged += OnPinsChanged;
@@ -279,6 +281,8 @@ namespace IslandTaskbar.Presentation.Windows
             SyncCalendarDayHeaders();
             SyncCalendarDays();
             SyncNotificationItems();
+            SyncLauncherCategoryChips();
+            SyncLauncherRecentSearches();
             ApplyProgress(0);
             var contrastSource = createHighContrastSource(_windowHandle);
             var appearance = new IslandAppearance(this, IdleSurface, contrastSource,
@@ -1730,12 +1734,16 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnLauncherStateChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (_closing || _isClosed) return;
+            if (e.PropertyName is nameof(LauncherViewModel.SelectedCategory))
+                SyncLauncherCategoryChips();
             if (e.PropertyName is nameof(LauncherViewModel.StatusText) or nameof(LauncherViewModel.HasStatus)
                 or nameof(LauncherViewModel.IsLoading) or nameof(LauncherViewModel.HasApps)
                 or nameof(LauncherViewModel.ShowEmptyAppsMessage)
                 or nameof(LauncherViewModel.IsSearchFirst) or nameof(LauncherViewModel.ShowStartGrid)
                 or nameof(LauncherViewModel.ShowSearchList) or nameof(LauncherViewModel.HasPinnedQuickApps)
-                or nameof(LauncherViewModel.HasSearchResults))
+                or nameof(LauncherViewModel.HasSearchResults) or nameof(LauncherViewModel.HasRecentSearches)
+                or nameof(LauncherViewModel.ShowRecentSearches) or nameof(LauncherViewModel.SelectedCategory)
+                or nameof(LauncherViewModel.SelectedCategoryHeader))
             {
                 _taskbarMeasureDirty = true;
                 InvalidateTaskbarMeasure(LauncherContent);
@@ -1743,6 +1751,148 @@ namespace IslandTaskbar.Presentation.Windows
                 if (IslandState.Mode == IslandMode.Launcher) UpdateDynamicTaskbarHeight();
             }
             EvaluateAutoDismiss();
+        }
+
+        private void OnLauncherCategoriesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            SyncLauncherCategoryChips();
+            _taskbarMeasureDirty = true;
+            InvalidateTaskbarMeasure(LauncherContent);
+            WindowRoot.InvalidateMeasure();
+            if (IslandState.Mode == IslandMode.Launcher) UpdateDynamicTaskbarHeight();
+        }
+
+        private void OnLauncherRecentSearchesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            SyncLauncherRecentSearches();
+            _taskbarMeasureDirty = true;
+            InvalidateTaskbarMeasure(LauncherContent);
+            WindowRoot.InvalidateMeasure();
+            if (IslandState.Mode == IslandMode.Launcher) UpdateDynamicTaskbarHeight();
+        }
+
+        private void SyncLauncherCategoryChips()
+        {
+            foreach (UIElement child in LauncherCategoryStrip.Children)
+            {
+                if (child is Button existing)
+                    existing.Click -= OnLauncherCategoryChipClick;
+            }
+            LauncherCategoryStrip.Children.Clear();
+
+            ResourceDictionary resources = Application.Current.Resources;
+            var chipStyle = (Style)WindowRoot.Resources["LauncherChipButton"];
+            var captionStyle = (Style)resources["Type.Caption"];
+            var selectedBackground = (Brush)resources["Accent.Active.Subtle"];
+            var selectedBorder = (Brush)resources["Accent.Border.Tint"];
+            var normalBorder = (Brush)resources["Border.Subtle"];
+            var selectedText = (Brush)resources["Text.Primary"];
+            var normalText = (Brush)resources["Text.Secondary"];
+            var chipPadding = (Thickness)resources["Launcher.Chip.Padding"];
+            var chipBorderThickness = (Thickness)resources["Launcher.Chip.BorderThickness"];
+            var chipRadius = (CornerRadius)resources["Launcher.Chip.Radius"];
+
+            foreach (LauncherCategory category in LauncherState.AvailableCategories)
+            {
+                bool isSelected = category == LauncherState.SelectedCategory;
+                string label = LauncherAppCategorizer.GetDisplayName(category);
+                var pill = new Border
+                {
+                    Padding = chipPadding,
+                    BorderThickness = chipBorderThickness,
+                    CornerRadius = chipRadius,
+                    BorderBrush = isSelected ? selectedBorder : normalBorder,
+                    Child = new TextBlock
+                    {
+                        Text = label,
+                        Style = captionStyle,
+                        Foreground = isSelected ? selectedText : normalText,
+                        FontWeight = isSelected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal
+                    }
+                };
+                if (isSelected)
+                    pill.Background = selectedBackground;
+
+                var chip = new Button
+                {
+                    Style = chipStyle,
+                    Tag = category,
+                    Content = pill
+                };
+                AutomationProperties.SetAutomationId(chip, $"LauncherCategory_{category}");
+                AutomationProperties.SetName(chip, isSelected ? $"{label}, selected" : label);
+                AutomationProperties.SetItemStatus(chip, isSelected ? "Selected" : "");
+                chip.Click += OnLauncherCategoryChipClick;
+                LauncherCategoryStrip.Children.Add(chip);
+            }
+        }
+
+        private void SyncLauncherRecentSearches()
+        {
+            foreach (UIElement child in LauncherRecentSearches.Children)
+            {
+                if (child is Button existing)
+                    existing.Click -= OnLauncherRecentSearchChipClick;
+            }
+            LauncherRecentSearches.Children.Clear();
+
+            if (LauncherState.RecentSearchChips.Count == 0) return;
+
+            ResourceDictionary resources = Application.Current.Resources;
+            var chipStyle = (Style)WindowRoot.Resources["LauncherChipButton"];
+            var captionStyle = (Style)resources["Type.Caption"];
+            var background = (Brush)resources["Surface.ElevatedFallback"];
+            var border = (Brush)resources["Border.Subtle"];
+            var text = (Brush)resources["Text.Secondary"];
+            var maxWidth = (double)resources["Launcher.RecentChip.MaxWidth"];
+            var chipPadding = (Thickness)resources["Launcher.Chip.Padding"];
+            var chipBorderThickness = (Thickness)resources["Launcher.Chip.BorderThickness"];
+            var chipRadius = (CornerRadius)resources["Launcher.Chip.Radius"];
+
+            foreach (string term in LauncherState.RecentSearchChips)
+            {
+                var chip = new Button
+                {
+                    Style = chipStyle,
+                    Tag = term,
+                    Content = new Border
+                    {
+                        Padding = chipPadding,
+                        BorderThickness = chipBorderThickness,
+                        CornerRadius = chipRadius,
+                        Background = background,
+                        BorderBrush = border,
+                        Child = new TextBlock
+                        {
+                            Text = term,
+                            Style = captionStyle,
+                            Foreground = text,
+                            MaxWidth = maxWidth,
+                            MaxLines = 1,
+                            TextTrimming = TextTrimming.CharacterEllipsis
+                        }
+                    }
+                };
+                AutomationProperties.SetName(chip, $"Recent search: {term}");
+                ToolTipService.SetToolTip(chip, term);
+                chip.Click += OnLauncherRecentSearchChipClick;
+                LauncherRecentSearches.Children.Add(chip);
+            }
+        }
+
+        private void OnLauncherCategoryChipClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed || sender is not FrameworkElement { Tag: LauncherCategory category }) return;
+            LauncherState.SelectCategory(category);
+        }
+
+        private void OnLauncherRecentSearchChipClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed || sender is not FrameworkElement { Tag: string query }) return;
+            LauncherState.ApplyRecentSearch(query);
+            LauncherSearchBox.Focus(FocusState.Programmatic);
         }
 
         private void OnLauncherLaunchAccepted(object? sender, EventArgs e)
@@ -2599,6 +2749,8 @@ namespace IslandTaskbar.Presentation.Windows
             RunningWindowsListView.ContainerContentChanging -= OnContainerContentChanging;
             TaskbarState.Dispose();
             LauncherState.PropertyChanged -= OnLauncherStateChanged;
+            LauncherState.AvailableCategories.CollectionChanged -= OnLauncherCategoriesChanged;
+            LauncherState.RecentSearchChips.CollectionChanged -= OnLauncherRecentSearchesChanged;
             LauncherState.LaunchAccepted -= OnLauncherLaunchAccepted;
             LauncherState.Dispose();
             ShellState.PropertyChanged -= OnShellStateChanged;

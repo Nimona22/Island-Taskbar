@@ -10,6 +10,8 @@ namespace IslandTaskbar.ViewModels
     internal enum LauncherSearchResultKind
     {
         OpenWindow,
+        RecentOpened,
+        MostUsed,
         PinnedApp,
         InstalledApp
     }
@@ -29,9 +31,10 @@ namespace IslandTaskbar.ViewModels
             _windowIcon = window.Icon;
         }
 
-        internal LauncherSearchResultItemViewModel(PinnedApp pin, ApplicationIcon? icon, RunningWindow? runningWindow)
+        internal LauncherSearchResultItemViewModel(PinnedApp pin, ApplicationIcon? icon, RunningWindow? runningWindow,
+            LauncherSearchResultKind kind = LauncherSearchResultKind.PinnedApp)
         {
-            Kind = LauncherSearchResultKind.PinnedApp;
+            Kind = kind;
             PinId = pin.Id;
             Window = runningWindow;
             DisplayName = pin.DisplayName;
@@ -39,9 +42,10 @@ namespace IslandTaskbar.ViewModels
             _windowIcon = runningWindow?.Icon;
         }
 
-        internal LauncherSearchResultItemViewModel(InstalledAppCandidate candidate)
+        internal LauncherSearchResultItemViewModel(InstalledAppCandidate candidate,
+            LauncherSearchResultKind kind = LauncherSearchResultKind.InstalledApp)
         {
-            Kind = LauncherSearchResultKind.InstalledApp;
+            Kind = kind;
             Candidate = candidate;
             DisplayName = candidate.DisplayName;
             _appIcon = candidate.Icon;
@@ -56,6 +60,8 @@ namespace IslandTaskbar.ViewModels
         public string BadgeText => Kind switch
         {
             LauncherSearchResultKind.OpenWindow => "Open window",
+            LauncherSearchResultKind.RecentOpened => "Recent",
+            LauncherSearchResultKind.MostUsed => "Most used",
             LauncherSearchResultKind.PinnedApp => "Pinned",
             _ => "App"
         };

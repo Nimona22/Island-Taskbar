@@ -105,6 +105,10 @@
     <Compile Include="../../src/IslandTaskbar/Services/IApplicationLauncherService.cs" Link="IApplicationLauncherService.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/TaskbarViewModel.cs" Link="TaskbarViewModel.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/SystemPowerAction.cs" Link="SystemPowerAction.cs" />
+    <Compile Include="../../src/IslandTaskbar/Models/LauncherHistorySnapshot.cs" Link="Models/LauncherHistorySnapshot.cs" />
+    <Compile Include="../../src/IslandTaskbar/Persistence/ILauncherHistoryStore.cs" Link="ILauncherHistoryStore.cs" />
+    <Compile Include="../../src/IslandTaskbar/Persistence/LauncherHistoryFileService.cs" Link="LauncherHistoryFileService.cs" />
+    <Compile Include="../../src/IslandTaskbar/Services/LauncherAppCategorizer.cs" Link="LauncherAppCategorizer.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IPowerActionService.cs" Link="IPowerActionService.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/AppPickerItemViewModel.cs" Link="AppPickerItemViewModel.cs" />
     <Compile Include="../../src/IslandTaskbar/ViewModels/LauncherSearchResultItemViewModel.cs" Link="LauncherSearchResultItemViewModel.cs" />

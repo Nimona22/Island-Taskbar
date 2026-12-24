@@ -150,6 +150,11 @@
                    BasedOn="{StaticResource PrototypeIconButton}">
                 <Setter Property="Tag" Value="{StaticResource Music.Control.Hover}" />
             </Style>
+            <Style x:Key="LauncherChipButton" TargetType="Button"
+                   BasedOn="{StaticResource PrototypeIconButton}">
+                <Setter Property="MinHeight" Value="{StaticResource Launcher.Chip.MinHeight}" />
+                <Setter Property="CornerRadius" Value="{StaticResource Launcher.Chip.Radius}" />
+            </Style>
         </Grid.Resources>
         <Grid x:Name="IslandSurface" HorizontalAlignment="Center" VerticalAlignment="Top"
               Loaded="OnSurfaceLoaded">
@@ -1659,7 +1664,16 @@
                                 <Border Height="1" Background="{StaticResource Divider.Subtle}" Margin="0,2,0,0" />
                             </StackPanel>
                             <StackPanel Spacing="{StaticResource Space.Micro}">
-                                <TextBlock Text="All apps" Style="{StaticResource Type.Caption}"
+                                <ScrollViewer MaxHeight="{StaticResource Launcher.ChipStrip.MaxHeight}"
+                                              HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
+                                              VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled"
+                                              IsTabStop="False">
+                                    <StackPanel x:Name="LauncherCategoryStrip" Orientation="Horizontal"
+                                                Spacing="{StaticResource Space.Micro}"
+                                                AutomationProperties.AutomationId="LauncherCategoryStrip"
+                                                AutomationProperties.Name="Application categories" />
+                                </ScrollViewer>
+                                <TextBlock Text="{x:Bind LauncherState.SelectedCategoryHeader, Mode=OneWay}" Style="{StaticResource Type.Caption}"
                                            Foreground="{StaticResource Text.Muted}" Margin="2,0,0,0" />
                                 <TextBlock Text="Loading installed apps…" Style="{StaticResource Type.Caption}"
                                            Foreground="{StaticResource Text.Muted}" Margin="2,4,0,4"
@@ -1704,35 +1718,51 @@
                                 </GridView>
                             </StackPanel>
                         </StackPanel>
-                        <ListView x:Name="LauncherSearchResults"
-                                  MaxHeight="{StaticResource Launcher.Grid.MaxHeight}"
-                                  Visibility="{x:Bind LauncherState.ShowSearchList, Mode=OneWay}"
-                                  ItemsSource="{x:Bind LauncherState.SearchResults}"
-                                  ItemTemplate="{StaticResource LauncherSearchResultRow}"
-                                  SelectionMode="None" IsTabStop="False"
-                                  AutomationProperties.AutomationId="LauncherSearchResults"
-                                  AutomationProperties.Name="Search results"
-                                  ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                  ScrollViewer.IsVerticalScrollChainingEnabled="False"
-                                  ScrollViewer.VerticalScrollMode="Enabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
-                            <ListView.ItemContainerStyle>
-                                <Style TargetType="ListViewItem">
-                                    <Setter Property="IsTabStop" Value="False" />
-                                    <Setter Property="Padding" Value="0" />
-                                    <Setter Property="MinWidth" Value="0" />
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="ListViewItem">
-                                                <ContentPresenter Content="{TemplateBinding Content}"
-                                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
-                                                                  HorizontalAlignment="Stretch" />
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </ListView.ItemContainerStyle>
-                        </ListView>
+                        <StackPanel Spacing="{StaticResource Space.Compact}"
+                                    Visibility="{x:Bind LauncherState.ShowSearchList, Mode=OneWay}">
+                            <StackPanel Spacing="{StaticResource Space.Micro}"
+                                        Visibility="{x:Bind LauncherState.ShowRecentSearches, Mode=OneWay}">
+                                <TextBlock Text="Recent searches" Style="{StaticResource Type.Caption}"
+                                           Foreground="{StaticResource Text.Muted}" Margin="2,0,0,0" />
+                                <ScrollViewer MaxHeight="{StaticResource Launcher.ChipStrip.MaxHeight}"
+                                              HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
+                                              VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled"
+                                              IsTabStop="False">
+                                    <StackPanel x:Name="LauncherRecentSearches" Orientation="Horizontal"
+                                                Spacing="{StaticResource Space.Micro}"
+                                                AutomationProperties.AutomationId="LauncherRecentSearches"
+                                                AutomationProperties.Name="Recent searches" />
+                                </ScrollViewer>
+                            </StackPanel>
+                            <ListView x:Name="LauncherSearchResults"
+                                      MaxHeight="{StaticResource Launcher.Grid.MaxHeight}"
+                                      ItemsSource="{x:Bind LauncherState.SearchResults}"
+                                      ItemTemplate="{StaticResource LauncherSearchResultRow}"
+                                      SelectionMode="None" IsTabStop="False"
+                                      AutomationProperties.AutomationId="LauncherSearchResults"
+                                      AutomationProperties.Name="Search results"
+                                      ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                      ScrollViewer.IsVerticalScrollChainingEnabled="False"
+                                      ScrollViewer.VerticalScrollMode="Enabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="IsTabStop" Value="False" />
+                                        <Setter Property="Padding" Value="0" />
+                                        <Setter Property="MinWidth" Value="0" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListViewItem">
+                                                    <ContentPresenter Content="{TemplateBinding Content}"
+                                                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                                      HorizontalAlignment="Stretch" />
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                            </ListView>
+                        </StackPanel>
                     </Grid>
                     <!-- Row 2: polite status and footer actions -->
                     <Grid Grid.Row="2" RowSpacing="{StaticResource Space.Micro}">

@@ -148,7 +148,7 @@ namespace IslandTaskbar
                 new AudioVisualizerService(new Win32LoopbackAudioService(), initialAudioReactiveWaveform)),
                 new TaskbarViewModel(windows, pins, applications, dispatcher),
                 new IslandViewModel(),
-                new LauncherViewModel(applications, powerActions, dispatcher, windows, pins),
+                new LauncherViewModel(applications, powerActions, dispatcher, windows, pins, new LauncherHistoryFileService()),
                 new ShellExperienceViewModel(new Win32ShellExperienceLauncher(() => _mainWindow?.NativeWindowHandle ?? 0)),
                 new AudioViewModel(audioService, callback =>
                 {
