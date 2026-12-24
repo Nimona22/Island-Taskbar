@@ -154,7 +154,7 @@
         <Grid x:Name="IslandSurface" HorizontalAlignment="Center" VerticalAlignment="Top"
               Loaded="OnSurfaceLoaded">
             <Border x:Name="IdleSurface" Background="{StaticResource Surface.IslandFallback}"
-                    BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1,0,1,1"
+                    BorderBrush="{StaticResource Accent.Border.Tint}" BorderThickness="1,0,1,1"
                     CornerRadius="{StaticResource Radius.Notch}">
                 <Grid>
             <Button x:Name="IslandToggle" Style="{StaticResource PrototypeIconButton}"
@@ -330,7 +330,7 @@
                                 <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind StatusHudState.LevelPercent, Mode=OneWay}"
                                              CornerRadius="{StaticResource StatusHud.Bar.CornerRadius}"
                                              Opacity="{x:Bind StatusBarOpacity(StatusHudState.IsMutedOrAlert), Mode=OneWay}"
-                                             Foreground="{StaticResource Music.Waveform.Fill}" Background="{x:Null}"
+                                             Foreground="{StaticResource Accent.Active.Fill}" Background="{x:Null}"
                                              AutomationProperties.AccessibilityView="Raw" />
                             </Border>
                         </StackPanel>
@@ -1257,7 +1257,7 @@
                             </Grid.ColumnDefinitions>
                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8D6;"
                                       FontSize="{StaticResource ControlCenter.Icon.Size}" VerticalAlignment="Center"
-                                      Foreground="{StaticResource Music.Waveform.Fill}" IsTextScaleFactorEnabled="False" />
+                                      Foreground="{StaticResource Accent.Active.Fill}" IsTextScaleFactorEnabled="False" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="{x:Bind MusicState.TrackTitle, Mode=OneWay}"
                                            Style="{StaticResource Type.ControlLabel}" Foreground="{StaticResource Text.Primary}"
@@ -1360,7 +1360,7 @@
                                            Style="{StaticResource Type.ControlLabel}" Foreground="{StaticResource Text.Primary}" />
                                 <Border Grid.Column="2"
                                         Visibility="{x:Bind NotificationState.HasCountBadge, Mode=OneWay}"
-                                        Background="{StaticResource Music.Waveform.Fill}"
+                                        Background="{StaticResource Accent.Active.Fill}"
                                         CornerRadius="{StaticResource Radius.Control}"
                                         Padding="{StaticResource Notifications.Badge.Padding}"
                                         VerticalAlignment="Center">
@@ -1661,8 +1661,18 @@
                             <StackPanel Spacing="{StaticResource Space.Micro}">
                                 <TextBlock Text="All apps" Style="{StaticResource Type.Caption}"
                                            Foreground="{StaticResource Text.Muted}" Margin="2,0,0,0" />
+                                <TextBlock Text="Loading installed apps…" Style="{StaticResource Type.Caption}"
+                                           Foreground="{StaticResource Text.Muted}" Margin="2,4,0,4"
+                                           Visibility="{x:Bind LauncherState.IsLoading, Mode=OneWay}"
+                                           AutomationProperties.AutomationId="LauncherAppsLoading"
+                                           AutomationProperties.LiveSetting="Polite" />
+                                <TextBlock Text="No installed applications found." Style="{StaticResource Type.Caption}"
+                                           Foreground="{StaticResource Text.Muted}" Margin="2,4,0,4"
+                                           Visibility="{x:Bind LauncherState.ShowEmptyAppsMessage, Mode=OneWay}"
+                                           AutomationProperties.AutomationId="LauncherAppsEmpty" />
                                 <GridView x:Name="LauncherAppsGrid"
                                           MaxHeight="{StaticResource Launcher.Grid.MaxHeight}"
+                                          Visibility="{x:Bind LauncherState.HasApps, Mode=OneWay}"
                                           ItemsSource="{x:Bind LauncherState.FilteredApps}"
                                           ItemTemplate="{StaticResource LauncherAppTile}"
                                           SelectionMode="None" IsTabStop="False"

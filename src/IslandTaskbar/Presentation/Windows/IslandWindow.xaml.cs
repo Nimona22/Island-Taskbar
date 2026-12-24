@@ -361,6 +361,8 @@ namespace IslandTaskbar.Presentation.Windows
             Windows.UI.Color secondary;
             Windows.UI.Color playStart;
             Windows.UI.Color playEnd;
+            Windows.UI.Color subtle;
+            Windows.UI.Color borderTint;
             switch (theme)
             {
                 case AccentTheme.OceanBlue:
@@ -368,6 +370,8 @@ namespace IslandTaskbar.Presentation.Windows
                     secondary = (Windows.UI.Color)resources["Accent.Ocean.SecondaryColor"];
                     playStart = (Windows.UI.Color)resources["Accent.Ocean.PlayStartColor"];
                     playEnd = (Windows.UI.Color)resources["Accent.Ocean.PlayEndColor"];
+                    subtle = (Windows.UI.Color)resources["Accent.Ocean.SubtleColor"];
+                    borderTint = (Windows.UI.Color)resources["Accent.Ocean.BorderTintColor"];
                     break;
                 case AccentTheme.SystemAccent:
                     Windows.UI.Color systemColor = ((SolidColorBrush)resources["Accent.Platform"]).Color;
@@ -375,21 +379,36 @@ namespace IslandTaskbar.Presentation.Windows
                     secondary = systemColor;
                     playStart = systemColor;
                     playEnd = systemColor;
+                    subtle = Windows.UI.Color.FromArgb(0x29, systemColor.R, systemColor.G, systemColor.B);
+                    borderTint = Windows.UI.Color.FromArgb(0x66, systemColor.R, systemColor.G, systemColor.B);
                     break;
                 default:
                     primary = (Windows.UI.Color)resources["Accent.Default.PrimaryColor"];
                     secondary = (Windows.UI.Color)resources["Accent.Default.SecondaryColor"];
                     playStart = (Windows.UI.Color)resources["Accent.Default.PlayStartColor"];
                     playEnd = (Windows.UI.Color)resources["Accent.Default.PlayEndColor"];
+                    subtle = (Windows.UI.Color)resources["Accent.Default.SubtleColor"];
+                    borderTint = (Windows.UI.Color)resources["Accent.Default.BorderTintColor"];
                     break;
             }
             if (resources["Music.Waveform.Fill"] is SolidColorBrush waveBrush) waveBrush.Color = primary;
+            if (resources["Accent.Active.Fill"] is SolidColorBrush activeBrush) activeBrush.Color = primary;
             if (resources["Music.Ring.Fill"] is SolidColorBrush ringBrush) ringBrush.Color = secondary;
+            if (resources["Music.Control.Hover"] is SolidColorBrush hoverBrush) hoverBrush.Color = subtle;
+            if (resources["Accent.Active.Subtle"] is SolidColorBrush subtleBrush) subtleBrush.Color = subtle;
+            if (resources["Music.Border"] is SolidColorBrush rimBrush) rimBrush.Color = borderTint;
+            if (resources["Accent.Border.Tint"] is SolidColorBrush borderTintBrush) borderTintBrush.Color = borderTint;
             if (resources["Music.Play.Surface"] is LinearGradientBrush playBrush && playBrush.GradientStops.Count >= 2)
             {
                 playBrush.GradientStops[0].Color = playStart;
                 playBrush.GradientStops[1].Color = playEnd;
             }
+            if (resources["SliderTrackValueFill"] is SolidColorBrush sliderTrack) sliderTrack.Color = primary;
+            if (resources["SliderTrackValueFillPointerOver"] is SolidColorBrush sliderTrackHover) sliderTrackHover.Color = secondary;
+            if (resources["SliderTrackValueFillPressed"] is SolidColorBrush sliderTrackPressed) sliderTrackPressed.Color = primary;
+            if (resources["SliderThumbBackground"] is SolidColorBrush sliderThumb) sliderThumb.Color = primary;
+            if (resources["SliderThumbBackgroundPointerOver"] is SolidColorBrush sliderThumbHover) sliderThumbHover.Color = secondary;
+            if (resources["SliderThumbBackgroundPressed"] is SolidColorBrush sliderThumbPressed) sliderThumbPressed.Color = primary;
         }
 
         private void UpdateTaskbarWrapGridColumns()
@@ -710,7 +729,7 @@ namespace IslandTaskbar.Presentation.Windows
         private void SyncCalendarDays()
         {
             ResourceDictionary resources = Application.Current.Resources;
-            var todayBrush = (Brush)resources["Music.Waveform.Fill"];
+            var todayBrush = (Brush)resources["Accent.Active.Fill"];
             var selectedBorder = (Brush)resources["Border.Subtle"];
             var selectedWash = (Brush)resources["Surface.ControlHover"];
             var primaryText = (Brush)resources["Text.Primary"];
@@ -1713,6 +1732,7 @@ namespace IslandTaskbar.Presentation.Windows
             if (_closing || _isClosed) return;
             if (e.PropertyName is nameof(LauncherViewModel.StatusText) or nameof(LauncherViewModel.HasStatus)
                 or nameof(LauncherViewModel.IsLoading) or nameof(LauncherViewModel.HasApps)
+                or nameof(LauncherViewModel.ShowEmptyAppsMessage)
                 or nameof(LauncherViewModel.IsSearchFirst) or nameof(LauncherViewModel.ShowStartGrid)
                 or nameof(LauncherViewModel.ShowSearchList) or nameof(LauncherViewModel.HasPinnedQuickApps)
                 or nameof(LauncherViewModel.HasSearchResults))
@@ -1720,6 +1740,7 @@ namespace IslandTaskbar.Presentation.Windows
                 _taskbarMeasureDirty = true;
                 InvalidateTaskbarMeasure(LauncherContent);
                 WindowRoot.InvalidateMeasure();
+                if (IslandState.Mode == IslandMode.Launcher) UpdateDynamicTaskbarHeight();
             }
             EvaluateAutoDismiss();
         }

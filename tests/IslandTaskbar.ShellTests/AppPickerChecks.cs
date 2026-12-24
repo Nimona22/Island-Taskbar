@@ -30,6 +30,50 @@ internal static partial class TaskbarViewModelChecks
         check(TaskbarViewModel.FilterApps(apps, " LPha ").Single() == apps[0] && !TaskbarViewModel.FilterApps(apps, "missing").Any(),
             "Picker search uses case-insensitive substrings and supports no matches");
 
+        // Concurrent resolution: bounded parallelism with deterministic deduplication and sort.
+        int inFlight = 0;
+        int maxInFlight = 0;
+        var concurrentCatalog = new Win32InstalledAppsCatalog(async (source, ct) =>
+        {
+            int active = Interlocked.Increment(ref inFlight);
+            int previous;
+            while (active > (previous = Volatile.Read(ref maxInFlight)))
+                Interlocked.CompareExchange(ref maxInFlight, active, previous);
+            try
+            {
+                string file = Path.GetFileNameWithoutExtension(source.Value);
+                int delayMs = file is "Delta" or "Charlie" ? 30 : 5;
+                await Task.Delay(delayMs, ct);
+                if (source.Value == "broken\\echo.lnk") return null;
+                string target = file == "DupTarget" ? "Bravo" : file;
+                return (new(LaunchReferenceKind.Executable, target), "", null);
+            }
+            finally { Interlocked.Decrement(ref inFlight); }
+        });
+        var concurrentApps = await concurrentCatalog.ResolvePathsAsync(
+            ["Delta.lnk", "broken\\echo.lnk", "Charlie.lnk", "Bravo.lnk", "Echo.lnk", "DupTarget.lnk", "Alpha.lnk"],
+            CancellationToken.None);
+        check(maxInFlight > 1 && maxInFlight <= 4,
+            "Catalog ResolvePathsAsync runs concurrently with bounded parallelism (max 4)");
+        check(concurrentApps.Select(app => app.DisplayName).SequenceEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"])
+              && concurrentApps.Single(app => app.DisplayName == "Echo").LaunchReference.Value == "Echo.lnk",
+            "Catalog concurrent resolve preserves deterministic fallback, deduplication, and alphabetical sort");
+
+        // Fix #17: verify mutable accent theme and slider brush tokens exist in Tokens.xaml.
+        var tokenDoc = System.Xml.Linq.XDocument.Load(Path.Combine(AppContext.BaseDirectory, "DisplayTokens.xaml"));
+        bool HasToken(string key) => tokenDoc.Root!.Elements().Any(element =>
+            element.Attributes().Any(attribute => attribute.Name.LocalName == "Key" && attribute.Value == key));
+        string[] requiredAccentKeys =
+        [
+            "Accent.Default.SubtleColor", "Accent.Default.BorderTintColor",
+            "Accent.Ocean.SubtleColor", "Accent.Ocean.BorderTintColor",
+            "Accent.Active.Fill", "Accent.Active.Subtle", "Accent.Border.Tint",
+            "SliderTrackValueFill", "SliderTrackValueFillPointerOver", "SliderTrackValueFillPressed",
+            "SliderThumbBackground", "SliderThumbBackgroundPointerOver", "SliderThumbBackgroundPressed"
+        ];
+        check(requiredAccentKeys.All(HasToken),
+            "Tokens.xaml defines all mutable Island accent, border tint, subtle wash, and Slider brush tokens");
+
         int factoryCalls = 0;
         bool loaded = false;
         object? cached = null;

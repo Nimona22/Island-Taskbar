@@ -55,6 +55,9 @@ namespace IslandTaskbar.Models
             ["State.Warning"] = ContrastColorRole.Foreground,
             ["State.Error"] = ContrastColorRole.Foreground,
             ["Accent.Platform"] = ContrastColorRole.Highlight,
+            ["Accent.Active.Fill"] = ContrastColorRole.Highlight,
+            ["Accent.Active.Subtle"] = ContrastColorRole.Highlight,
+            ["Accent.Border.Tint"] = ContrastColorRole.Foreground,
         };
     }
 }

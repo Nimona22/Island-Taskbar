@@ -56,6 +56,7 @@ namespace IslandTaskbar.ViewModels
         public ObservableCollection<LauncherSearchResultItemViewModel> PinnedQuickApps { get; } = new();
         public ObservableCollection<LauncherSearchResultItemViewModel> SearchResults { get; } = new();
         public bool HasApps => FilteredApps.Count > 0;
+        public bool ShowEmptyAppsMessage => !IsLoading && !HasApps;
         public bool HasPinnedQuickApps => PinnedQuickApps.Count > 0;
         public bool HasSearchResults => SearchResults.Count > 0;
         public bool IsSearchFirst => _isSearchFirst;
@@ -118,6 +119,7 @@ namespace IslandTaskbar.ViewModels
         {
             IsLoading = true;
             Notify(nameof(IsLoading));
+            Notify(nameof(ShowEmptyAppsMessage));
             try
             {
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
@@ -137,6 +139,7 @@ namespace IslandTaskbar.ViewModels
             {
                 IsLoading = false;
                 Notify(nameof(IsLoading));
+                Notify(nameof(ShowEmptyAppsMessage));
             }
         }
 
@@ -293,6 +296,7 @@ namespace IslandTaskbar.ViewModels
                 FilteredApps.Clear();
                 foreach (var candidate in matches) FilteredApps.Add(new AppPickerItemViewModel(candidate));
                 Notify(nameof(HasApps));
+                Notify(nameof(ShowEmptyAppsMessage));
 
                 var liveWindows = _windows?.Current ?? Array.Empty<RunningWindow>();
                 var pinSnapshot = _pins?.Current;

@@ -45,7 +45,7 @@ namespace IslandTaskbar.ViewModels
         public Visibility RunningVisibility => _runningWindow is not null ? Visibility.Visible : Visibility.Collapsed;
         public Visibility IndicatorVisibility => IsRunning ? Visibility.Visible : Visibility.Collapsed;
         public double IndicatorWidth => (double)Application.Current.Resources[IsActiveWindow ? "Taskbar.Indicator.ActiveWidth" : "Space.Micro"];
-        public Brush IndicatorBrush => (Brush)Application.Current.Resources[IsActiveWindow ? "Music.Waveform.Fill" : "Music.Text.Secondary"];
+        public Brush IndicatorBrush => (Brush)Application.Current.Resources[IsActiveWindow ? "Accent.Active.Fill" : "Music.Text.Secondary"];
         public string StateGlyph => _runtime?.Resolution?.Status != ApplicationResolutionStatus.Available ? "!" : "";
         public bool CanRetry => _runtime?.Resolution?.Status is not null and not ApplicationResolutionStatus.Available;
 

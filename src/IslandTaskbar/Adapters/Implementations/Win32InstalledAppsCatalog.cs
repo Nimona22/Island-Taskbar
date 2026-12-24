@@ -40,19 +40,31 @@ namespace IslandTaskbar.Adapters.Implementations
 
         internal async Task<IReadOnlyList<InstalledAppCandidate>> ResolvePathsAsync(IEnumerable<string> paths, CancellationToken token)
         {
-            var apps = new List<InstalledAppCandidate>();
-            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var targets = new HashSet<(LaunchReference, string)>();
+            var candidates = new List<(int Index, string Name, string Path, LaunchReference Source)>();
             foreach (string path in paths)
             {
                 token.ThrowIfCancellationRequested();
                 string name = Path.GetFileNameWithoutExtension(path).Trim();
-                if (!IsAppName(name) || names.Contains(name)) continue;
-                var source = new LaunchReference(LaunchReferenceKind.Shortcut, path);
-                var result = await resolve(source, token).ConfigureAwait(false);
-                if (result is not { } app || !targets.Add((app.Target, app.Arguments))) continue;
-                names.Add(name);
-                apps.Add(new(name, path, source, app.Icon));
+                if (!IsAppName(name)) continue;
+                candidates.Add((candidates.Count, name, path, new LaunchReference(LaunchReferenceKind.Shortcut, path)));
+            }
+
+            var resolved = new (LaunchReference Target, string Arguments, ApplicationIcon? Icon)?[candidates.Count];
+            var options = new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = token };
+            await Parallel.ForEachAsync(candidates, options, async (candidate, ct) =>
+            {
+                resolved[candidate.Index] = await resolve(candidate.Source, ct).ConfigureAwait(false);
+            }).ConfigureAwait(false);
+
+            var apps = new List<InstalledAppCandidate>();
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var targets = new HashSet<(LaunchReference, string)>();
+            foreach (var candidate in candidates)
+            {
+                if (names.Contains(candidate.Name)) continue;
+                if (resolved[candidate.Index] is not { } app || !targets.Add((app.Target, app.Arguments))) continue;
+                names.Add(candidate.Name);
+                apps.Add(new(candidate.Name, candidate.Path, candidate.Source, app.Icon));
             }
             apps.Sort((left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.DisplayName, right.DisplayName));
             return apps;

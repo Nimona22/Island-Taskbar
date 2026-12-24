@@ -24,7 +24,7 @@ namespace IslandTaskbar.ViewModels
         public Visibility IconVisibility => _icon is null ? Visibility.Collapsed : Visibility.Visible;
         public Visibility FallbackVisibility => _icon is null ? Visibility.Visible : Visibility.Collapsed;
         public double IndicatorWidth => (double)Application.Current.Resources[_window.IsActive ? "Taskbar.Indicator.ActiveWidth" : "Space.Micro"];
-        public Brush IndicatorBrush => (Brush)Application.Current.Resources[_window.IsActive ? "Music.Waveform.Fill" : "Music.Text.Secondary"];
+        public Brush IndicatorBrush => (Brush)Application.Current.Resources[_window.IsActive ? "Accent.Active.Fill" : "Music.Text.Secondary"];
 
         internal void Update(RunningWindow window)
         {
