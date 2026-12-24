@@ -429,6 +429,11 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void OnLauncherAppsGridLoaded(object sender, RoutedEventArgs e) => UpdateTaskbarWrapGridColumns();
 
+        private void OnLauncherAppsGridContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+        {
+            if (!args.InRecycleQueue) UpdateTaskbarWrapGridColumns();
+        }
+
         internal Task PrewarmLauncherAsync() => LauncherState.LoadAsync();
 
         internal Task InitializeMediaAsync(CancellationToken cancellationToken) => MusicState.InitializeAsync(cancellationToken);
@@ -928,6 +933,7 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 _taskbarMeasureDirty = true;
                 WindowRoot.InvalidateMeasure();
+                if (IslandState.Mode == IslandMode.Taskbar) UpdateDynamicTaskbarHeight();
             }
             EvaluateAutoDismiss();
         }
@@ -937,6 +943,7 @@ namespace IslandTaskbar.Presentation.Windows
             if (_closing || _isClosed) return;
             _taskbarMeasureDirty = true;
             WindowRoot.InvalidateMeasure();
+            if (IslandState.Mode == IslandMode.Taskbar) UpdateDynamicTaskbarHeight();
         }
 
         private async void OnTrayItemClick(object sender, RoutedEventArgs e)
@@ -961,6 +968,10 @@ namespace IslandTaskbar.Presentation.Windows
             foreach (var item in TrayState.Items)
             {
                 var option = new MenuFlyoutItem { Text = item.DisplayName, Tag = item.Id };
+                if (!string.IsNullOrEmpty(item.IconHash) && _trayIconCache.TryGetValue(item.IconHash, out ImageSource? cached))
+                    option.Icon = new ImageIcon { Source = cached };
+                else
+                    option.Icon = new FontIcon { FontFamily = new FontFamily("Segoe Fluent Icons"), Glyph = item.FallbackGlyph };
                 ToolTipService.SetToolTip(option, item.Tooltip);
                 option.Click += OnTrayItemClick;
                 menu.Items.Add(option);
@@ -968,10 +979,18 @@ namespace IslandTaskbar.Presentation.Windows
             if (menu.Items.Count == 0)
                 menu.Items.Add(new MenuFlyoutItem { Text = "No tray items found", IsEnabled = false });
             menu.Items.Add(new MenuFlyoutSeparator());
-            var refresh = new MenuFlyoutItem { Text = "Refresh tray" };
+            var refresh = new MenuFlyoutItem
+            {
+                Text = "Refresh tray",
+                Icon = new FontIcon { FontFamily = new FontFamily("Segoe Fluent Icons"), Glyph = "\uE72C" }
+            };
             refresh.Click += OnTrayRefreshClick;
             menu.Items.Add(refresh);
-            var windows = new MenuFlyoutItem { Text = "Windows hidden icons (bottom)" };
+            var windows = new MenuFlyoutItem
+            {
+                Text = "Windows hidden icons (bottom)",
+                Icon = new FontIcon { FontFamily = new FontFamily("Segoe Fluent Icons"), Glyph = "\uE70E" }
+            };
             windows.Click += OnWindowsOverflowClick;
             menu.Items.Add(windows);
             menu.ShowAt(TrayOverflowButton);
@@ -1701,13 +1720,11 @@ namespace IslandTaskbar.Presentation.Windows
             if (e.PropertyName is nameof(LauncherViewModel.SelectedCategory))
                 SyncLauncherCategoryChips();
             if (e.PropertyName is nameof(LauncherViewModel.StatusText) or nameof(LauncherViewModel.HasStatus)
-                or nameof(LauncherViewModel.IsLoading) or nameof(LauncherViewModel.HasApps)
-                or nameof(LauncherViewModel.ShowEmptyAppsMessage)
+                or nameof(LauncherViewModel.IsLoading)
                 or nameof(LauncherViewModel.IsSearchFirst) or nameof(LauncherViewModel.ShowStartGrid)
                 or nameof(LauncherViewModel.ShowSearchList) or nameof(LauncherViewModel.HasPinnedQuickApps)
                 or nameof(LauncherViewModel.HasSearchResults) or nameof(LauncherViewModel.HasRecentSearches)
-                or nameof(LauncherViewModel.ShowRecentSearches) or nameof(LauncherViewModel.SelectedCategory)
-                or nameof(LauncherViewModel.SelectedCategoryHeader))
+                or nameof(LauncherViewModel.ShowRecentSearches))
             {
                 _taskbarMeasureDirty = true;
                 InvalidateTaskbarMeasure(LauncherContent);
@@ -1954,9 +1971,17 @@ namespace IslandTaskbar.Presentation.Windows
                 InvalidateTaskbarMeasure(ControlCenterContent);
                 InvalidateTaskbarMeasure(TaskbarContent);
                 WindowRoot.InvalidateMeasure();
+                if (e.PropertyName == nameof(ControlCenterViewModel.HasBrightness) && IslandState.Mode == IslandMode.Taskbar)
+                    UpdateDynamicTaskbarHeight();
             }
             EvaluateAutoDismiss();
         }
+
+        private Brush CardBorderBrush(bool active) =>
+            (Brush)Application.Current.Resources[active ? "ControlCenter.Active.Border" : "Border.Subtle"];
+
+        private Brush CardBackgroundBrush(bool active) =>
+            (Brush)Application.Current.Resources[active ? "ControlCenter.Active.Background" : "Surface.ElevatedFallback"];
 
         private async void OnControlCenterWifiClick(object sender, RoutedEventArgs e)
         {
@@ -2207,6 +2232,7 @@ namespace IslandTaskbar.Presentation.Windows
                 else if (IslandState.Mode == IslandMode.Launcher)
                 {
                     UpdateTaskbarWrapGridColumns();
+                    DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, UpdateTaskbarWrapGridColumns);
                     _ = LauncherState.LoadAsync();
                 }
             }
@@ -2336,13 +2362,16 @@ namespace IslandTaskbar.Presentation.Windows
             if (_closing || _isClosed) return;
             try
             {
-                if (TaskbarState.Windows.Count == 0)
-                    await TaskbarState.InitializeAsync(CancellationToken.None);
-                var running = TaskbarState.Windows.Select(item => item.Window).ToArray();
+                var running = await TaskbarState.GetLiveWindowsAsync(forceRefresh: TaskbarState.Windows.Count == 0, CancellationToken.None);
                 var match = TaskbarViewModel.FindPlayingSourceWindow(running, MusicState.TrackTitle, MusicState.SourceAppId);
                 if (match is null)
                 {
-                    Debug.WriteLine($"Music source jump: no window matched (title='{MusicState.TrackTitle}', appId='{MusicState.SourceAppId}', windows={running.Length}).");
+                    running = await TaskbarState.GetLiveWindowsAsync(forceRefresh: true, CancellationToken.None);
+                    match = TaskbarViewModel.FindPlayingSourceWindow(running, MusicState.TrackTitle, MusicState.SourceAppId);
+                }
+                if (match is null)
+                {
+                    Debug.WriteLine($"Music source jump: no window matched (title='{MusicState.TrackTitle}', appId='{MusicState.SourceAppId}', windows={running.Count}).");
                     return;
                 }
                 bool switched = await TaskbarState.ActivateWindowByIdAsync(match.Id, CancellationToken.None);
@@ -3088,12 +3117,14 @@ namespace IslandTaskbar.Presentation.Windows
         {
             _taskbarMeasureDirty = true;
             WindowRoot.InvalidateMeasure();
+            if (IslandState.Mode == IslandMode.Taskbar) UpdateDynamicTaskbarHeight();
         }
 
         private void OnPinsChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
             _taskbarMeasureDirty = true;
             WindowRoot.InvalidateMeasure();
+            if (IslandState.Mode == IslandMode.Taskbar) UpdateDynamicTaskbarHeight();
         }
 
         private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
@@ -3121,13 +3152,12 @@ namespace IslandTaskbar.Presentation.Windows
             double scale = IslandSurface.XamlRoot?.RasterizationScale ?? 1;
             double panelWidth = IslandPrototypeGeometry.GetClampedPanelWidth(
                 _taskbarWidthMode, _availableDisplayWidthPixels / scale);
-            double width = panelWidth - TaskbarContent.Margin.Left - TaskbarContent.Margin.Right;
             double available = _availableDisplayPixels / scale;
             double windowRow = MeasureItemRow(RunningWindowsListView, 2);
             double pinRow = MeasureItemRow(PinnedAppsListView, 1);
             PinnedAppsListView.MaxHeight = pinRow;
             RunningWindowsListView.MaxHeight = windowRow * 3;
-            TaskbarContent.Measure(new Size(width, double.PositiveInfinity));
+            TaskbarContent.Measure(new Size(panelWidth, double.PositiveInfinity));
             double desired = TaskbarContent.DesiredSize.Height;
             double chrome = desired - PinnedAppsListView.DesiredSize.Height - RunningWindowsListView.DesiredSize.Height;
             double viewportBudget = Math.Max(0, available - chrome);
@@ -3136,7 +3166,7 @@ namespace IslandTaskbar.Presentation.Windows
             (pins, windows) = TaskbarRowSizing.GetViewportHeights(pins, windows, pinRow, windowRow, viewportBudget);
             PinnedAppsListView.MaxHeight = Math.Max(0, pins);
             RunningWindowsListView.MaxHeight = Math.Max(0, windows);
-            TaskbarContent.Measure(new Size(width, double.PositiveInfinity));
+            TaskbarContent.Measure(new Size(panelWidth, double.PositiveInfinity));
             return Math.Max(IslandPrototypeGeometry.NotchHeight, Math.Min(available, TaskbarContent.DesiredSize.Height));
         }
 

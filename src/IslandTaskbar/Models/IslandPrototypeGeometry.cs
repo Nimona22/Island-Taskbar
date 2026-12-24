@@ -9,8 +9,8 @@ namespace IslandTaskbar.Models
     {
         internal const double NotchWidth = 88;
         internal const double NotchHeight = 26;
-        internal const double ExpandedWidth = 380;
-        internal const double ExpandedHeight = 72;
+        internal const double ExpandedWidth = 352;
+        internal const double ExpandedHeight = 64;
         // US-026: temporary top-edge status pill dimensions, DIP.
         internal const double StatusWidth = 268;
         internal const double StatusHeight = 46;

@@ -50,6 +50,13 @@ namespace IslandTaskbar.Services
             catch (Exception failure) when (IsWindowFailure(failure)) { ReportFailure(failure); }
         }
 
+        public async Task RefreshNowAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _token);
+            await RefreshAsync(linked.Token).ConfigureAwait(false);
+        }
+
         private void OnWindowsChanged(object? sender, EventArgs e)
         {
             lock (_gate)

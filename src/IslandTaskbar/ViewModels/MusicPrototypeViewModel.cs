@@ -45,7 +45,7 @@ namespace IslandTaskbar.ViewModels
         public bool HasSession => _snapshot.Session is not null;
         public bool IsSessionTransitioning => _snapshot.IsDismissalPending;
         public string? SessionId => _snapshot.Session?.Id;
-        public string? SourceAppId => _snapshot.Session?.SourceAppId;
+        public string? SourceAppId => string.IsNullOrWhiteSpace(_snapshot.Session?.AppId) ? null : _snapshot.Session.AppId;
         public bool CanTogglePlayback => !_busy && _snapshot.Session?.Supports(MediaCommand.TogglePlayback) == true;
         public bool CanPrevious => !_busy && _snapshot.Session?.CanPrevious == true;
         public bool CanNext => !_busy && _snapshot.Session?.CanNext == true;

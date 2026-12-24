@@ -267,6 +267,18 @@ namespace IslandTaskbar.ViewModels
             return window is null ? Task.FromResult(false) : ActivateWindowAsync(window, cancellationToken);
         }
 
+        internal async Task<IReadOnlyList<RunningWindow>> GetLiveWindowsAsync(bool forceRefresh, CancellationToken cancellationToken)
+        {
+            if (_disposed) return Array.Empty<RunningWindow>();
+            await InitializeAsync(cancellationToken);
+            if (forceRefresh || _windows.Current.Count == 0)
+            {
+                await _windows.RefreshNowAsync(cancellationToken);
+                if (!_disposed) ReconcileAll();
+            }
+            return _windows.Current;
+        }
+
         /// <summary>Matches the best running window for the active media source (track title first, then SourceAppId stem).</summary>
         internal static RunningWindow? FindPlayingSourceWindow(
             IReadOnlyList<RunningWindow> windows,
