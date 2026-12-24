@@ -327,7 +327,7 @@ namespace IslandTaskbar
         {
             try
             {
-                await Task.Delay(1500, _taskbarLifetime.Token);
+                await Task.Delay(250, _taskbarLifetime.Token);
                 if (_shuttingDown) return;
                 var window = _mainWindow;
                 if (window is null || window.IsClosing) return;

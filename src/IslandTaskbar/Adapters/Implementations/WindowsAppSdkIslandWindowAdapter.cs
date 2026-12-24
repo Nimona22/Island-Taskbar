@@ -228,7 +228,7 @@ namespace IslandTaskbar.Adapters.Implementations
                     }
                 }
 
-                if (PInvoke.SetWindowRgn(hwnd, region, true) == 0)
+                if (PInvoke.SetWindowRgn(hwnd, region, false) == 0)
                 {
                     throw NativeFailure("SetWindowRgn");
                 }
@@ -277,7 +277,7 @@ namespace IslandTaskbar.Adapters.Implementations
                 }
 
                 if (region == default) throw NativeFailure("Create notch polygon");
-                if (PInvoke.SetWindowRgn(hwnd, region, true) == 0) throw NativeFailure("Set notch polygon");
+                if (PInvoke.SetWindowRgn(hwnd, region, false) == 0) throw NativeFailure("Set notch polygon");
                 region = default;
             }
             finally

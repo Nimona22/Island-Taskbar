@@ -76,8 +76,8 @@ static class DisplayChecks
         // Pure-function checks using synthetic caption-height cases (not actual Windows measurements).
         double minItemHeight = Token("Taskbar.Item.Height");
         double dominatedRow = TaskbarRowSizing.GetRowHeight(new[] { 40.0, 38.0 }, minItemHeight);
-        check(minItemHeight == 46.0 && dominatedRow == 46.0,
-            "synthetic caption-height case {40,38} is dominated by Taskbar.Item.Height minimum 46");
+        check(minItemHeight == 50.0 && dominatedRow == 50.0,
+            "synthetic caption-height case {40,38} is dominated by Taskbar.Item.Height minimum 50");
 
         var textScaleCases = new[]
         {

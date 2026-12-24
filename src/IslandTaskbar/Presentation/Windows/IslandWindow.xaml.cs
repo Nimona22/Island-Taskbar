@@ -281,6 +281,7 @@ namespace IslandTaskbar.Presentation.Windows
             SyncNotificationItems();
             SyncLauncherCategoryChips();
             SyncLauncherRecentSearches();
+            UpdateLauncherScrollMode();
             ApplyProgress(0);
             var contrastSource = createHighContrastSource(_windowHandle);
             var appearance = new IslandAppearance(this, IdleSurface, contrastSource,
@@ -585,6 +586,35 @@ namespace IslandTaskbar.Presentation.Windows
             if (_closing || _isClosed) return;
             try
             {
+                if (_uiSettings.AnimationsEnabled && NotificationItemsPanel.Children.Count > 0)
+                {
+                    var cards = NotificationItemsPanel.Children.OfType<UIElement>().ToArray();
+                    const int maxStaggerMs = 150;
+                    const int animDurationMs = 160;
+                    int maxDelayMs = 0;
+                    for (int index = 0; index < cards.Length; index++)
+                    {
+                        var visual = ElementCompositionPreview.GetElementVisual(cards[index]);
+                        var compositor = visual.Compositor;
+                        int stagger = Math.Min(index * 25, maxStaggerMs);
+                        maxDelayMs = stagger;
+
+                        var slide = compositor.CreateScalarKeyFrameAnimation();
+                        slide.InsertKeyFrame(1f, 80f, compositor.CreateCubicBezierEasingFunction(new Vector2(0.4f, 0f), new Vector2(1f, 1f)));
+                        slide.Duration = TimeSpan.FromMilliseconds(animDurationMs);
+                        slide.DelayTime = TimeSpan.FromMilliseconds(stagger);
+
+                        var fade = compositor.CreateScalarKeyFrameAnimation();
+                        fade.InsertKeyFrame(1f, 0f);
+                        fade.Duration = TimeSpan.FromMilliseconds(animDurationMs);
+                        fade.DelayTime = TimeSpan.FromMilliseconds(stagger);
+
+                        visual.StartAnimation("Offset.X", slide);
+                        visual.StartAnimation("Opacity", fade);
+                    }
+                    await Task.Delay(animDurationMs + maxDelayMs);
+                    if (_closing || _isClosed) return;
+                }
                 await NotificationState.ClearAllNotificationsAsync();
             }
             catch (Exception failure)
@@ -828,13 +858,16 @@ namespace IslandTaskbar.Presentation.Windows
                     Style = captionStyle,
                     Foreground = mutedText,
                     MaxLines = 1,
+                    TextWrapping = TextWrapping.NoWrap,
                     TextTrimming = TextTrimming.CharacterEllipsis
                 };
                 var timeLabel = new TextBlock
                 {
                     Text = item.TimeText,
                     Style = captionStyle,
-                    Foreground = mutedText
+                    Foreground = mutedText,
+                    TextWrapping = TextWrapping.NoWrap,
+                    VerticalAlignment = VerticalAlignment.Center
                 };
                 Typography.SetNumeralAlignment(timeLabel, FontNumeralAlignment.Tabular);
                 Grid.SetColumn(timeLabel, 1);
@@ -1184,6 +1217,8 @@ namespace IslandTaskbar.Presentation.Windows
 
         private double StatusBarOpacity(bool alert) =>
             alert ? (double)Application.Current.Resources["StatusHud.Bar.MutedOpacity"] : 1.0;
+
+        private double SliderOpacity(bool isMuted) => isMuted ? 0.45 : 1.0;
 
         private Visibility StatusTextVisibility(bool hasLevel) =>
             hasLevel ? Visibility.Collapsed : Visibility.Visible;
@@ -1714,11 +1749,22 @@ namespace IslandTaskbar.Presentation.Windows
             EvaluateAutoDismiss();
         }
 
+        private void UpdateLauncherScrollMode()
+        {
+            bool allowOuterScroll = !LauncherState.ShowStartGrid;
+            LauncherScrollViewer.VerticalScrollMode = allowOuterScroll ? ScrollMode.Enabled : ScrollMode.Disabled;
+            LauncherScrollViewer.VerticalScrollBarVisibility = allowOuterScroll ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+            if (!allowOuterScroll)
+                LauncherScrollViewer.ChangeView(null, 0, null, disableAnimation: true);
+        }
+
         private void OnLauncherStateChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (_closing || _isClosed) return;
             if (e.PropertyName is nameof(LauncherViewModel.SelectedCategory))
                 SyncLauncherCategoryChips();
+            if (e.PropertyName is nameof(LauncherViewModel.IsSearchFirst) or nameof(LauncherViewModel.ShowStartGrid) or nameof(LauncherViewModel.ShowSearchList))
+                UpdateLauncherScrollMode();
             if (e.PropertyName is nameof(LauncherViewModel.StatusText) or nameof(LauncherViewModel.HasStatus)
                 or nameof(LauncherViewModel.IsLoading)
                 or nameof(LauncherViewModel.IsSearchFirst) or nameof(LauncherViewModel.ShowStartGrid)
@@ -2231,6 +2277,7 @@ namespace IslandTaskbar.Presentation.Windows
                 }
                 else if (IslandState.Mode == IslandMode.Launcher)
                 {
+                    UpdateLauncherScrollMode();
                     UpdateTaskbarWrapGridColumns();
                     DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, UpdateTaskbarWrapGridColumns);
                     _ = LauncherState.LoadAsync();

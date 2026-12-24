@@ -13,7 +13,7 @@ namespace IslandTaskbar.Adapters.Implementations
         Task<(LaunchReference Target, string Arguments, ApplicationIcon? Icon)?>> resolve) : IInstalledAppsCatalog
     {
         private static readonly string[] Exclusions =
-            ["IslandTaskbar", "Uninstall", "Remove", "Setup", "Help", "Documentation", "Readme", "Read Me"];
+            ["IslandTaskbar", "Uninstall", "Remove", "Delete", "Setup", "Help", "Documentation", "Readme", "Read Me"];
 
         internal static bool IsAppName(string name) => !string.IsNullOrWhiteSpace(name) &&
             !Exclusions.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&

@@ -22,6 +22,7 @@ namespace IslandTaskbar.Services
         private int _operations;
         private bool _disposing;
         private Task? _disposeTask;
+        private Task<IReadOnlyList<InstalledAppCandidate>>? _catalogTask;
 
         internal ApplicationLauncherService(IPinManagerService pins, IApplicationLauncher launcher,
             IApplicationSourcePicker picker, IInstalledAppsCatalog? catalog = null)
@@ -32,15 +33,49 @@ namespace IslandTaskbar.Services
             _catalog = catalog;
         }
 
-        public Task<IReadOnlyList<InstalledAppCandidate>> GetInstalledAppsAsync(CancellationToken cancellationToken)
+        public Task<IReadOnlyList<InstalledAppCandidate>> GetInstalledAppsAsync(CancellationToken cancellationToken) =>
+            GetInstalledAppsAsync(forceRefresh: false, cancellationToken);
+
+        internal Task<IReadOnlyList<InstalledAppCandidate>> GetInstalledAppsAsync(bool forceRefresh, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            Task<IReadOnlyList<InstalledAppCandidate>> cached;
             lock (_gate)
             {
                 ObjectDisposedException.ThrowIf(_disposing, this);
                 if (_catalog is null) return Task.FromResult<IReadOnlyList<InstalledAppCandidate>>([]);
+                if (!forceRefresh && _catalogTask is not null && !_catalogTask.IsFaulted && !_catalogTask.IsCanceled)
+                    return cancellationToken.CanBeCanceled ? _catalogTask.WaitAsync(cancellationToken) : _catalogTask;
                 _operations++;
+                cached = LoadCatalogCoreAsync();
+                _catalogTask = cached;
             }
-            return RunAsync(_catalog.GetInstalledAppsAsync, cancellationToken, null);
+            return cancellationToken.CanBeCanceled ? cached.WaitAsync(cancellationToken) : cached;
+        }
+
+        internal void InvalidateCatalog()
+        {
+            lock (_gate) _catalogTask = null;
+        }
+
+        private async Task<IReadOnlyList<InstalledAppCandidate>> LoadCatalogCoreAsync()
+        {
+            try
+            {
+                return await _catalog!.GetInstalledAppsAsync(_lifetime.Token).ConfigureAwait(false);
+            }
+            catch
+            {
+                lock (_gate) _catalogTask = null;
+                throw;
+            }
+            finally
+            {
+                lock (_gate)
+                {
+                    if (--_operations == 0 && _disposing) _drained.TrySetResult();
+                }
+            }
         }
 
         public Task<ApplicationLaunchResult> OpenAsync(PinId pinId, CancellationToken cancellationToken)

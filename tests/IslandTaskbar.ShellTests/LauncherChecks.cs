@@ -235,6 +235,8 @@ internal static class LauncherChecks
             "categorizer classifies Chrome as Browsers");
         check(LauncherAppCategorizer.Categorize(Candidate("Mozilla Firefox", @"C:\Start Menu\Programs\Firefox.lnk")) == LauncherCategory.Browsers,
             "categorizer classifies Firefox as Browsers");
+        check(LauncherAppCategorizer.Categorize(Candidate("Comet")) == LauncherCategory.Browsers,
+            "categorizer classifies Comet as Browsers");
         check(LauncherAppCategorizer.Categorize(Candidate("PowerToys", @"C:\Start Menu\Programs\PowerToys\PowerToys.lnk")) == LauncherCategory.Tools,
             "categorizer classifies PowerToys as Tools");
         check(LauncherAppCategorizer.Categorize(Candidate("7-Zip File Manager", @"C:\Start Menu\Programs\7-Zip\7zFM.lnk")) == LauncherCategory.Tools,

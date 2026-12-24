@@ -32,7 +32,7 @@ namespace IslandTaskbar.Services
         {
             "chrome", "google chrome", "edge", "microsoft edge", "firefox", "mozilla firefox",
             "brave", "opera", "vivaldi", "arc", "chromium", "tor browser", "waterfox",
-            "librewolf", "zen browser", "safari", "browser", "msedge"
+            "librewolf", "zen browser", "safari", "browser", "msedge", "comet"
         };
 
         private static readonly string[] SystemFolderKeywords =

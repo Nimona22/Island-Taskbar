@@ -15,7 +15,7 @@ internal static partial class TaskbarViewModelChecks
 {
     internal static async Task RunAppPickerChecksAsync(Action<bool, string> check)
     {
-        foreach (string name in new[] { "IslandTaskbar", "UNINSTALL Editor", "Remove Editor", "Setup", "Help", "Documentation", "Read Me" })
+        foreach (string name in new[] { "IslandTaskbar", "UNINSTALL Editor", "Remove Editor", "Delete Euro Truck", "Setup", "Help", "Documentation", "Read Me" })
             check(!Win32InstalledAppsCatalog.IsAppName(name), $"Picker excludes {name}");
         check(Win32InstalledAppsCatalog.IsAppName("HelpDesk") && Win32InstalledAppsCatalog.IsAppName("Editor Setup Studio"),
             "Picker avoids filtering unrelated application names");

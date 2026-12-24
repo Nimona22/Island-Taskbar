@@ -697,6 +697,7 @@
                                     HorizontalAlignment="Stretch" VerticalAlignment="Center"
                                     UseSystemFocusVisuals="True"
                                     IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
+                                    Opacity="{x:Bind SliderOpacity(AudioState.IsMuted), Mode=OneWay}"
                                     Value="{x:Bind AudioState.VolumePercent, Mode=OneWay}"
                                     ValueChanged="OnVolumeSliderValueChanged"
                                     AutomationProperties.AutomationId="TaskbarVolumeSlider"
@@ -1112,16 +1113,19 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
                         <Border Grid.Row="0" Grid.Column="0"
+                                MinHeight="{StaticResource ControlCenter.QuickToggle.MinHeight}"
+                                VerticalAlignment="Stretch"
                                 Background="{x:Bind CardBackgroundBrush(ControlCenterState.IsEnergySaverOn), Mode=OneWay}"
                                 BorderBrush="{x:Bind CardBorderBrush(ControlCenterState.IsEnergySaverOn), Mode=OneWay}"
                                 BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
                                 CornerRadius="{StaticResource Radius.Card}">
                             <Button Style="{StaticResource PrototypeIconButton}"
                                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                    VerticalContentAlignment="Center"
                                     MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
                                     Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
                                     IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
@@ -1143,12 +1147,15 @@
                             </Button>
                         </Border>
                         <Border Grid.Row="0" Grid.Column="1"
+                                MinHeight="{StaticResource ControlCenter.QuickToggle.MinHeight}"
+                                VerticalAlignment="Stretch"
                                 Background="{StaticResource Surface.ElevatedFallback}"
                                 BorderBrush="{StaticResource Border.Subtle}"
                                 BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
                                 CornerRadius="{StaticResource Radius.Card}">
                             <Button Style="{StaticResource PrototypeIconButton}"
                                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                    VerticalContentAlignment="Center"
                                     MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
                                     Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
                                     IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
@@ -1167,12 +1174,15 @@
                             </Button>
                         </Border>
                         <Border Grid.Row="0" Grid.Column="2"
+                                MinHeight="{StaticResource ControlCenter.QuickToggle.MinHeight}"
+                                VerticalAlignment="Stretch"
                                 Background="{StaticResource Surface.ElevatedFallback}"
                                 BorderBrush="{StaticResource Border.Subtle}"
                                 BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
                                 CornerRadius="{StaticResource Radius.Card}">
                             <Button Style="{StaticResource PrototypeIconButton}"
                                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                    VerticalContentAlignment="Center"
                                     MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
                                     Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
                                     IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
@@ -1191,12 +1201,15 @@
                             </Button>
                         </Border>
                         <Border Grid.Row="1" Grid.Column="0"
+                                MinHeight="{StaticResource ControlCenter.QuickToggle.MinHeight}"
+                                VerticalAlignment="Stretch"
                                 Background="{StaticResource Surface.ElevatedFallback}"
                                 BorderBrush="{StaticResource Border.Subtle}"
                                 BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
                                 CornerRadius="{StaticResource Radius.Card}">
                             <Button Style="{StaticResource PrototypeIconButton}"
                                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                    VerticalContentAlignment="Center"
                                     MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
                                     Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
                                     IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
@@ -1215,12 +1228,15 @@
                             </Button>
                         </Border>
                         <Border Grid.Row="1" Grid.Column="1"
+                                MinHeight="{StaticResource ControlCenter.QuickToggle.MinHeight}"
+                                VerticalAlignment="Stretch"
                                 Background="{StaticResource Surface.ElevatedFallback}"
                                 BorderBrush="{StaticResource Border.Subtle}"
                                 BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
                                 CornerRadius="{StaticResource Radius.Card}">
                             <Button Style="{StaticResource PrototypeIconButton}"
                                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                    VerticalContentAlignment="Center"
                                     MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
                                     Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
                                     IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
@@ -1239,12 +1255,15 @@
                             </Button>
                         </Border>
                         <Border Grid.Row="1" Grid.Column="2"
+                                MinHeight="{StaticResource ControlCenter.QuickToggle.MinHeight}"
+                                VerticalAlignment="Stretch"
                                 Background="{StaticResource Surface.ElevatedFallback}"
                                 BorderBrush="{StaticResource Border.Subtle}"
                                 BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
                                 CornerRadius="{StaticResource Radius.Card}">
                             <Button Style="{StaticResource PrototypeIconButton}"
                                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                    VerticalContentAlignment="Center"
                                     MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
                                     Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
                                     IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
@@ -1326,6 +1345,7 @@
                                     Minimum="0" Maximum="100" StepFrequency="1" SmallChange="1" LargeChange="10"
                                     HorizontalAlignment="Stretch" VerticalAlignment="Center" UseSystemFocusVisuals="True"
                                     IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
+                                    Opacity="{x:Bind SliderOpacity(AudioState.IsMuted), Mode=OneWay}"
                                     Value="{x:Bind AudioState.VolumePercent, Mode=OneWay}"
                                     ValueChanged="OnVolumeSliderValueChanged"
                                     AutomationProperties.AutomationId="ControlCenterVolumeSlider"
@@ -1799,7 +1819,7 @@
                         </Button>
                     </Grid>
                     <!-- Row 1: compact Start Mode (Pinned strip + 28 DIP All apps grid) or Spotlight Search list -->
-                    <Grid Grid.Row="1">
+                    <Grid Grid.Row="1" Margin="0,0,0,4">
                         <StackPanel x:Name="LauncherStartView" Spacing="{StaticResource Space.Compact}"
                                     Visibility="{x:Bind LauncherState.ShowStartGrid, Mode=OneWay}">
                             <StackPanel Spacing="{StaticResource Space.Micro}"
