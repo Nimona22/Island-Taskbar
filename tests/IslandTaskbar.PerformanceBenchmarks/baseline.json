@@ -1,0 +1,11 @@
+{
+  "ComputeCpuPercent": 0.0526,
+  "AggregateGpuUtilization": 2688.9672,
+  "ComputeTransferRates": 0.9494,
+  "BuildSnapshot": 8.1054,
+  "FormatThroughput": 226.3271,
+  "ProcessAudioFrame": 18336.3062,
+  "ProcessPcm16Frame": 19375.2396,
+  "GetViewportHeights": 0.545,
+  "GetRowHeight": 15.8715
+}

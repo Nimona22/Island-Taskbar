@@ -1,0 +1,51 @@
+name: Performance benchmarks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/IslandTaskbar/Services/SystemActivityCalculator.cs'
+      - 'src/IslandTaskbar/Services/AudioSpectrumAnalyzer.cs'
+      - 'src/IslandTaskbar/Models/TaskbarRowSizing.cs'
+      - 'src/IslandTaskbar/Models/SystemActivitySample.cs'
+      - 'tests/IslandTaskbar.PerformanceBenchmarks/**'
+      - '.github/workflows/perf.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/IslandTaskbar/Services/SystemActivityCalculator.cs'
+      - 'src/IslandTaskbar/Services/AudioSpectrumAnalyzer.cs'
+      - 'src/IslandTaskbar/Models/TaskbarRowSizing.cs'
+      - 'src/IslandTaskbar/Models/SystemActivitySample.cs'
+      - 'tests/IslandTaskbar.PerformanceBenchmarks/**'
+      - '.github/workflows/perf.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    name: Pure-logic benchmarks
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - name: Run benchmarks against baseline
+        run: dotnet run --project tests/IslandTaskbar.PerformanceBenchmarks -c Release -- --baseline tests/IslandTaskbar.PerformanceBenchmarks/baseline.json --tolerance 2.5
+      - name: Upload benchmark artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: benchmark-results
+          path: BenchmarkDotNet.Artifacts
+          retention-days: 14

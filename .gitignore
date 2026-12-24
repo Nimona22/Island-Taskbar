@@ -88,6 +88,7 @@ index2.html
 AppPackages/
 BundleArtifacts/
 TestResults/
+BenchmarkDotNet.Artifacts/
 *.xbf
 *.pri
 
