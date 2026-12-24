@@ -2768,45 +2768,11 @@ namespace IslandTaskbar.Presentation.Windows
             try
             {
                 if (sender is FrameworkElement { DataContext: PinnedAppItemViewModel pin })
-                {
-                    bool switched = await TaskbarState.LaunchAsync(pin);
-                    if (switched && !_isClosed && IslandState.Mode == IslandMode.Taskbar)
-                        IslandState.Collapse();
-                }
+                    await TaskbarState.LaunchAsync(pin);
             }
             catch (Exception failure)
             {
                 Debug.WriteLine($"Pinned app click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
-            }
-        }
-
-        private async void OnPinnedSwitchToClick(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                if (sender is FrameworkElement { Tag: PinnedAppItemViewModel { PrimaryRunningWindowId: { } windowId } })
-                {
-                    bool switched = await TaskbarState.ActivateWindowByIdAsync(windowId, CancellationToken.None);
-                    if (switched && !_isClosed && IslandState.Mode == IslandMode.Taskbar)
-                        IslandState.Collapse();
-                }
-            }
-            catch (Exception failure)
-            {
-                Debug.WriteLine($"Pinned switch-to click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
-            }
-        }
-
-        private async void OnPinnedCloseWindowClick(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                if (sender is FrameworkElement { Tag: PinnedAppItemViewModel { PrimaryRunningWindowId: { } windowId } })
-                    await TaskbarState.CloseWindowAsync(windowId, CancellationToken.None);
-            }
-            catch (Exception failure)
-            {
-                Debug.WriteLine($"Pinned close-window click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
             }
         }
 

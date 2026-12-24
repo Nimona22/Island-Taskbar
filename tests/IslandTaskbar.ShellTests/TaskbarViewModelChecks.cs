@@ -53,22 +53,16 @@ namespace IslandTaskbar.ViewModels
     {
         private PinnedApp _pin;
         private PinnedAppRuntimeState? _runtime;
-        private RunningWindow? _runningWindow;
-        internal PinnedAppItemViewModel(PinnedApp pin, PinnedAppRuntimeState? runtime, RunningWindow? runningWindow = null)
+        internal PinnedAppItemViewModel(PinnedApp pin, PinnedAppRuntimeState? runtime)
         {
             _pin = pin;
             _runtime = runtime;
-            _runningWindow = runningWindow;
         }
         internal PinId Id => _pin.Id;
-        internal RunningWindowId? PrimaryRunningWindowId => _runningWindow?.Id;
-        public bool IsRunning => _runningWindow is not null || _runtime?.Presence == ApplicationPresence.Running;
-        public bool IsActiveWindow => _runningWindow?.IsActive == true;
-        internal void Update(PinnedApp pin, PinnedAppRuntimeState? runtime, RunningWindow? runningWindow = null)
+        internal void Update(PinnedApp pin, PinnedAppRuntimeState? runtime)
         {
             _pin = pin;
             _runtime = runtime;
-            _runningWindow = runningWindow;
         }
     }
 }
@@ -168,27 +162,19 @@ internal static partial class TaskbarViewModelChecks
         dispatcher.Drain();
 
         var alphaVm = vm.Pins.Single(p => p.Id == pinAlphaId);
-        var notesVm = vm.Pins.Single(p => p.Id == pinNotesId);
-        var argVm = vm.Pins.Single(p => p.Id == pinArgShortcutId);
         var offlineVm = vm.Pins.Single(p => p.Id == pinOfflineId);
 
-        check(alphaVm.IsRunning && alphaVm.IsActiveWindow && alphaVm.PrimaryRunningWindowId == w2.Id,
-            "pinned EXE matches running windows case-insensitively and picks the active window as primary");
-        check(notesVm.IsRunning && !notesVm.IsActiveWindow && notesVm.PrimaryRunningWindowId == w3.Id,
-            "pinned packaged app matches its running window via PinManagerSnapshot.WindowIdentities");
-        check(!argVm.IsRunning && argVm.PrimaryRunningWindowId is null,
-            "argument shortcut with null Identity does not falsely match running windows");
-        check(!offlineVm.IsRunning && offlineVm.PrimaryRunningWindowId is null,
-            "offline pinned app remains not running");
-        check(vm.Windows.Count == 1 && vm.Windows[0].Id == w4.Id,
-            "Open windows deduplicates all windows belonging to running pinned apps (multi-window and packaged)");
+        check(vm.Pins.Count == 4,
+            "all pinned applications remain listed in Pinned");
+        check(vm.Windows.Count == 4 && vm.Windows.Select(w => w.Id).SequenceEqual(new[] { w1.Id, w2.Id, w3.Id, w4.Id }),
+            "Open windows retains all running windows without deduplicating pinned apps");
 
-        bool switchedRunning = await vm.LaunchAsync(alphaVm);
-        check(switchedRunning && windowSystem.Activated.SequenceEqual(new[] { w2.Id }) && applications.Opened.Count == 0,
-            "clicking a running pinned app activates its primary running window instead of launching a second instance");
+        bool launchedRunning = await vm.LaunchAsync(alphaVm);
+        check(!launchedRunning && windowSystem.Activated.Count == 0 && applications.Opened.SequenceEqual(new[] { pinAlphaId }),
+            "clicking a pinned app launches a new instance even when windows of that app are already running");
 
-        bool switchedOffline = await vm.LaunchAsync(offlineVm);
-        check(!switchedOffline && applications.Opened.SequenceEqual(new[] { pinOfflineId }),
+        bool launchedOffline = await vm.LaunchAsync(offlineVm);
+        check(!launchedOffline && applications.Opened.SequenceEqual(new[] { pinAlphaId, pinOfflineId }),
             "clicking an offline pinned app launches normally");
 
         check(await vm.MinimizeWindowAsync(w4.Id, CancellationToken.None) && windowSystem.Minimized.SequenceEqual(new[] { w4.Id }),

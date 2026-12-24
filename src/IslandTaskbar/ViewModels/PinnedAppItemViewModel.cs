@@ -12,24 +12,21 @@ namespace IslandTaskbar.ViewModels
     {
         private PinnedApp _pin;
         private PinnedAppRuntimeState? _runtime;
-        private RunningWindow? _runningWindow;
         private ImageSource? _icon;
 
-        internal PinnedAppItemViewModel(PinnedApp pin, PinnedAppRuntimeState? runtime, RunningWindow? runningWindow = null)
+        internal PinnedAppItemViewModel(PinnedApp pin, PinnedAppRuntimeState? runtime)
         {
             _pin = pin;
             _runtime = runtime;
-            _runningWindow = runningWindow;
             SetIcon(runtime?.Resolution?.Application?.Icon);
         }
         internal PinId Id => _pin.Id;
-        internal RunningWindowId? PrimaryRunningWindowId => _runningWindow?.Id;
         public event PropertyChangedEventHandler? PropertyChanged;
         public string Title => _pin.DisplayName;
         public string AccessibleName => $"{Title}, pinned application, {Availability}";
         public string Availability => _runtime?.Resolution?.Status switch
         {
-            ApplicationResolutionStatus.Available => IsRunning ? "running" : "available",
+            ApplicationResolutionStatus.Available => "available",
             ApplicationResolutionStatus.Missing => "unavailable, target missing",
             ApplicationResolutionStatus.Unsupported => "unavailable, unsupported target",
             ApplicationResolutionStatus.AccessDenied => "unavailable, access denied",
@@ -40,25 +37,16 @@ namespace IslandTaskbar.ViewModels
         public ImageSource? Icon => _icon;
         public Visibility IconVisibility => _icon is null ? Visibility.Collapsed : Visibility.Visible;
         public Visibility FallbackVisibility => _icon is null ? Visibility.Visible : Visibility.Collapsed;
-        public bool IsRunning => _runningWindow is not null || _runtime?.Presence == ApplicationPresence.Running;
-        public bool IsActiveWindow => _runningWindow?.IsActive == true;
-        public Visibility RunningVisibility => _runningWindow is not null ? Visibility.Visible : Visibility.Collapsed;
-        public Visibility IndicatorVisibility => IsRunning ? Visibility.Visible : Visibility.Collapsed;
-        public double IndicatorWidth => (double)Application.Current.Resources[IsActiveWindow ? "Taskbar.Indicator.ActiveWidth" : "Space.Micro"];
-        public Brush IndicatorBrush => (Brush)Application.Current.Resources[IsActiveWindow ? "Accent.Active.Fill" : "Music.Text.Secondary"];
         public string StateGlyph => _runtime?.Resolution?.Status != ApplicationResolutionStatus.Available ? "!" : "";
         public bool CanRetry => _runtime?.Resolution?.Status is not null and not ApplicationResolutionStatus.Available;
 
-        internal void Update(PinnedApp pin, PinnedAppRuntimeState? runtime, RunningWindow? runningWindow = null)
+        internal void Update(PinnedApp pin, PinnedAppRuntimeState? runtime)
         {
             _pin = pin;
             _runtime = runtime;
-            _runningWindow = runningWindow;
             SetIcon(runtime?.Resolution?.Application?.Icon);
             foreach (string name in new[] { nameof(Title), nameof(AccessibleName), nameof(Availability), nameof(Icon),
-                nameof(IconVisibility), nameof(FallbackVisibility), nameof(IsRunning), nameof(IsActiveWindow),
-                nameof(RunningVisibility), nameof(IndicatorVisibility), nameof(IndicatorWidth), nameof(IndicatorBrush),
-                nameof(StateGlyph), nameof(CanRetry) })
+                nameof(IconVisibility), nameof(FallbackVisibility), nameof(StateGlyph), nameof(CanRetry) })
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }
 
