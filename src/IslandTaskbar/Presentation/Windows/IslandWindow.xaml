@@ -189,16 +189,23 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Grid Grid.Column="0" Width="{StaticResource Music.Ring.Size}" Height="{StaticResource Music.Ring.Size}"
-                      IsHitTestVisible="False">
+                <Grid Grid.Column="0" Width="{StaticResource Music.Ring.Size}" Height="{StaticResource Music.Ring.Size}">
                     <Canvas x:Name="IllustrativeRing" Width="{StaticResource Music.Ring.Size}"
-                            Height="{StaticResource Music.Ring.Size}" RenderTransformOrigin="0.5,0.5" />
+                            Height="{StaticResource Music.Ring.Size}" RenderTransformOrigin="0.5,0.5"
+                            IsHitTestVisible="False" />
                     <Ellipse x:Name="AlbumDisc" Width="{StaticResource Music.Artwork.Size}"
                              Height="{StaticResource Music.Artwork.Size}"
                              AutomationProperties.AutomationId="AlbumDisc"
                              AutomationProperties.Name="Album artwork"
                              Stroke="{StaticResource Music.Border}" StrokeThickness="1"
-                             RenderTransformOrigin="0.5,0.5" />
+                             RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False" />
+                    <Button x:Name="MusicSourceButton" Style="{StaticResource PrototypeMusicIconButton}"
+                            Width="{StaticResource Music.Ring.Size}" Height="{StaticResource Music.Ring.Size}"
+                            CornerRadius="{StaticResource Radius.Island}" UseSystemFocusVisuals="True"
+                            AutomationProperties.AutomationId="MusicSourceButton"
+                            AutomationProperties.Name="Open playing source"
+                            ToolTipService.ToolTip="Open playing source"
+                            Click="OnMusicSourceClick" />
                 </Grid>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center"
                             Spacing="{StaticResource Music.Metadata.Spacing}">
@@ -839,6 +846,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <!-- Row 0: Header -->
                     <Grid Grid.Row="0" ColumnSpacing="{StaticResource Space.Compact}">
@@ -1088,8 +1096,125 @@
                             </Grid>
                         </Border>
                     </Grid>
-                    <!-- Row 2: Conditional Display Brightness Slider (DDC/CI supported only) -->
-                    <Border Grid.Row="2"
+                    <!-- Row 2: Quick Toggles (3x2 Bento Grid) -->
+                    <Grid Grid.Row="2" RowSpacing="{StaticResource Space.Compact}" ColumnSpacing="{StaticResource Space.Compact}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Button Grid.Row="0" Grid.Column="0" Style="{StaticResource PrototypeIconButton}"
+                                HorizontalAlignment="Stretch" MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
+                                Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
+                                IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                AutomationProperties.AutomationId="ControlCenterEnergySaver"
+                                AutomationProperties.Name="{x:Bind ControlCenterState.EnergySaverAccessibleName, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind ControlCenterState.EnergySaverAccessibleName, Mode=OneWay}"
+                                Click="OnControlCenterEnergySaverClick">
+                            <StackPanel Spacing="{StaticResource Space.Micro}" HorizontalAlignment="Center">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEC48;"
+                                          FontSize="{StaticResource ControlCenter.Icon.Size}"
+                                          Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
+                                <TextBlock Text="Energy Saver" Style="{StaticResource Type.Caption}"
+                                           Foreground="{StaticResource Text.Primary}" TextAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                <TextBlock Text="{x:Bind ControlCenterState.EnergySaverStatusText, Mode=OneWay}"
+                                           Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Muted}"
+                                           TextAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Row="0" Grid.Column="1" Style="{StaticResource PrototypeIconButton}"
+                                HorizontalAlignment="Stretch" MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
+                                Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
+                                IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                AutomationProperties.AutomationId="ControlCenterAirplaneMode"
+                                AutomationProperties.Name="Open Airplane mode settings"
+                                ToolTipService.ToolTip="Airplane mode settings"
+                                Click="OnControlCenterAirplaneModeClick">
+                            <StackPanel Spacing="{StaticResource Space.Micro}" HorizontalAlignment="Center">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE709;"
+                                          FontSize="{StaticResource ControlCenter.Icon.Size}"
+                                          Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
+                                <TextBlock Text="Airplane" Style="{StaticResource Type.Caption}"
+                                           Foreground="{StaticResource Text.Primary}" TextAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" MaxLines="1" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Row="0" Grid.Column="2" Style="{StaticResource PrototypeIconButton}"
+                                HorizontalAlignment="Stretch" MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
+                                Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
+                                IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                AutomationProperties.AutomationId="ControlCenterHotspot"
+                                AutomationProperties.Name="Open Mobile hotspot settings"
+                                ToolTipService.ToolTip="Mobile hotspot settings"
+                                Click="OnControlCenterHotspotClick">
+                            <StackPanel Spacing="{StaticResource Space.Micro}" HorizontalAlignment="Center">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE704;"
+                                          FontSize="{StaticResource ControlCenter.Icon.Size}"
+                                          Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
+                                <TextBlock Text="Hotspot" Style="{StaticResource Type.Caption}"
+                                           Foreground="{StaticResource Text.Primary}" TextAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" MaxLines="1" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Row="1" Grid.Column="0" Style="{StaticResource PrototypeIconButton}"
+                                HorizontalAlignment="Stretch" MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
+                                Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
+                                IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                AutomationProperties.AutomationId="ControlCenterCast"
+                                AutomationProperties.Name="Open Cast (Windows+K)"
+                                ToolTipService.ToolTip="Cast (Win+K)"
+                                Click="OnControlCenterCastClick">
+                            <StackPanel Spacing="{StaticResource Space.Micro}" HorizontalAlignment="Center">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEC15;"
+                                          FontSize="{StaticResource ControlCenter.Icon.Size}"
+                                          Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
+                                <TextBlock Text="Cast" Style="{StaticResource Type.Caption}"
+                                           Foreground="{StaticResource Text.Primary}" TextAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" MaxLines="1" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Row="1" Grid.Column="1" Style="{StaticResource PrototypeIconButton}"
+                                HorizontalAlignment="Stretch" MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
+                                Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
+                                IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                AutomationProperties.AutomationId="ControlCenterProject"
+                                AutomationProperties.Name="Open Project (Windows+P)"
+                                ToolTipService.ToolTip="Project (Win+P)"
+                                Click="OnControlCenterProjectClick">
+                            <StackPanel Spacing="{StaticResource Space.Micro}" HorizontalAlignment="Center">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE7F4;"
+                                          FontSize="{StaticResource ControlCenter.Icon.Size}"
+                                          Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
+                                <TextBlock Text="Project" Style="{StaticResource Type.Caption}"
+                                           Foreground="{StaticResource Text.Primary}" TextAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" MaxLines="1" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Row="1" Grid.Column="2" Style="{StaticResource PrototypeIconButton}"
+                                HorizontalAlignment="Stretch" MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
+                                Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
+                                IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                AutomationProperties.AutomationId="ControlCenterDoNotDisturb"
+                                AutomationProperties.Name="Open Do Not Disturb and notification settings"
+                                ToolTipService.ToolTip="Do Not Disturb settings"
+                                Click="OnControlCenterDoNotDisturbClick">
+                            <StackPanel Spacing="{StaticResource Space.Micro}" HorizontalAlignment="Center">
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE708;"
+                                          FontSize="{StaticResource ControlCenter.Icon.Size}"
+                                          Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
+                                <TextBlock Text="Do Not Disturb" Style="{StaticResource Type.Caption}"
+                                           Foreground="{StaticResource Text.Primary}" TextAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" MaxLines="1" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <!-- Row 3: Conditional Display Brightness Slider (DDC/CI supported only) -->
+                    <Border Grid.Row="3"
                             Visibility="{x:Bind ControlCenterState.HasBrightness, Mode=OneWay}"
                             Background="{StaticResource Surface.ElevatedFallback}"
                             BorderBrush="{StaticResource Border.Subtle}"
@@ -1123,8 +1248,8 @@
                                        AutomationProperties.AccessibilityView="Raw" />
                         </Grid>
                     </Border>
-                    <!-- Row 3: Master Volume + Mute + Sound Settings -->
-                    <Border Grid.Row="3"
+                    <!-- Row 4: Master Volume + Mute + Sound Settings -->
+                    <Border Grid.Row="4"
                             Background="{StaticResource Surface.ElevatedFallback}"
                             BorderBrush="{StaticResource Border.Subtle}"
                             BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
@@ -1172,8 +1297,8 @@
                             </Button>
                         </Grid>
                     </Border>
-                    <!-- Row 4: System Activity (US-025 / D-021) -->
-                    <Border Grid.Row="4"
+                    <!-- Row 5: System Activity (US-025 / D-021) -->
+                    <Border Grid.Row="5"
                             Background="{StaticResource Surface.ElevatedFallback}"
                             BorderBrush="{StaticResource Border.Subtle}"
                             BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
@@ -1243,8 +1368,8 @@
                             </Grid>
                         </Grid>
                     </Border>
-                    <!-- Row 5: Now Playing Quick Link -->
-                    <Button Grid.Row="5"
+                    <!-- Row 6: Now Playing Quick Link -->
+                    <Button Grid.Row="6"
                             Visibility="{x:Bind MusicState.HasSession, Mode=OneWay}"
                             Style="{StaticResource PrototypeIconButton}"
                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
@@ -1277,8 +1402,8 @@
                                       Foreground="{StaticResource Text.Secondary}" IsTextScaleFactorEnabled="False" />
                         </Grid>
                     </Button>
-                    <!-- Row 6: Status / Feedback -->
-                    <TextBlock Grid.Row="6"
+                    <!-- Row 7: Status / Feedback -->
+                    <TextBlock Grid.Row="7"
                                Text="{x:Bind ControlCenterState.StatusText, Mode=OneWay}"
                                Visibility="{x:Bind ControlCenterState.HasStatus, Mode=OneWay}"
                                TextWrapping="Wrap" Style="{StaticResource Type.Caption}"

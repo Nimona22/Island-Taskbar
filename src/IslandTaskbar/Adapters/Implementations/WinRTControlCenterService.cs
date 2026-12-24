@@ -27,6 +27,8 @@ namespace IslandTaskbar.Adapters.Implementations
     internal sealed class WinRTControlCenterService : IControlCenterService
     {
         private const int VirtualKeyA = 0x41;
+        private const int VirtualKeyK = 0x4B;
+        private const int VirtualKeyP = 0x50;
         private const uint McCapsBrightness = 0x00000002;
 
         private readonly Func<nint> _owner;
@@ -128,6 +130,10 @@ namespace IslandTaskbar.Adapters.Implementations
                 ControlCenterTarget.NightLightSettings => "ms-settings:nightlight",
                 ControlCenterTarget.PowerSettings => "ms-settings:powersleep",
                 ControlCenterTarget.SoundSettings => "ms-settings:sound",
+                ControlCenterTarget.AirplaneModeSettings => "ms-settings:network-airplanemode",
+                ControlCenterTarget.BatterySaverSettings => "ms-settings:batterysaver",
+                ControlCenterTarget.HotspotSettings => "ms-settings:network-mobilehotspot",
+                ControlCenterTarget.FocusSettings => "ms-settings:notifications",
                 _ => throw new ArgumentOutOfRangeException(nameof(target))
             };
 
@@ -149,7 +155,19 @@ namespace IslandTaskbar.Adapters.Implementations
             }
         }
 
-        public async Task<ShellExperienceResult> OpenQuickSettingsAsync(CancellationToken cancellationToken)
+        public Task<ShellExperienceResult> OpenQuickSettingsAsync(CancellationToken cancellationToken) =>
+            DispatchShellShortcutAsync(VirtualKeyA, ShellShortcut.SendQuickSettings, cancellationToken);
+
+        public Task<ShellExperienceResult> OpenCastAsync(CancellationToken cancellationToken) =>
+            DispatchShellShortcutAsync(VirtualKeyK, ShellShortcut.SendCast, cancellationToken);
+
+        public Task<ShellExperienceResult> OpenProjectAsync(CancellationToken cancellationToken) =>
+            DispatchShellShortcutAsync(VirtualKeyP, ShellShortcut.SendProject, cancellationToken);
+
+        private async Task<ShellExperienceResult> DispatchShellShortcutAsync(
+            int virtualKey,
+            Func<Func<ShellKeyInput[], uint>, ShellExperienceResult> dispatch,
+            CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (Volatile.Read(ref _disposed)) return new(ShellExperienceStatus.Denied);
@@ -160,7 +178,7 @@ namespace IslandTaskbar.Adapters.Implementations
             {
                 nint owner = _owner();
                 return await Win32ShellExperienceLauncher.DispatchShortcutAsync(
-                    owner, VirtualKeyA, ShellShortcut.SendQuickSettings, cancellationToken).ConfigureAwait(false);
+                    owner, virtualKey, dispatch, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -232,11 +250,26 @@ namespace IslandTaskbar.Adapters.Implementations
             nint owner = _owner();
             BrightnessState brightness = await Task.Run(() => ProbeBrightness(owner), cancellationToken)
                 .ConfigureAwait(false);
+            bool energySaverOn = ReadEnergySaverOn();
             UpdateSnapshot(_ => new ControlCenterSnapshot(
                 true,
                 BuildRadioState(RadioKind.WiFi, _wifiRadio, _radioAccess),
                 BuildRadioState(RadioKind.Bluetooth, _bluetoothRadio, _radioAccess),
-                brightness));
+                brightness,
+                energySaverOn));
+        }
+
+        private static bool ReadEnergySaverOn()
+        {
+            try
+            {
+                return Windows.System.Power.PowerManager.EnergySaverStatus == Windows.System.Power.EnergySaverStatus.On;
+            }
+            catch (Exception failure) when (failure is COMException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+            {
+                Debug.WriteLine($"EnergySaverStatus read failed: {failure.GetType().Name}.");
+                return false;
+            }
         }
 
         private async Task RefreshRadiosUnderGateAsync(CancellationToken cancellationToken)

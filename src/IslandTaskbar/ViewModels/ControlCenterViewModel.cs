@@ -129,6 +129,21 @@ namespace IslandTaskbar.ViewModels
             }
         }
 
+        public bool IsEnergySaverOn { get { lock (_gate) return _snapshot.IsEnergySaverOn; } }
+        public string EnergySaverStatusText { get { lock (_gate) return _snapshot.IsEnergySaverOn ? "On" : "Off"; } }
+        public string EnergySaverAccessibleName
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _snapshot.IsEnergySaverOn
+                        ? "Energy saver on. Open battery saver settings."
+                        : "Energy saver off. Open battery saver settings.";
+                }
+            }
+        }
+
         public string StatusText { get { lock (_gate) return _statusText; } }
         public bool HasStatus { get { lock (_gate) return !string.IsNullOrEmpty(_statusText); } }
 
@@ -289,19 +304,44 @@ namespace IslandTaskbar.ViewModels
             }
         }
 
-        public async Task<bool> OpenQuickSettingsAsync(CancellationToken cancellationToken = default)
+        public Task<bool> OpenQuickSettingsAsync(CancellationToken cancellationToken = default) =>
+            OpenShellShortcutAsync(
+                _service.OpenQuickSettingsAsync,
+                "Quick Settings",
+                "Windows+A",
+                cancellationToken);
+
+        public Task<bool> OpenCastAsync(CancellationToken cancellationToken = default) =>
+            OpenShellShortcutAsync(
+                _service.OpenCastAsync,
+                "Cast",
+                "Windows+K",
+                cancellationToken);
+
+        public Task<bool> OpenProjectAsync(CancellationToken cancellationToken = default) =>
+            OpenShellShortcutAsync(
+                _service.OpenProjectAsync,
+                "Project",
+                "Windows+P",
+                cancellationToken);
+
+        private async Task<bool> OpenShellShortcutAsync(
+            Func<CancellationToken, Task<ShellExperienceResult>> action,
+            string label,
+            string shortcut,
+            CancellationToken cancellationToken)
         {
             if (Volatile.Read(ref _disposed)) return false;
             if (!TryBeginOperation()) return false;
             try
             {
-                ShellExperienceResult result = await _service.OpenQuickSettingsAsync(cancellationToken);
+                ShellExperienceResult result = await action(cancellationToken);
                 string message = result.Status switch
                 {
                     ShellExperienceStatus.Accepted => string.Empty,
-                    ShellExperienceStatus.Busy => "Release held keys and mouse buttons, then select Quick Settings again.",
-                    ShellExperienceStatus.OutcomeUnknown => "Windows may have received part of the shortcut. Press Windows+A if Quick Settings didn't open.",
-                    _ => "Windows couldn't open Quick Settings. Select the island and retry, or press Windows+A."
+                    ShellExperienceStatus.Busy => $"Release held keys and mouse buttons, then select {label} again.",
+                    ShellExperienceStatus.OutcomeUnknown => $"Windows may have received part of the shortcut. Press {shortcut} if {label} didn't open.",
+                    _ => $"Windows couldn't open {label}. Select the island and retry, or press {shortcut}."
                 };
                 UpdateStatus(message);
                 return !Volatile.Read(ref _disposed) && result.Status == ShellExperienceStatus.Accepted;
@@ -313,8 +353,8 @@ namespace IslandTaskbar.ViewModels
             catch (Exception failure) when (failure is COMException or UnauthorizedAccessException
                 or InvalidOperationException or Win32Exception)
             {
-                Debug.WriteLine($"Quick Settings launch failed: {failure.GetType().Name}.");
-                UpdateStatus("Windows couldn't open Quick Settings. Press Windows+A.");
+                Debug.WriteLine($"{label} launch failed: {failure.GetType().Name}.");
+                UpdateStatus($"Windows couldn't open {label}. Press {shortcut}.");
                 return false;
             }
             finally
@@ -430,6 +470,12 @@ namespace IslandTaskbar.ViewModels
                     Notify(nameof(BrightnessPercent));
                     Notify(nameof(BrightnessText));
                     Notify(nameof(BrightnessAccessibleName));
+                }
+                if (previous.IsEnergySaverOn != current.IsEnergySaverOn)
+                {
+                    Notify(nameof(IsEnergySaverOn));
+                    Notify(nameof(EnergySaverStatusText));
+                    Notify(nameof(EnergySaverAccessibleName));
                 }
             }
             finally

@@ -86,6 +86,26 @@ namespace IslandTaskbar.Services
             return _source.OpenQuickSettingsAsync(cancellationToken);
         }
 
+        public Task<ShellExperienceResult> OpenCastAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            lock (_gate)
+            {
+                if (_disposed) return Task.FromResult(new ShellExperienceResult(ShellExperienceStatus.Denied));
+            }
+            return _source.OpenCastAsync(cancellationToken);
+        }
+
+        public Task<ShellExperienceResult> OpenProjectAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            lock (_gate)
+            {
+                if (_disposed) return Task.FromResult(new ShellExperienceResult(ShellExperienceStatus.Denied));
+            }
+            return _source.OpenProjectAsync(cancellationToken);
+        }
+
         private void OnSourceChanged(object? sender, EventArgs e)
         {
             var next = Normalize(_source.Current);

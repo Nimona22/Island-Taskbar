@@ -26,6 +26,12 @@ namespace IslandTaskbar.Adapters.Implementations
         internal static ShellExperienceResult SendNotificationCenter(Func<ShellKeyInput[], uint> send) =>
             SendChord(0x5B, 0x4E, send); // Win+N
 
+        internal static ShellExperienceResult SendCast(Func<ShellKeyInput[], uint> send) =>
+            SendChord(0x5B, 0x4B, send); // Win+K
+
+        internal static ShellExperienceResult SendProject(Func<ShellKeyInput[], uint> send) =>
+            SendChord(0x5B, 0x50, send); // Win+P
+
         internal static ShellExperienceResult SendChord(ushort modifier, ushort key, Func<ShellKeyInput[], uint> send)
         {
             ShellKeyInput[] inputs = { new(modifier, false), new(key, false), new(key, true), new(modifier, true) };

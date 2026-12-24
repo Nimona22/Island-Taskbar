@@ -699,6 +699,8 @@ internal static class StatusHudChecks
         public Task<BrightnessState> SetBrightnessAsync(int percent, CancellationToken cancellationToken) => Task.FromResult(_current.Brightness);
         public Task<bool> OpenSettingsAsync(ControlCenterTarget target, CancellationToken cancellationToken) => Task.FromResult(true);
         public Task<ShellExperienceResult> OpenQuickSettingsAsync(CancellationToken cancellationToken) => Task.FromResult(new ShellExperienceResult(ShellExperienceStatus.Accepted));
+        public Task<ShellExperienceResult> OpenCastAsync(CancellationToken cancellationToken) => Task.FromResult(new ShellExperienceResult(ShellExperienceStatus.Accepted));
+        public Task<ShellExperienceResult> OpenProjectAsync(CancellationToken cancellationToken) => Task.FromResult(new ShellExperienceResult(ShellExperienceStatus.Accepted));
         public void Dispose()
         {
             Disposed = true;

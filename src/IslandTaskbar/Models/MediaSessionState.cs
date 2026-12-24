@@ -108,6 +108,7 @@ namespace IslandTaskbar.Models
         bool CanPlay, bool CanPause, bool CanToggle, bool CanPrevious, bool CanNext,
         MediaTrackMetadata? Metadata = null)
     {
+        public string? SourceAppId => string.IsNullOrWhiteSpace(AppId) ? null : AppId;
         public bool IsPlaying => State == MediaPlaybackState.Playing;
         // Command capabilities can remain enabled after playback stops; they are not availability.
         public bool IsUsable => State is MediaPlaybackState.Playing or MediaPlaybackState.Paused;

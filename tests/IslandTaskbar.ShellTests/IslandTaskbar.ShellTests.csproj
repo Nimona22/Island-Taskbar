@@ -86,6 +86,7 @@
     <Compile Include="../../src/IslandTaskbar/Models/LaunchReference.cs" Link="Models/LaunchReference.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/Pin*.cs" Link="Models/%(Filename)%(Extension)" />
     <Compile Include="../../src/IslandTaskbar/Models/RunningWindow*.cs" Link="Models/%(Filename)%(Extension)" />
+    <Compile Include="../../src/IslandTaskbar/Models/MediaSessionState.cs" Link="Models/MediaSessionState.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/WindowActivationResult.cs" Link="Models/WindowActivationResult.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/WindowIcon.cs" Link="Models/WindowIcon.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IWindowSystem.cs" Link="IWindowSystem.cs" />

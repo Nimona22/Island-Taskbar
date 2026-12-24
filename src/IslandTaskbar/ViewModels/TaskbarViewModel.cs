@@ -267,6 +267,78 @@ namespace IslandTaskbar.ViewModels
             return window is null ? Task.FromResult(false) : ActivateWindowAsync(window, cancellationToken);
         }
 
+        /// <summary>Matches the best running window for the active media source (track title first, then SourceAppId stem).</summary>
+        internal static RunningWindow? FindPlayingSourceWindow(
+            IReadOnlyList<RunningWindow> windows,
+            string? trackTitle,
+            string? sourceAppId)
+        {
+            if (windows is null || windows.Count == 0) return null;
+
+            string? cleanTitle = string.IsNullOrWhiteSpace(trackTitle) ? null : trackTitle.Trim();
+            if (cleanTitle is not null
+                && !string.Equals(cleanTitle, "No active media", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(cleanTitle, "Waiting for media", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(cleanTitle, "Now playing", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var window in windows)
+                {
+                    if (!string.IsNullOrWhiteSpace(window.Title)
+                        && window.Title.Contains(cleanTitle, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return window;
+                    }
+                }
+            }
+
+            string? stem = ExtractSourceAppStem(sourceAppId);
+            if (stem is not null)
+            {
+                foreach (var window in windows)
+                {
+                    if (MatchesStem(window.ProcessName, stem)) return window;
+                    if (!string.IsNullOrWhiteSpace(window.ExecutablePath))
+                    {
+                        string exeStem = System.IO.Path.GetFileNameWithoutExtension(window.ExecutablePath);
+                        if (MatchesStem(exeStem, stem)) return window;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static bool MatchesStem(string? candidate, string stem)
+        {
+            if (string.IsNullOrWhiteSpace(candidate)) return false;
+            return candidate.Contains(stem, StringComparison.OrdinalIgnoreCase)
+                || (candidate.Length >= 3 && stem.Contains(candidate, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static string? ExtractSourceAppStem(string? sourceAppId)
+        {
+            if (string.IsNullOrWhiteSpace(sourceAppId)) return null;
+            string value = sourceAppId.Trim();
+            int bangIndex = value.IndexOf('!');
+            if (bangIndex >= 0)
+            {
+                string entry = value[(bangIndex + 1)..].Trim();
+                if (!string.IsNullOrEmpty(entry) && !string.Equals(entry, "App", StringComparison.OrdinalIgnoreCase))
+                    return entry;
+                value = value[..bangIndex];
+                int underscoreIndex = value.LastIndexOf('_');
+                if (underscoreIndex > 0) value = value[..underscoreIndex];
+                int dotIndex = value.LastIndexOf('.');
+                if (dotIndex >= 0 && dotIndex + 1 < value.Length) value = value[(dotIndex + 1)..];
+            }
+            if (value.Contains('\\') || value.Contains('/'))
+                value = System.IO.Path.GetFileNameWithoutExtension(value);
+            else if (value.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                value = value[..^4];
+
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
         private async Task<bool> ActivateWindowAsync(RunningWindow window, CancellationToken cancellationToken)
         {
             if (_disposed || _busy) return false;

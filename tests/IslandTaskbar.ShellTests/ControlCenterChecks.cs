@@ -158,10 +158,47 @@ internal static class ControlCenterChecks
                 ControlCenterTarget.DisplaySettings,
                 ControlCenterTarget.NightLightSettings,
                 ControlCenterTarget.PowerSettings,
-                ControlCenterTarget.SoundSettings
+                ControlCenterTarget.SoundSettings,
+                ControlCenterTarget.AirplaneModeSettings,
+                ControlCenterTarget.BatterySaverSettings,
+                ControlCenterTarget.HotspotSettings,
+                ControlCenterTarget.FocusSettings
             };
             foreach (ControlCenterTarget target in targets)
                 check(await vm.OpenSettingsAsync(target), $"OpenSettingsAsync supports {target}");
+
+            // Cast (Win+K) and Project (Win+P) shell shortcuts
+            check(await vm.OpenCastAsync() && activeAdapter.CastCalls == 1,
+                "OpenCastAsync dispatches Cast shortcut and succeeds when accepted");
+            check(await vm.OpenProjectAsync() && activeAdapter.ProjectCalls == 1,
+                "OpenProjectAsync dispatches Project shortcut and succeeds when accepted");
+
+            // Energy Saver live state propagation
+            activeAdapter.PushState(new ControlCenterSnapshot(
+                true,
+                new RadioControlState(true, true, true, RadioCapabilityStatus.Available, "On"),
+                new RadioControlState(true, true, true, RadioCapabilityStatus.Available, "On"),
+                new BrightnessState(true, 70, 0, 100),
+                IsEnergySaverOn: true));
+            check(vm.IsEnergySaverOn && vm.EnergySaverStatusText == "On",
+                "ControlCenterViewModel reflects live Energy Saver state");
+
+            // Music Artwork source-window matching (TrackTitle first, then SourceAppId stem)
+            var musicWindows = new[]
+            {
+                new RunningWindow(new RunningWindowId(1, 10, 1, 1), "GitHub - Google Chrome", "chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe", false, false, null),
+                new RunningWindow(new RunningWindowId(2, 20, 2, 2), "Lofi Beats - YouTube - Microsoft Edge", "msedge", @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", false, false, null),
+                new RunningWindow(new RunningWindowId(3, 30, 3, 3), "Spotify Premium", "Spotify", @"C:\Users\User\AppData\Roaming\Spotify\Spotify.exe", false, false, null)
+            };
+            var byTitle = TaskbarViewModel.FindPlayingSourceWindow(musicWindows, "Lofi Beats", "Chrome");
+            check(byTitle is not null && byTitle.Id == musicWindows[1].Id,
+                "FindPlayingSourceWindow prioritizes TrackTitle substring match over SourceAppId");
+            var byAppId = TaskbarViewModel.FindPlayingSourceWindow(musicWindows, "Unlisted Track", "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify");
+            check(byAppId is not null && byAppId.Id == musicWindows[2].Id,
+                "FindPlayingSourceWindow falls back to SourceAppId stem match when TrackTitle is not in window title");
+            var byExeId = TaskbarViewModel.FindPlayingSourceWindow(musicWindows, "No active media", "chrome.exe");
+            check(byExeId is not null && byExeId.Id == musicWindows[0].Id,
+                "FindPlayingSourceWindow ignores placeholder titles and matches exe SourceAppId");
 
             // AccessDenied / COMException resilience
             activeAdapter.NextRadioAccessStatus = RadioCapabilityStatus.AccessDenied;
@@ -197,6 +234,8 @@ internal static class ControlCenterChecks
         public List<ControlCenterTarget> OpenedTargets { get; } = new();
         public int? LastBrightness { get; private set; }
         public int RefreshCalls { get; private set; }
+        public int CastCalls { get; private set; }
+        public int ProjectCalls { get; private set; }
         public bool Disposed { get; private set; }
         public RadioCapabilityStatus NextRadioAccessStatus { get; set; } = RadioCapabilityStatus.Available;
         public Exception? NextException { get; set; }
@@ -283,6 +322,22 @@ internal static class ControlCenterChecks
             if (PendingQuickSettings is not null)
                 return await PendingQuickSettings.Task.WaitAsync(cancellationToken);
             return new ShellExperienceResult(ShellExperienceStatus.Accepted);
+        }
+
+        public Task<ShellExperienceResult> OpenCastAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (NextException is not null) throw NextException;
+            CastCalls++;
+            return Task.FromResult(new ShellExperienceResult(ShellExperienceStatus.Accepted));
+        }
+
+        public Task<ShellExperienceResult> OpenProjectAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (NextException is not null) throw NextException;
+            ProjectCalls++;
+            return Task.FromResult(new ShellExperienceResult(ShellExperienceStatus.Accepted));
         }
 
         public void Dispose()

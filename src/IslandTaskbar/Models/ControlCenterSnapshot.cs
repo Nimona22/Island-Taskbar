@@ -32,13 +32,15 @@ namespace IslandTaskbar.Models
         bool IsProbed,
         RadioControlState Wifi,
         RadioControlState Bluetooth,
-        BrightnessState Brightness)
+        BrightnessState Brightness,
+        bool IsEnergySaverOn = false)
     {
         internal static readonly ControlCenterSnapshot Initial = new(
             false,
             RadioControlState.Unavailable,
             RadioControlState.Unavailable,
-            BrightnessState.Unsupported);
+            BrightnessState.Unsupported,
+            false);
     }
 
     internal enum ControlCenterTarget
@@ -49,6 +51,10 @@ namespace IslandTaskbar.Models
         DisplaySettings,
         NightLightSettings,
         PowerSettings,
-        SoundSettings
+        SoundSettings,
+        AirplaneModeSettings,
+        BatterySaverSettings,
+        HotspotSettings,
+        FocusSettings
     }
 }

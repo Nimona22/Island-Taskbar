@@ -2014,6 +2014,74 @@ namespace IslandTaskbar.Presentation.Windows
             catch (Exception failure) { Debug.WriteLine($"Control Center sound settings click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
         }
 
+        private async void OnControlCenterEnergySaverClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            try { await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.BatterySaverSettings, CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Control Center energy saver click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
+        }
+
+        private async void OnControlCenterAirplaneModeClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            try { await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.AirplaneModeSettings, CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Control Center airplane mode click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
+        }
+
+        private async void OnControlCenterHotspotClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            try { await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.HotspotSettings, CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Control Center hotspot click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
+        }
+
+        private async void OnControlCenterDoNotDisturbClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            try { await ControlCenterState.OpenSettingsAsync(ControlCenterTarget.FocusSettings, CancellationToken.None); }
+            catch (Exception failure) { Debug.WriteLine($"Control Center Do Not Disturb click failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
+        }
+
+        private async void OnControlCenterCastClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed || IslandState.Mode != IslandMode.ControlCenter) return;
+            try
+            {
+                bool accepted = await ControlCenterState.OpenCastAsync(CancellationToken.None);
+                if (_closing || _isClosed) return;
+                if (accepted)
+                {
+                    _yieldingToShell = true;
+                    try { IslandState.Collapse(); }
+                    finally { _yieldingToShell = false; }
+                }
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Control Center Cast click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
+        }
+
+        private async void OnControlCenterProjectClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed || IslandState.Mode != IslandMode.ControlCenter) return;
+            try
+            {
+                bool accepted = await ControlCenterState.OpenProjectAsync(CancellationToken.None);
+                if (_closing || _isClosed) return;
+                if (accepted)
+                {
+                    _yieldingToShell = true;
+                    try { IslandState.Collapse(); }
+                    finally { _yieldingToShell = false; }
+                }
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Control Center Project click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
+        }
+
         private void OnBrightnessSliderValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
         {
             if (!_isClosed && !_closing) ControlCenterState.SetBrightness(e.NewValue);
@@ -2261,6 +2329,24 @@ namespace IslandTaskbar.Presentation.Windows
             }
 
             UpdateVisualTimer();
+        }
+
+        private async void OnMusicSourceClick(object sender, RoutedEventArgs e)
+        {
+            if (_closing || _isClosed) return;
+            try
+            {
+                var running = TaskbarState.Windows.Select(item => item.Window).ToArray();
+                var match = TaskbarViewModel.FindPlayingSourceWindow(running, MusicState.TrackTitle, MusicState.SourceAppId);
+                if (match is null) return;
+                bool switched = await TaskbarState.ActivateWindowByIdAsync(match.Id, CancellationToken.None);
+                if (switched && !_closing && !_isClosed && IslandState.Mode == IslandMode.Music)
+                    IslandState.Collapse();
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Music source click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
         }
 
         private async void OnPlayPauseClick(object sender, RoutedEventArgs e)

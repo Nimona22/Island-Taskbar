@@ -15,5 +15,7 @@ namespace IslandTaskbar.Adapters.Interfaces
         Task<BrightnessState> SetBrightnessAsync(int percent, CancellationToken cancellationToken);
         Task<bool> OpenSettingsAsync(ControlCenterTarget target, CancellationToken cancellationToken);
         Task<ShellExperienceResult> OpenQuickSettingsAsync(CancellationToken cancellationToken);
+        Task<ShellExperienceResult> OpenCastAsync(CancellationToken cancellationToken);
+        Task<ShellExperienceResult> OpenProjectAsync(CancellationToken cancellationToken);
     }
 }

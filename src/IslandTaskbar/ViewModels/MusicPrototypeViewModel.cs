@@ -45,6 +45,7 @@ namespace IslandTaskbar.ViewModels
         public bool HasSession => _snapshot.Session is not null;
         public bool IsSessionTransitioning => _snapshot.IsDismissalPending;
         public string? SessionId => _snapshot.Session?.Id;
+        public string? SourceAppId => _snapshot.Session?.SourceAppId;
         public bool CanTogglePlayback => !_busy && _snapshot.Session?.Supports(MediaCommand.TogglePlayback) == true;
         public bool CanPrevious => !_busy && _snapshot.Session?.CanPrevious == true;
         public bool CanNext => !_busy && _snapshot.Session?.CanNext == true;
@@ -159,7 +160,7 @@ namespace IslandTaskbar.ViewModels
         private void NotifyState()
         {
             foreach (string property in new[] { nameof(IsPlaying), nameof(HasSession), nameof(IsSessionTransitioning), nameof(SessionId),
-                nameof(CanTogglePlayback), nameof(CanPrevious), nameof(CanNext), nameof(TrackTitle), nameof(TrackArtist),
+                nameof(SourceAppId), nameof(CanTogglePlayback), nameof(CanPrevious), nameof(CanNext), nameof(TrackTitle), nameof(TrackArtist),
                 nameof(HasArtist), nameof(ThumbnailBytes), nameof(ThumbnailKey), nameof(IsVisualizerEnabled),
                 nameof(IsVisualizerCapturing), nameof(StatusText),
                 nameof(PlayPauseName), nameof(PlayPauseGlyph) })
