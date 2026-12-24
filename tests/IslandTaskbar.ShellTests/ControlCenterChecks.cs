@@ -199,6 +199,12 @@ internal static class ControlCenterChecks
             var byExeId = TaskbarViewModel.FindPlayingSourceWindow(musicWindows, "No active media", "chrome.exe");
             check(byExeId is not null && byExeId.Id == musicWindows[0].Id,
                 "FindPlayingSourceWindow ignores placeholder titles and matches exe SourceAppId");
+            var byChromeHash = TaskbarViewModel.FindPlayingSourceWindow(musicWindows, "Unlisted Video", "308046B0AF4A39CB");
+            check(byChromeHash is not null && byChromeHash.Id == musicWindows[0].Id,
+                "FindPlayingSourceWindow maps Chrome hashed AUMID (308046B0AF4A39CB) to chrome window");
+            var byEdgeAumid = TaskbarViewModel.FindPlayingSourceWindow(musicWindows, "Unlisted Video", "MSEdge");
+            check(byEdgeAumid is not null && byEdgeAumid.Id == musicWindows[1].Id,
+                "FindPlayingSourceWindow maps MSEdge AUMID to msedge window");
 
             // AccessDenied / COMException resilience
             activeAdapter.NextRadioAccessStatus = RadioCapabilityStatus.AccessDenied;

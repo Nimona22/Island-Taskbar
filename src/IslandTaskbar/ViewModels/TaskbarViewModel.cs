@@ -319,12 +319,14 @@ namespace IslandTaskbar.ViewModels
         {
             if (string.IsNullOrWhiteSpace(sourceAppId)) return null;
             string value = sourceAppId.Trim();
+            if (value.Contains("308046B0AF4A39CB", StringComparison.OrdinalIgnoreCase)) return "chrome";
+
             int bangIndex = value.IndexOf('!');
             if (bangIndex >= 0)
             {
                 string entry = value[(bangIndex + 1)..].Trim();
                 if (!string.IsNullOrEmpty(entry) && !string.Equals(entry, "App", StringComparison.OrdinalIgnoreCase))
-                    return entry;
+                    return MapKnownSourceStem(entry);
                 value = value[..bangIndex];
                 int underscoreIndex = value.LastIndexOf('_');
                 if (underscoreIndex > 0) value = value[..underscoreIndex];
@@ -336,7 +338,22 @@ namespace IslandTaskbar.ViewModels
             else if (value.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 value = value[..^4];
 
-            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            string trimmed = value.Trim();
+            return string.IsNullOrWhiteSpace(trimmed) ? null : MapKnownSourceStem(trimmed);
+        }
+
+        private static string MapKnownSourceStem(string stem)
+        {
+            if (stem.Contains("308046B0AF4A39CB", StringComparison.OrdinalIgnoreCase)
+                || stem.Contains("Chrome", StringComparison.OrdinalIgnoreCase)) return "chrome";
+            if (stem.Contains("MSEdge", StringComparison.OrdinalIgnoreCase)) return "msedge";
+            if (stem.Contains("Brave", StringComparison.OrdinalIgnoreCase)) return "brave";
+            if (stem.Contains("Opera", StringComparison.OrdinalIgnoreCase)) return "opera";
+            if (stem.Contains("Vivaldi", StringComparison.OrdinalIgnoreCase)) return "vivaldi";
+            if (stem.Contains("Firefox", StringComparison.OrdinalIgnoreCase)) return "firefox";
+            if (stem.Contains("Spotify", StringComparison.OrdinalIgnoreCase)) return "spotify";
+            if (stem.Contains("VLC", StringComparison.OrdinalIgnoreCase)) return "vlc";
+            return stem;
         }
 
         private async Task<bool> ActivateWindowAsync(RunningWindow window, CancellationToken cancellationToken)

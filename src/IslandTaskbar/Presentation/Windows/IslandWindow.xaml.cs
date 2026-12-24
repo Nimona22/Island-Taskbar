@@ -2336,9 +2336,15 @@ namespace IslandTaskbar.Presentation.Windows
             if (_closing || _isClosed) return;
             try
             {
+                if (TaskbarState.Windows.Count == 0)
+                    await TaskbarState.InitializeAsync(CancellationToken.None);
                 var running = TaskbarState.Windows.Select(item => item.Window).ToArray();
                 var match = TaskbarViewModel.FindPlayingSourceWindow(running, MusicState.TrackTitle, MusicState.SourceAppId);
-                if (match is null) return;
+                if (match is null)
+                {
+                    Debug.WriteLine($"Music source jump: no window matched (title='{MusicState.TrackTitle}', appId='{MusicState.SourceAppId}', windows={running.Length}).");
+                    return;
+                }
                 bool switched = await TaskbarState.ActivateWindowByIdAsync(match.Id, CancellationToken.None);
                 if (switched && !_closing && !_isClosed && IslandState.Mode == IslandMode.Music)
                     IslandState.Collapse();
