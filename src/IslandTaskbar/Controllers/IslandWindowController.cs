@@ -80,6 +80,16 @@ namespace IslandTaskbar.Controllers
             return (display.X + (display.Width - width) / 2, display.Y, width, height);
         }
 
+        public void EnsureTopmost()
+        {
+            if (_isDisposed || !_isInitialized)
+            {
+                return;
+            }
+
+            _windowAdapter.EnsureTopmost();
+        }
+
         public void Dispose()
         {
             if (_isDisposed)

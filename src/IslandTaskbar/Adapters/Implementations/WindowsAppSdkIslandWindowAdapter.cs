@@ -143,6 +143,18 @@ namespace IslandTaskbar.Adapters.Implementations
             AppWindow.Show(false);
         }
 
+        public void EnsureTopmost()
+        {
+            if (_windowHandle == 0)
+            {
+                return;
+            }
+
+            PInvoke.SetWindowPos((HWND)_windowHandle, (HWND)(-1), 0, 0, 0, 0,
+                SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE
+                | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOSENDCHANGING);
+        }
+
         internal void SetOwnershipVisibility(bool owned)
         {
             if (owned) AppWindow.Show(false);

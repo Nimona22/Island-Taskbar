@@ -192,6 +192,8 @@ static class MultiMonitorChecks
 
         public void SetSurfacePolygon(int[] coordinates) { }
 
+        public void EnsureTopmost() { }
+
         public void Dispose() { }
     }
 

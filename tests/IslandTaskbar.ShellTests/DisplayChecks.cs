@@ -154,6 +154,7 @@ static class DisplayChecks
         public void ShowWithoutActivation() { }
         public void SetSurfaceRegion(int l, int t, int w, int h, int r, int u) { Region = (l,t,w,h); Regions++; }
         public void SetSurfacePolygon(int[] coordinates) { }
+        public void EnsureTopmost() { }
         public void Dispose() { }
     }
     private sealed class Source : IDisplayChangeSource

@@ -18,5 +18,10 @@ namespace IslandTaskbar.Controllers
         /// Updates the prototype window's visible and input region from the measured surface layout.
         /// </summary>
         void UpdateSurfaceRegion(IslandSurfaceLayoutEventArgs layout);
+
+        /// <summary>
+        /// Reasserts topmost Z-order without activating or moving the island window.
+        /// </summary>
+        void EnsureTopmost();
     }
 }

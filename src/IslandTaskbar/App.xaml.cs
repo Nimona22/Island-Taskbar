@@ -32,6 +32,7 @@ namespace IslandTaskbar
         private bool _shuttingDown;
         private IWindowSystem? _taskbarWindowEvents;
         private int _validatingTaskbar;
+        private long _lastTopmostTick;
         private WindowsAppSdkIslandWindowAdapter? _nativeIslandWindow;
         private DispatcherQueueTimer? _taskbarWatch;
         private readonly CancellationTokenSource _taskbarLifetime = new();
@@ -118,11 +119,8 @@ namespace IslandTaskbar
             var dispatcher = DispatcherQueue.GetForCurrentThread();
             var nativeWindows = new Win32WindowSystem();
             var windows = new WindowManagerService(nativeWindows);
-            if (_taskbarLifecycle is not null)
-            {
-                _taskbarWindowEvents = nativeWindows;
-                _taskbarWindowEvents.WindowsChanged += OnNativeWindowsChanged;
-            }
+            _taskbarWindowEvents = nativeWindows;
+            _taskbarWindowEvents.WindowsChanged += OnNativeWindowsChanged;
             var resolver = new Win32ApplicationResolver();
             var nativePinsReader = new Win32NativeTaskbarPinsReader(isSelfShortcut: resolver.IsSelfShortcut);
             var pins = new PinManagerService(new PinsFileService(), resolver, windows, nativePinsReader);
@@ -203,6 +201,7 @@ namespace IslandTaskbar
                 handle => new WindowsIslandBackdropEffects(handle));
             _mainWindow.Closed += OnMainWindowClosed;
             _mainWindow.SurfaceLayoutChanged += OnSurfaceLayoutChanged;
+            _mainWindow.IslandState.PropertyChanged += OnIslandStateChanged;
 
             try
             {
@@ -354,9 +353,31 @@ namespace IslandTaskbar
             }
         }
 
+        private void OnIslandStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (_shuttingDown || e.PropertyName != nameof(ViewModels.IslandViewModel.Mode)) return;
+            _windowController?.EnsureTopmost();
+        }
+
+        private void ScheduleEnsureTopmost()
+        {
+            if (_shuttingDown) return;
+            long now = Environment.TickCount64;
+            long prev = Interlocked.Read(ref _lastTopmostTick);
+            if (now - prev < 100 || Interlocked.CompareExchange(ref _lastTopmostTick, now, prev) != prev) return;
+            var window = _mainWindow;
+            if (window is null) return;
+            window.DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!_shuttingDown) _windowController?.EnsureTopmost();
+            });
+        }
+
         private async void OnNativeWindowsChanged(object? sender, EventArgs e)
         {
-            if (_shuttingDown || Interlocked.Exchange(ref _validatingTaskbar, 1) != 0) return;
+            if (_shuttingDown) return;
+            ScheduleEnsureTopmost();
+            if (_taskbarLifecycle is null || Interlocked.Exchange(ref _validatingTaskbar, 1) != 0) return;
             try
             {
                 var lifecycle = _taskbarLifecycle;
@@ -386,6 +407,7 @@ namespace IslandTaskbar
             {
                 _mainWindow.Closed -= OnMainWindowClosed;
                 _mainWindow.SurfaceLayoutChanged -= OnSurfaceLayoutChanged;
+                _mainWindow.IslandState.PropertyChanged -= OnIslandStateChanged;
                 _windowController?.Dispose();
                 _windowController = null;
                 _nativeIslandWindow = null;

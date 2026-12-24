@@ -29,5 +29,8 @@ namespace IslandTaskbar.Adapters.Interfaces
         void SetSurfaceRegion(int left, int top, int width, int height, int lowerCornerRadius, int upperCornerRadius);
         /// <summary>Sets a sampled outline in client-relative physical-pixel coordinate pairs.</summary>
         void SetSurfacePolygon(int[] coordinates);
+
+        /// <summary>Reasserts HWND_TOPMOST without activating or moving the window.</summary>
+        void EnsureTopmost();
     }
 }

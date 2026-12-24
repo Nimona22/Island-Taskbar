@@ -166,6 +166,7 @@ internal static class CustomizationChecks
         public void MoveAndResize(int x, int y, int width, int height) => Moves.Add((x, y, width, height));
         public void SetSurfaceRegion(int left, int top, int width, int height, int lowerCornerRadius, int upperCornerRadius = 0) => RegionsSet++;
         public void SetSurfacePolygon(int[] coordinates) => RegionsSet++;
+        public void EnsureTopmost() { }
         public void Dispose() { }
     }
 }
