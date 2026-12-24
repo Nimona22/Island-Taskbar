@@ -2,11 +2,11 @@ name: Secret scan
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
     branches: [main]
   schedule:
-    - cron: '41 5 * * 1'
+    - cron: '41 5 */3 * *'
   workflow_dispatch:
 
 permissions:

@@ -3,7 +3,7 @@ name: OpenSSF Scorecard
 on:
   branch_protection_rule:
   schedule:
-    - cron: '37 4 * * 1'
+    - cron: '37 4 */3 * *'
   push:
     branches: [main]
   workflow_dispatch:
