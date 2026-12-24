@@ -398,9 +398,16 @@
                                     </Grid>
                                     <TextBlock Text="{x:Bind Title, Mode=OneWay}" MaxLines="1" TextTrimming="CharacterEllipsis"
                                                Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Primary}" TextAlignment="Center" />
+                                    <Border Width="{x:Bind IndicatorWidth, Mode=OneWay}" Height="3"
+                                            Visibility="{x:Bind IndicatorVisibility, Mode=OneWay}"
+                                            Background="{x:Bind IndicatorBrush, Mode=OneWay}"
+                                            CornerRadius="{StaticResource Radius.Control}" HorizontalAlignment="Center" />
                                 </StackPanel>
                                 <Button.ContextFlyout>
                                     <MenuFlyout Opening="OnContextFlyoutOpening" Closed="OnContextFlyoutClosed">
+                                        <MenuFlyoutItem Text="Switch to" Tag="{x:Bind}" Visibility="{x:Bind RunningVisibility, Mode=OneWay}" Click="OnPinnedSwitchToClick" />
+                                        <MenuFlyoutItem Text="Close window" Tag="{x:Bind}" Visibility="{x:Bind RunningVisibility, Mode=OneWay}" Click="OnPinnedCloseWindowClick" />
+                                        <MenuFlyoutSeparator Visibility="{x:Bind RunningVisibility, Mode=OneWay}" />
                                         <MenuFlyoutItem Text="Retry availability" Tag="{x:Bind}" Click="OnRetryAvailabilityClick" />
                                         <MenuFlyoutItem Text="Move earlier" Tag="{x:Bind}" Click="OnMoveEarlierClick" />
                                         <MenuFlyoutItem Text="Move later" Tag="{x:Bind}" Click="OnMoveLaterClick" />
@@ -461,7 +468,13 @@
                                 </StackPanel>
                                 <Button.ContextFlyout>
                                     <MenuFlyout Opening="OnWindowFlyoutOpening" Closed="OnContextFlyoutClosed">
-                                        <MenuFlyoutItem Text="Pin application" Tag="{x:Bind}" IsEnabled="False" Click="OnPinWindowClick" />
+                                        <MenuFlyoutItem Text="Switch to" Tag="{x:Bind}" Click="OnSwitchToWindowClick" />
+                                        <MenuFlyoutItem Text="Minimize" Tag="{x:Bind}" Click="OnMinimizeWindowClick" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Name="PinWindowMenuItem" Text="Pin application" Tag="{x:Bind}" IsEnabled="False" Click="OnPinWindowClick" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="Close window" Tag="{x:Bind}" Click="OnCloseWindowClick" />
+                                        <MenuFlyoutItem Text="End task" Tag="{x:Bind}" Click="OnEndTaskWindowClick" />
                                     </MenuFlyout>
                                 </Button.ContextFlyout>
                             </Button>

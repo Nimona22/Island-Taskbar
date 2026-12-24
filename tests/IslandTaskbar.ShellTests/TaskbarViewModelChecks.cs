@@ -53,16 +53,22 @@ namespace IslandTaskbar.ViewModels
     {
         private PinnedApp _pin;
         private PinnedAppRuntimeState? _runtime;
-        internal PinnedAppItemViewModel(PinnedApp pin, PinnedAppRuntimeState? runtime)
+        private RunningWindow? _runningWindow;
+        internal PinnedAppItemViewModel(PinnedApp pin, PinnedAppRuntimeState? runtime, RunningWindow? runningWindow = null)
         {
             _pin = pin;
             _runtime = runtime;
+            _runningWindow = runningWindow;
         }
         internal PinId Id => _pin.Id;
-        internal void Update(PinnedApp pin, PinnedAppRuntimeState? runtime)
+        internal RunningWindowId? PrimaryRunningWindowId => _runningWindow?.Id;
+        public bool IsRunning => _runningWindow is not null || _runtime?.Presence == ApplicationPresence.Running;
+        public bool IsActiveWindow => _runningWindow?.IsActive == true;
+        internal void Update(PinnedApp pin, PinnedAppRuntimeState? runtime, RunningWindow? runningWindow = null)
         {
             _pin = pin;
             _runtime = runtime;
+            _runningWindow = runningWindow;
         }
     }
 }
@@ -97,6 +103,104 @@ internal static partial class TaskbarViewModelChecks
         await CheckRepeatedInitializationSharesTaskAsync(check);
         await CheckInitializationWinsPublicationDisposalRaceAsync(check);
         await CheckStatusClearAndAutoClearAsync(check);
+        await CheckUnifiedPinnedRunningAndWindowActionsAsync(check);
+    }
+
+    private static async Task CheckUnifiedPinnedRunningAndWindowActionsAsync(Action<bool, string> check)
+    {
+        var order = new List<string>();
+        var dispatcher = new DispatcherQueue();
+        var pinnedExe = @"C:\Apps\Alpha.exe";
+        var unpinnedExe = @"C:\Apps\Beta.exe";
+        var packagedAumid = "Contoso.Notes_8wekyb3d8bbwe!App";
+
+        var w1 = new RunningWindow(new RunningWindowId(1, 100, 10, 1), "Alpha - Main", "Alpha", pinnedExe, false, false, null);
+        var w2 = new RunningWindow(new RunningWindowId(2, 100, 10, 2), "Alpha - Active", "Alpha", pinnedExe.ToLowerInvariant(), false, true, null);
+        var w3 = new RunningWindow(new RunningWindowId(3, 200, 20, 3), "Notes", "ApplicationFrameHost", @"C:\Windows\System32\ApplicationFrameHost.exe", false, false, null);
+        var w4 = new RunningWindow(new RunningWindowId(4, 300, 30, 4), "Beta", "Beta", unpinnedExe, false, false, null);
+
+        var pinAlphaId = new PinId(Guid.NewGuid());
+        var pinNotesId = new PinId(Guid.NewGuid());
+        var pinArgShortcutId = new PinId(Guid.NewGuid());
+        var pinOfflineId = new PinId(Guid.NewGuid());
+
+        var pinAlpha = new PinnedApp(pinAlphaId, "Alpha", new LaunchReference(LaunchReferenceKind.Executable, pinnedExe), null, 0);
+        var pinNotes = new PinnedApp(pinNotesId, "Notes", new LaunchReference(LaunchReferenceKind.PackagedApplication, packagedAumid), null, 1);
+        var pinArgShortcut = new PinnedApp(pinArgShortcutId, "Alpha Arg", new LaunchReference(LaunchReferenceKind.Shortcut, @"C:\Apps\AlphaArg.lnk"), null, 2);
+        var pinOffline = new PinnedApp(pinOfflineId, "Offline", new LaunchReference(LaunchReferenceKind.Executable, @"C:\Apps\Offline.exe"), null, 3);
+
+        var runtimeStates = ImmutableDictionary<PinId, PinnedAppRuntimeState>.Empty
+            .Add(pinAlphaId, new PinnedAppRuntimeState(new ApplicationResolutionResult(ApplicationResolutionStatus.Available,
+                new ApplicationDetails(pinAlpha.LaunchReference, "Alpha", new ApplicationIdentity(ApplicationIdentityKind.ExecutablePath, pinnedExe), null)),
+                ApplicationPresence.Unknown))
+            .Add(pinNotesId, new PinnedAppRuntimeState(new ApplicationResolutionResult(ApplicationResolutionStatus.Available,
+                new ApplicationDetails(pinNotes.LaunchReference, "Notes", new ApplicationIdentity(ApplicationIdentityKind.AppUserModelId, packagedAumid), null)),
+                ApplicationPresence.Unknown))
+            .Add(pinArgShortcutId, new PinnedAppRuntimeState(new ApplicationResolutionResult(ApplicationResolutionStatus.Available,
+                new ApplicationDetails(pinArgShortcut.LaunchReference, "Alpha Arg", null, null)),
+                ApplicationPresence.Unknown))
+            .Add(pinOfflineId, new PinnedAppRuntimeState(new ApplicationResolutionResult(ApplicationResolutionStatus.Available,
+                new ApplicationDetails(pinOffline.LaunchReference, "Offline", new ApplicationIdentity(ApplicationIdentityKind.ExecutablePath, @"C:\Apps\Offline.exe"), null)),
+                ApplicationPresence.Unknown));
+
+        var windowIdentities = ImmutableDictionary<RunningWindowId, ApplicationIdentity>.Empty
+            .Add(w3.Id, new ApplicationIdentity(ApplicationIdentityKind.AppUserModelId, packagedAumid));
+
+        var windowSystem = new FakeWindowSystem(order)
+        {
+            EnumerateHandler = _ => Task.FromResult<IReadOnlyList<RunningWindow>>(new[] { w1, w2, w3, w4 })
+        };
+        var pins = new FakePinManagerService(order)
+        {
+            Snapshot = new PinManagerSnapshot(
+                true,
+                ImmutableArray.Create(pinAlpha, pinNotes, pinArgShortcut, pinOffline),
+                runtimeStates,
+                PinsWriteAccess.Writable,
+                "rev-1",
+                null,
+                windowIdentities)
+        };
+        var applications = new FakeApplicationLauncherService(order);
+        await using var vm = new TaskbarViewModel(new WindowManagerService(windowSystem), pins, applications, dispatcher);
+
+        await vm.InitializeAsync(CancellationToken.None);
+        dispatcher.Drain();
+
+        var alphaVm = vm.Pins.Single(p => p.Id == pinAlphaId);
+        var notesVm = vm.Pins.Single(p => p.Id == pinNotesId);
+        var argVm = vm.Pins.Single(p => p.Id == pinArgShortcutId);
+        var offlineVm = vm.Pins.Single(p => p.Id == pinOfflineId);
+
+        check(alphaVm.IsRunning && alphaVm.IsActiveWindow && alphaVm.PrimaryRunningWindowId == w2.Id,
+            "pinned EXE matches running windows case-insensitively and picks the active window as primary");
+        check(notesVm.IsRunning && !notesVm.IsActiveWindow && notesVm.PrimaryRunningWindowId == w3.Id,
+            "pinned packaged app matches its running window via PinManagerSnapshot.WindowIdentities");
+        check(!argVm.IsRunning && argVm.PrimaryRunningWindowId is null,
+            "argument shortcut with null Identity does not falsely match running windows");
+        check(!offlineVm.IsRunning && offlineVm.PrimaryRunningWindowId is null,
+            "offline pinned app remains not running");
+        check(vm.Windows.Count == 1 && vm.Windows[0].Id == w4.Id,
+            "Open windows deduplicates all windows belonging to running pinned apps (multi-window and packaged)");
+
+        bool switchedRunning = await vm.LaunchAsync(alphaVm);
+        check(switchedRunning && windowSystem.Activated.SequenceEqual(new[] { w2.Id }) && applications.Opened.Count == 0,
+            "clicking a running pinned app activates its primary running window instead of launching a second instance");
+
+        bool switchedOffline = await vm.LaunchAsync(offlineVm);
+        check(!switchedOffline && applications.Opened.SequenceEqual(new[] { pinOfflineId }),
+            "clicking an offline pinned app launches normally");
+
+        check(await vm.MinimizeWindowAsync(w4.Id, CancellationToken.None) && windowSystem.Minimized.SequenceEqual(new[] { w4.Id }),
+            "TaskbarViewModel.MinimizeWindowAsync delegates to IWindowSystem");
+        check(await vm.CloseWindowAsync(w4.Id, CancellationToken.None) && windowSystem.Closed.SequenceEqual(new[] { w4.Id }),
+            "TaskbarViewModel.CloseWindowAsync delegates to IWindowSystem");
+        check(await vm.EndTaskAsync(w4.Id, CancellationToken.None) && windowSystem.Ended.SequenceEqual(new[] { w4.Id }),
+            "TaskbarViewModel.EndTaskAsync delegates to IWindowSystem");
+
+        windowSystem.ActionResult = false;
+        check(!await vm.CloseWindowAsync(w4.Id, CancellationToken.None) && vm.StatusText == "That window could not be closed.",
+            "failed window close surfaces honest command status");
     }
 
     private static async Task CheckStatusClearAndAutoClearAsync(Action<bool, string> check)
@@ -1128,8 +1232,35 @@ internal static partial class TaskbarViewModelChecks
                 ? EnumerateHandler(cancellationToken)
                 : Task.FromResult<IReadOnlyList<RunningWindow>>(Array.Empty<RunningWindow>());
 
-        public Task<WindowActivationResult> ActivateAsync(RunningWindow window, CancellationToken cancellationToken) =>
-            Task.FromResult(WindowActivationResult.Success);
+        internal List<RunningWindowId> Activated { get; } = new();
+        internal List<RunningWindowId> Minimized { get; } = new();
+        internal List<RunningWindowId> Closed { get; } = new();
+        internal List<RunningWindowId> Ended { get; } = new();
+        internal bool ActionResult { get; set; } = true;
+
+        public Task<WindowActivationResult> ActivateAsync(RunningWindow window, CancellationToken cancellationToken)
+        {
+            Activated.Add(window.Id);
+            return Task.FromResult(WindowActivationResult.Success);
+        }
+
+        public Task<bool> MinimizeWindowAsync(RunningWindowId id, CancellationToken cancellationToken)
+        {
+            Minimized.Add(id);
+            return Task.FromResult(ActionResult);
+        }
+
+        public Task<bool> CloseWindowAsync(RunningWindowId id, CancellationToken cancellationToken)
+        {
+            Closed.Add(id);
+            return Task.FromResult(ActionResult);
+        }
+
+        public Task<bool> EndTaskAsync(RunningWindowId id, CancellationToken cancellationToken)
+        {
+            Ended.Add(id);
+            return Task.FromResult(ActionResult);
+        }
 
         internal void RaiseChanged() => WindowsChanged?.Invoke(this, EventArgs.Empty);
 
@@ -1209,8 +1340,13 @@ internal static partial class TaskbarViewModelChecks
         internal TaskCompletionSource? DisposeStarted { get; set; }
         internal TaskCompletionSource? ReleaseDispose { get; set; }
 
-        public Task<ApplicationLaunchResult> OpenAsync(PinId pinId, CancellationToken cancellationToken) =>
-            Task.FromResult(new ApplicationLaunchResult(ApplicationLaunchStatus.Accepted));
+        internal List<PinId> Opened { get; } = new();
+
+        public Task<ApplicationLaunchResult> OpenAsync(PinId pinId, CancellationToken cancellationToken)
+        {
+            Opened.Add(pinId);
+            return Task.FromResult(new ApplicationLaunchResult(ApplicationLaunchStatus.Accepted));
+        }
 
         public Task<ApplicationLaunchResult> LaunchReferenceAsync(LaunchReference source, CancellationToken cancellationToken) =>
             Task.FromResult(new ApplicationLaunchResult(ApplicationLaunchStatus.Accepted));

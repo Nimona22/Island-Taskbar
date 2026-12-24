@@ -332,9 +332,10 @@ namespace IslandTaskbar.Services
             }
             token.ThrowIfCancellationRequested();
             var live = _windows.Current.Select(window => window.Id).ToHashSet();
-            var positive = _windows.UnavailableReason is null
-                ? identities.Where(item => live.Contains(item.Key)).Select(item => item.Value).ToHashSet()
-                : new HashSet<ApplicationIdentity>();
+            var liveIdentities = _windows.UnavailableReason is null
+                ? identities.Where(item => live.Contains(item.Key)).ToImmutableDictionary()
+                : ImmutableDictionary<RunningWindowId, ApplicationIdentity>.Empty;
+            var positive = liveIdentities.Values.ToHashSet();
             var states = previous.RuntimeStates.ToBuilder();
             bool changed = false;
             foreach (var pair in previous.RuntimeStates)
@@ -346,7 +347,21 @@ namespace IslandTaskbar.Services
                 states[pair.Key] = pair.Value with { Presence = presence };
                 changed = true;
             }
-            if (changed) Publish(previous with { RuntimeStates = states.ToImmutable() });
+            bool identitiesChanged = !IdentityMapsEqual(previous.WindowIdentities, liveIdentities);
+            if (changed || identitiesChanged)
+                Publish(previous with { RuntimeStates = states.ToImmutable(), WindowIdentities = liveIdentities });
+        }
+
+        private static bool IdentityMapsEqual(
+            ImmutableDictionary<RunningWindowId, ApplicationIdentity>? left,
+            ImmutableDictionary<RunningWindowId, ApplicationIdentity> right)
+        {
+            if (left is null) return right.Count == 0;
+            if (left.Count != right.Count) return false;
+            foreach (var pair in left)
+                if (!right.TryGetValue(pair.Key, out var value) || value != pair.Value)
+                    return false;
+            return true;
         }
 
         private void OnWindowsChanged(object? sender, EventArgs e) => RequestPresenceRefresh();

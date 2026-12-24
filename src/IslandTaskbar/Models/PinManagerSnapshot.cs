@@ -8,6 +8,7 @@ namespace IslandTaskbar.Models
     /// </summary>
     internal sealed record PinManagerSnapshot(bool IsInitialized, ImmutableArray<PinnedApp> Pins,
         ImmutableDictionary<PinId, PinnedAppRuntimeState> RuntimeStates, PinsWriteAccess WriteAccess,
-        string? Revision, string? Message = null);
+        string? Revision, string? Message = null,
+        ImmutableDictionary<RunningWindowId, ApplicationIdentity>? WindowIdentities = null);
 }
 

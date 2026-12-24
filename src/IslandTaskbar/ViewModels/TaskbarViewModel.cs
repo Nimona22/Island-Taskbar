@@ -50,7 +50,7 @@ namespace IslandTaskbar.ViewModels
         public ObservableCollection<RunningWindowItemViewModel> Windows { get; } = new();
         public ObservableCollection<PinnedAppItemViewModel> Pins { get; } = new();
         public string StatusText => _busy ? "Working…" : _launches > 0 ? "Opening application…" : _commandStatus ?? _pins.Current.Message ?? _windows.UnavailableReason ??
-            (Windows.Count == 0 ? "No open windows" : "");
+            (Windows.Count == 0 && !Pins.Any(pin => pin.IsRunning) ? "No open windows" : "");
         public Visibility StatusVisibility => string.IsNullOrEmpty(StatusText) ? Visibility.Collapsed : Visibility.Visible;
         public bool PickerActive => _pickerActive;
 
@@ -139,7 +139,7 @@ namespace IslandTaskbar.ViewModels
                 }
                 bool disposed;
                 lock (_disposalGate) disposed = _disposed;
-                if (!disposed) { ReconcileWindows(); ReconcilePins(); }
+                if (!disposed) { ReconcileAll(); }
                 completion.TrySetResult();
             }
             catch (Exception failure)
@@ -209,23 +209,47 @@ namespace IslandTaskbar.ViewModels
 
         private void OnWindowsChanged(object? sender, EventArgs e) => _dispatcher.TryEnqueue(() =>
         {
-            if (!_disposed) ReconcileWindows();
+            if (!_disposed) ReconcileAll();
         });
 
         private void OnPinsChanged(object? sender, EventArgs e) => _dispatcher.TryEnqueue(() =>
         {
-            if (!_disposed) ReconcilePins();
+            if (!_disposed) ReconcileAll();
         });
 
-        private void ReconcileWindows()
+        private void ReconcileAll()
         {
-            var latest = _windows.Current;
-            var live = latest.Select(window => window.Id).ToHashSet();
+            var latestWindows = _windows.Current;
+            var snapshot = _pins.Current;
+            var windowIdentities = snapshot.WindowIdentities;
+            var claimedWindowIds = new HashSet<RunningWindowId>();
+
+            var pinIds = snapshot.Pins.Select(pin => pin.Id).ToHashSet();
+            for (int index = Pins.Count - 1; index >= 0; index--)
+                if (!pinIds.Contains(Pins[index].Id)) Pins.RemoveAt(index);
+
+            for (int index = 0; index < snapshot.Pins.Length; index++)
+            {
+                var pin = snapshot.Pins[index];
+                snapshot.RuntimeStates.TryGetValue(pin.Id, out var runtime);
+                RunningWindow? primary = MatchRunningWindows(runtime, latestWindows, windowIdentities, claimedWindowIds);
+                var existing = Pins.FirstOrDefault(item => item.Id == pin.Id);
+                if (existing is null) Pins.Insert(index, new PinnedAppItemViewModel(pin, runtime, primary));
+                else
+                {
+                    int previous = Pins.IndexOf(existing);
+                    if (previous != index) Pins.Move(previous, index);
+                    existing.Update(pin, runtime, primary);
+                }
+            }
+
+            var unpinnedWindows = latestWindows.Where(window => !claimedWindowIds.Contains(window.Id)).ToList();
+            var live = unpinnedWindows.Select(window => window.Id).ToHashSet();
             for (int index = Windows.Count - 1; index >= 0; index--)
                 if (!live.Contains(Windows[index].Id)) Windows.RemoveAt(index);
-            for (int index = 0; index < latest.Count; index++)
+            for (int index = 0; index < unpinnedWindows.Count; index++)
             {
-                var window = latest[index];
+                var window = unpinnedWindows[index];
                 var existing = Windows.FirstOrDefault(item => item.Id == window.Id);
                 if (existing is null) Windows.Insert(index, new RunningWindowItemViewModel(window));
                 else
@@ -238,36 +262,56 @@ namespace IslandTaskbar.ViewModels
             NotifyState();
         }
 
-        private void ReconcilePins()
+        private static RunningWindow? MatchRunningWindows(
+            PinnedAppRuntimeState? runtime,
+            IReadOnlyList<RunningWindow> liveWindows,
+            System.Collections.Immutable.ImmutableDictionary<RunningWindowId, ApplicationIdentity>? windowIdentities,
+            HashSet<RunningWindowId> claimedWindowIds)
         {
-            var snapshot = _pins.Current;
-            var ids = snapshot.Pins.Select(pin => pin.Id).ToHashSet();
-            for (int index = Pins.Count - 1; index >= 0; index--)
-                if (!ids.Contains(Pins[index].Id)) Pins.RemoveAt(index);
-            for (int index = 0; index < snapshot.Pins.Length; index++)
+            if (runtime?.Resolution?.Application?.Identity is not { } identity) return null;
+
+            RunningWindow? primary = null;
+            foreach (var window in liveWindows)
             {
-                var pin = snapshot.Pins[index];
-                snapshot.RuntimeStates.TryGetValue(pin.Id, out var runtime);
-                var existing = Pins.FirstOrDefault(item => item.Id == pin.Id);
-                if (existing is null) Pins.Insert(index, new PinnedAppItemViewModel(pin, runtime));
-                else
+                bool matches = false;
+                if (windowIdentities is not null && windowIdentities.TryGetValue(window.Id, out var windowIdentity))
                 {
-                    int previous = Pins.IndexOf(existing);
-                    if (previous != index) Pins.Move(previous, index);
-                    existing.Update(pin, runtime);
+                    matches = windowIdentity == identity;
+                }
+                else if (identity.Kind == ApplicationIdentityKind.ExecutablePath && !string.IsNullOrWhiteSpace(window.ExecutablePath))
+                {
+                    matches = string.Equals(window.ExecutablePath, identity.Value, StringComparison.OrdinalIgnoreCase);
+                }
+
+                if (!matches) continue;
+                claimedWindowIds.Add(window.Id);
+                if (primary is null
+                    || (window.IsActive && !primary.IsActive)
+                    || (!primary.IsActive && primary.IsMinimized && !window.IsMinimized))
+                {
+                    primary = window;
                 }
             }
-            NotifyState();
+            return primary;
         }
 
-        public async Task<bool> ActivateAsync(RunningWindowItemViewModel entry, CancellationToken cancellationToken)
+        public Task<bool> ActivateAsync(RunningWindowItemViewModel entry, CancellationToken cancellationToken) =>
+            ActivateWindowAsync(entry.Window, cancellationToken);
+
+        public Task<bool> ActivateWindowByIdAsync(RunningWindowId id, CancellationToken cancellationToken)
+        {
+            var window = _windows.Current.FirstOrDefault(candidate => candidate.Id == id);
+            return window is null ? Task.FromResult(false) : ActivateWindowAsync(window, cancellationToken);
+        }
+
+        private async Task<bool> ActivateWindowAsync(RunningWindow window, CancellationToken cancellationToken)
         {
             if (_disposed || _busy) return false;
             BeginCommand();
             try
             {
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-                var result = await _windows.ActivateAsync(entry.Window, linked.Token);
+                var result = await _windows.ActivateAsync(window, linked.Token);
                 if (_disposed) return false;
                 _commandStatus = result switch
                 {
@@ -282,9 +326,62 @@ namespace IslandTaskbar.ViewModels
             finally { EndCommand(); }
         }
 
-        public async Task LaunchAsync(PinnedAppItemViewModel pin)
+        public async Task<bool> MinimizeWindowAsync(RunningWindowId id, CancellationToken cancellationToken)
         {
-            if (_disposed) return;
+            if (_disposed || _busy) return false;
+            BeginCommand();
+            try
+            {
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+                bool accepted = await _windows.MinimizeWindowAsync(id, linked.Token);
+                if (_disposed) return false;
+                _commandStatus = accepted ? null : "That window could not be minimized.";
+                return accepted;
+            }
+            catch (OperationCanceledException) when (_disposed || cancellationToken.IsCancellationRequested) { return false; }
+            finally { EndCommand(); }
+        }
+
+        public async Task<bool> CloseWindowAsync(RunningWindowId id, CancellationToken cancellationToken)
+        {
+            if (_disposed || _busy) return false;
+            BeginCommand();
+            try
+            {
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+                bool accepted = await _windows.CloseWindowAsync(id, linked.Token);
+                if (_disposed) return false;
+                _commandStatus = accepted ? null : "That window could not be closed.";
+                return accepted;
+            }
+            catch (OperationCanceledException) when (_disposed || cancellationToken.IsCancellationRequested) { return false; }
+            finally { EndCommand(); }
+        }
+
+        public async Task<bool> EndTaskAsync(RunningWindowId id, CancellationToken cancellationToken)
+        {
+            if (_disposed || _busy) return false;
+            BeginCommand();
+            try
+            {
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+                bool terminated = await _windows.EndTaskAsync(id, linked.Token);
+                if (_disposed) return false;
+                _commandStatus = terminated ? null : "That task could not be ended.";
+                return terminated;
+            }
+            catch (OperationCanceledException) when (_disposed || cancellationToken.IsCancellationRequested) { return false; }
+            finally { EndCommand(); }
+        }
+
+        public async Task<bool> LaunchAsync(PinnedAppItemViewModel pin)
+        {
+            if (_disposed) return false;
+            if (pin.PrimaryRunningWindowId is { } windowId
+                && _windows.Current.FirstOrDefault(window => window.Id == windowId) is { } runningWindow)
+            {
+                return await ActivateWindowAsync(runningWindow, CancellationToken.None);
+            }
             if (_launches++ == 0) _launchesDrained = new(TaskCreationOptions.RunContinuationsAsynchronously);
             NotifyState();
             try
@@ -299,8 +396,9 @@ namespace IslandTaskbar.ViewModels
                     ApplicationLaunchStatus.Unavailable or ApplicationLaunchStatus.StaleTarget => "This application is unavailable. Check its target, then retry availability.",
                     _ => "Windows could not start this application. You can retry the pinned entry."
                 };
+                return false;
             }
-            catch (OperationCanceledException) when (_disposed) { }
+            catch (OperationCanceledException) when (_disposed) { return false; }
             finally
             {
                 if (--_launches == 0) _launchesDrained?.TrySetResult();

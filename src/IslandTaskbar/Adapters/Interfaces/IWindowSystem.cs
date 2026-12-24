@@ -12,5 +12,8 @@ namespace IslandTaskbar.Adapters.Interfaces
         void Initialize();
         Task<IReadOnlyList<RunningWindow>> EnumerateAsync(CancellationToken cancellationToken);
         Task<WindowActivationResult> ActivateAsync(RunningWindow window, CancellationToken cancellationToken);
+        Task<bool> MinimizeWindowAsync(RunningWindowId id, CancellationToken cancellationToken);
+        Task<bool> CloseWindowAsync(RunningWindowId id, CancellationToken cancellationToken);
+        Task<bool> EndTaskAsync(RunningWindowId id, CancellationToken cancellationToken);
     }
 }

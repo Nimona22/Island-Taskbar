@@ -27,6 +27,12 @@ namespace IslandTaskbar.Adapters.Implementations
     /// <summary>Owns event-driven application-window discovery, native icons and user-requested activation.</summary>
     internal sealed class Win32WindowSystem : IWindowSystem
     {
+        private const uint WmClose = 0x0010;
+        private static readonly HashSet<string> CriticalProcessNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Idle", "System", "smss", "csrss", "wininit", "winlogon",
+            "services", "lsass", "svchost", "dwm", "explorer", "fontdrvhost"
+        };
         private static readonly object OwnersGate = new();
         private static readonly PROPERTYKEY AppIdKey = new()
         { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
@@ -298,14 +304,57 @@ namespace IslandTaskbar.Adapters.Implementations
                 && candidate.ThreadId == window.Id.ThreadId && WindowEligibility.IsEligible(candidate, _ownProcessId);
         }
 
-        private unsafe bool MatchesTrackedIdentity(RunningWindow window)
+        private unsafe bool MatchesTrackedIdentity(RunningWindow window) => MatchesTrackedIdentity(window.Id);
+
+        private unsafe bool MatchesTrackedIdentity(RunningWindowId id)
         {
-            if (!IsTracked(window.Id)) return false;
-            HWND hwnd = (HWND)window.Id.Handle;
+            if (!IsTracked(id)) return false;
+            HWND hwnd = (HWND)id.Handle;
             if (!PInvoke.IsWindow(hwnd)) return false;
             uint pid = 0;
             uint tid = PInvoke.GetWindowThreadProcessId(hwnd, &pid);
-            return pid == window.Id.ProcessId && tid == window.Id.ThreadId;
+            return pid == id.ProcessId && tid == id.ThreadId;
+        }
+
+        public Task<bool> MinimizeWindowAsync(RunningWindowId id, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!MatchesTrackedIdentity(id)) return Task.FromResult(false);
+            bool accepted = PInvoke.ShowWindowAsync((HWND)id.Handle, SHOW_WINDOW_CMD.SW_MINIMIZE);
+            return Task.FromResult(accepted);
+        }
+
+        public Task<bool> CloseWindowAsync(RunningWindowId id, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!MatchesTrackedIdentity(id)) return Task.FromResult(false);
+            bool accepted = PInvoke.PostMessage((HWND)id.Handle, WmClose, default, default);
+            return Task.FromResult(accepted);
+        }
+
+        public Task<bool> EndTaskAsync(RunningWindowId id, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!MatchesTrackedIdentity(id)) return Task.FromResult(false);
+            if (id.ProcessId == 0 || id.ProcessId == 4 || id.ProcessId == _ownProcessId)
+                return Task.FromResult(false);
+            return Task.Run(() =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!MatchesTrackedIdentity(id)) return false;
+                try
+                {
+                    using var process = Process.GetProcessById((int)id.ProcessId);
+                    if (CriticalProcessNames.Contains(process.ProcessName)) return false;
+                    process.Kill();
+                    return true;
+                }
+                catch (Exception failure) when (failure is ArgumentException or InvalidOperationException or Win32Exception)
+                {
+                    Debug.WriteLine($"End task failed ({id.ProcessId}): {failure.GetType().Name} (0x{failure.HResult:X8}).");
+                    return false;
+                }
+            }, cancellationToken);
         }
 
         public async Task<WindowActivationResult> ActivateAsync(RunningWindow window, CancellationToken cancellationToken)

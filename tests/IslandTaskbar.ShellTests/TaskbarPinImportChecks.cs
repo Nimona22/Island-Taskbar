@@ -166,6 +166,9 @@ static class TaskbarPinImportChecks
             Task.FromResult<IReadOnlyList<RunningWindow>>(Array.Empty<RunningWindow>());
         public Task<WindowActivationResult> ActivateAsync(RunningWindow window, CancellationToken cancellationToken) =>
             Task.FromResult(WindowActivationResult.Unavailable);
+        public Task<bool> MinimizeWindowAsync(RunningWindowId id, CancellationToken cancellationToken) => Task.FromResult(false);
+        public Task<bool> CloseWindowAsync(RunningWindowId id, CancellationToken cancellationToken) => Task.FromResult(false);
+        public Task<bool> EndTaskAsync(RunningWindowId id, CancellationToken cancellationToken) => Task.FromResult(false);
         public void Dispose() { }
     }
 }

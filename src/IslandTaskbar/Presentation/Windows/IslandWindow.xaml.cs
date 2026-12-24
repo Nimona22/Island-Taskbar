@@ -1909,7 +1909,10 @@ namespace IslandTaskbar.Presentation.Windows
             try
             {
                 OnContextFlyoutOpening(sender, e);
-                if (sender is MenuFlyout flyout && flyout.Items[0] is MenuFlyoutItem { Tag: RunningWindowItemViewModel window } action)
+                if (sender is MenuFlyout flyout
+                    && flyout.Items.OfType<MenuFlyoutItem>()
+                        .FirstOrDefault(item => string.Equals(item.Name, "PinWindowMenuItem", StringComparison.Ordinal))
+                        is { Tag: RunningWindowItemViewModel window } action)
                 {
                     action.IsEnabled = false;
                     action.Text = "Checking application…";
@@ -2617,11 +2620,101 @@ namespace IslandTaskbar.Presentation.Windows
             try
             {
                 if (sender is FrameworkElement { DataContext: PinnedAppItemViewModel pin })
-                    await TaskbarState.LaunchAsync(pin);
+                {
+                    bool switched = await TaskbarState.LaunchAsync(pin);
+                    if (switched && !_isClosed && IslandState.Mode == IslandMode.Taskbar)
+                        IslandState.Collapse();
+                }
             }
             catch (Exception failure)
             {
                 Debug.WriteLine($"Pinned app click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
+        }
+
+        private async void OnPinnedSwitchToClick(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (sender is FrameworkElement { Tag: PinnedAppItemViewModel { PrimaryRunningWindowId: { } windowId } })
+                {
+                    bool switched = await TaskbarState.ActivateWindowByIdAsync(windowId, CancellationToken.None);
+                    if (switched && !_isClosed && IslandState.Mode == IslandMode.Taskbar)
+                        IslandState.Collapse();
+                }
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Pinned switch-to click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
+        }
+
+        private async void OnPinnedCloseWindowClick(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (sender is FrameworkElement { Tag: PinnedAppItemViewModel { PrimaryRunningWindowId: { } windowId } })
+                    await TaskbarState.CloseWindowAsync(windowId, CancellationToken.None);
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Pinned close-window click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
+        }
+
+        private async void OnSwitchToWindowClick(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (sender is FrameworkElement { Tag: RunningWindowItemViewModel window })
+                {
+                    bool switched = await TaskbarState.ActivateAsync(window, CancellationToken.None);
+                    if (switched && !_isClosed && IslandState.Mode == IslandMode.Taskbar)
+                        IslandState.Collapse();
+                }
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Switch-to window click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
+        }
+
+        private async void OnMinimizeWindowClick(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (sender is FrameworkElement { Tag: RunningWindowItemViewModel window })
+                    await TaskbarState.MinimizeWindowAsync(window.Id, CancellationToken.None);
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Minimize window click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
+        }
+
+        private async void OnCloseWindowClick(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (sender is FrameworkElement { Tag: RunningWindowItemViewModel window })
+                    await TaskbarState.CloseWindowAsync(window.Id, CancellationToken.None);
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"Close window click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
+            }
+        }
+
+        private async void OnEndTaskWindowClick(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (sender is FrameworkElement { Tag: RunningWindowItemViewModel window })
+                    await TaskbarState.EndTaskAsync(window.Id, CancellationToken.None);
+            }
+            catch (Exception failure)
+            {
+                Debug.WriteLine($"End task click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
             }
         }
 

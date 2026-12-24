@@ -120,6 +120,36 @@ namespace IslandTaskbar.Services
             return result;
         }
 
+        public async Task<bool> MinimizeWindowAsync(RunningWindowId id, CancellationToken cancellationToken)
+        {
+            lock (_gate)
+                if (_disposed || !_current.Any(current => current.Id == id)) return false;
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _token);
+            bool result = await _adapter.MinimizeWindowAsync(id, linked.Token).ConfigureAwait(false);
+            OnWindowsChanged(this, EventArgs.Empty);
+            return result;
+        }
+
+        public async Task<bool> CloseWindowAsync(RunningWindowId id, CancellationToken cancellationToken)
+        {
+            lock (_gate)
+                if (_disposed || !_current.Any(current => current.Id == id)) return false;
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _token);
+            bool result = await _adapter.CloseWindowAsync(id, linked.Token).ConfigureAwait(false);
+            OnWindowsChanged(this, EventArgs.Empty);
+            return result;
+        }
+
+        public async Task<bool> EndTaskAsync(RunningWindowId id, CancellationToken cancellationToken)
+        {
+            lock (_gate)
+                if (_disposed || !_current.Any(current => current.Id == id)) return false;
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _token);
+            bool result = await _adapter.EndTaskAsync(id, linked.Token).ConfigureAwait(false);
+            OnWindowsChanged(this, EventArgs.Empty);
+            return result;
+        }
+
         private static bool IsWindowFailure(Exception failure) => failure is Win32Exception or COMException or InvalidOperationException;
 
         private void ReportFailure(Exception failure)
