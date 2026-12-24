@@ -185,6 +185,7 @@ namespace IslandTaskbar.ViewModels
         {
             if (_disposed || _busy || app is null) return;
             _busy = true;
+            string? activeQuery = string.IsNullOrWhiteSpace(_searchQuery) ? null : _searchQuery.Trim();
             SetStatus("Opening " + app.DisplayName + "…");
             try
             {
@@ -192,7 +193,7 @@ namespace IslandTaskbar.ViewModels
                 var result = await _applications.LaunchReferenceAsync(app.LaunchReference, linked.Token).ConfigureAwait(true);
                 if (_disposed) return;
                 if (result.Status == ApplicationLaunchStatus.Accepted)
-                    await RecordHistoryAsync(LaunchKeyOf(app.LaunchReference), _searchQuery, linked.Token).ConfigureAwait(true);
+                    await RecordHistoryAsync(LaunchKeyOf(app.LaunchReference), activeQuery, linked.Token).ConfigureAwait(true);
                 HandleLaunchResult(result);
             }
             catch (OperationCanceledException) when (_disposed || _lifetime.IsCancellationRequested) { }
@@ -206,6 +207,7 @@ namespace IslandTaskbar.ViewModels
         public async Task ActivateOrLaunchAsync(LauncherSearchResultItemViewModel item)
         {
             if (_disposed || _busy || item is null) return;
+            string? activeQuery = string.IsNullOrWhiteSpace(_searchQuery) ? null : _searchQuery.Trim();
             if (item.Window is { } window && _windows is not null)
             {
                 _busy = true;
@@ -216,8 +218,8 @@ namespace IslandTaskbar.ViewModels
                     if (_disposed) return;
                     if (result == WindowActivationResult.Success)
                     {
-                        if (!string.IsNullOrWhiteSpace(_searchQuery))
-                            await RecordHistoryAsync(null, _searchQuery, linked.Token).ConfigureAwait(true);
+                        if (activeQuery is not null)
+                            await RecordHistoryAsync(null, activeQuery, linked.Token).ConfigureAwait(true);
                         SetStatus("");
                         LaunchAccepted?.Invoke(this, EventArgs.Empty);
                     }
@@ -247,7 +249,7 @@ namespace IslandTaskbar.ViewModels
                     var result = await _applications.OpenAsync(pinId, linked.Token).ConfigureAwait(true);
                     if (_disposed) return;
                     if (result.Status == ApplicationLaunchStatus.Accepted)
-                        await RecordHistoryAsync(pinLaunchKey, _searchQuery, linked.Token).ConfigureAwait(true);
+                        await RecordHistoryAsync(pinLaunchKey, activeQuery, linked.Token).ConfigureAwait(true);
                     HandleLaunchResult(result);
                 }
                 catch (OperationCanceledException) when (_disposed || _lifetime.IsCancellationRequested) { }

@@ -1610,7 +1610,7 @@
                         <TextBox x:Name="LauncherSearchBox" Grid.Column="1"
                                  MinHeight="{StaticResource Launcher.Search.MinHeight}"
                                  PlaceholderText="Search windows and apps…"
-                                 Text="{x:Bind LauncherState.SearchQuery, Mode=TwoWay}"
+                                 Text="{x:Bind LauncherState.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  AutomationProperties.AutomationId="LauncherSearchBox"
                                  AutomationProperties.Name="Search windows and applications" />
                         <Button x:Name="LauncherCollapseButton" Grid.Column="2" Style="{StaticResource PrototypeMusicIconButton}"

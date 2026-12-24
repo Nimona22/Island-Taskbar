@@ -54,6 +54,7 @@ internal static class LauncherChecks
         CheckAppCategorizer(check);
         CheckHistoryPersistence(check);
         CheckCategoriesRecentsAndMostUsed(check);
+        CheckInFlightSearchHistoryCapture(check);
     }
 
     private static void CheckIslandMode(Action<bool, string> check)
@@ -423,6 +424,33 @@ internal static class LauncherChecks
             "LauncherViewModel persists updated launch counts and recent searches to ILauncherHistoryStore");
     }
 
+    private static void CheckInFlightSearchHistoryCapture(Action<bool, string> check)
+    {
+        var launcher = new FakeApplicationLauncherService();
+        var windowOther = new RunningWindow(new RunningWindowId(31, 400, 40, 1), "Scratch", "Notepad", @"C:\Windows\notepad.exe", false, false, null);
+        var windowSystem = new FakeLauncherWindowSystem { Windows = new[] { windowOther } };
+        var tcs = new TaskCompletionSource<WindowActivationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        windowSystem.ActivateOverride = _ => tcs.Task;
+        using var windowManager = new WindowManagerService(windowSystem);
+        windowManager.InitializeAsync(CancellationToken.None).GetAwaiter().GetResult();
+
+        var store = new InMemoryLauncherHistoryStore();
+        using var vm = new LauncherViewModel(launcher, new FakePowerActionService(), new DispatcherQueue(), windowManager, historyStore: store);
+        vm.SetMode(searchFirst: true);
+        vm.SearchQuery = "  scratch  ";
+
+        Task activating = vm.ActivateOrLaunchAsync(new LauncherSearchResultItemViewModel(windowOther));
+        // Simulate window deactivation clearing SearchQuery while ActivateAsync is still awaiting.
+        vm.SearchQuery = "";
+        tcs.SetResult(WindowActivationResult.Success);
+        activating.GetAwaiter().GetResult();
+
+        check(vm.RecentSearchChips.SequenceEqual(new[] { "scratch" })
+              && store.LastSaved is { } saved
+              && saved.RecentSearches.SequenceEqual(new[] { "scratch" }),
+            "clearing SearchQuery while ActivateAsync is in-flight still records the captured search query in RecentSearches");
+    }
+
     private static InstalledAppCandidate Candidate(string name) =>
         Candidate(name, name + ".lnk");
 
@@ -447,12 +475,15 @@ internal sealed class FakeLauncherWindowSystem : IWindowSystem
     public event EventHandler? WindowsChanged { add { } remove { } }
     internal IReadOnlyList<RunningWindow> Windows { get; set; } = Array.Empty<RunningWindow>();
     internal List<RunningWindowId> Activated { get; } = new();
+    internal Func<RunningWindow, Task<WindowActivationResult>>? ActivateOverride { get; set; }
     public void Initialize() { }
     public Task<IReadOnlyList<RunningWindow>> EnumerateAsync(CancellationToken cancellationToken) => Task.FromResult(Windows);
     public Task<WindowActivationResult> ActivateAsync(RunningWindow window, CancellationToken cancellationToken)
     {
         Activated.Add(window.Id);
-        return Task.FromResult(WindowActivationResult.Success);
+        return ActivateOverride is not null
+            ? ActivateOverride(window)
+            : Task.FromResult(WindowActivationResult.Success);
     }
     public Task<bool> MinimizeWindowAsync(RunningWindowId id, CancellationToken cancellationToken) => Task.FromResult(false);
     public Task<bool> CloseWindowAsync(RunningWindowId id, CancellationToken cancellationToken) => Task.FromResult(false);
