@@ -9,8 +9,8 @@ the default branch only.
 
 Please do not report security issues in public issues or discussions.
 
-Use GitHub's private vulnerability reporting for this repository
-("Security" → "Advisories" → "Report a vulnerability"). If that is unavailable,
+Use [GitHub's private vulnerability reporting](https://github.com/Nimona22/Island-Taskbar/security/advisories/new)
+for this repository ("Security" → "Advisories" → "Report a vulnerability"). If that is unavailable,
 contact the maintainer through GitHub.
 
 Include:
