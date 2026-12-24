@@ -300,6 +300,10 @@ namespace IslandTaskbar
                 _taskbarWatch.Tick += OnTaskbarWatchTick;
                 _taskbarWatch.Start();
             }
+            if (!_shuttingDown && _mainWindow is not null && !_mainWindow.IsClosing)
+            {
+                _ = PrewarmLauncherAfterDelayAsync(dispatcher);
+            }
         }
 
         private Task SetTaskbarAvailabilityAsync(DispatcherQueue dispatcher, bool available)
@@ -317,6 +321,23 @@ namespace IslandTaskbar
                 catch (Exception error) { completion.TrySetException(error); }
             })) completion.TrySetException(new InvalidOperationException("The window dispatcher is unavailable."));
             return completion.Task.WaitAsync(_taskbarLifetime.Token);
+        }
+
+        private async Task PrewarmLauncherAfterDelayAsync(DispatcherQueue dispatcher)
+        {
+            try
+            {
+                await Task.Delay(1500, _taskbarLifetime.Token);
+                if (_shuttingDown) return;
+                var window = _mainWindow;
+                if (window is null || window.IsClosing) return;
+                dispatcher.TryEnqueue(DispatcherQueuePriority.Low, () =>
+                {
+                    if (!_shuttingDown && ReferenceEquals(_mainWindow, window) && !window.IsClosing)
+                        _ = window.PrewarmLauncherAsync();
+                });
+            }
+            catch (OperationCanceledException) when (_shuttingDown || _taskbarLifetime.IsCancellationRequested) { }
         }
 
         private void OnTaskbarWatchTick(DispatcherQueueTimer sender, object args) =>

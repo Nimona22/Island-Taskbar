@@ -610,7 +610,7 @@ namespace IslandTaskbar.Adapters.Implementations
                 {
                     nuint result = 0;
                     var sent = PInvoke.SendMessageTimeout(hwnd, 0x007F, (WPARAM)size, (LPARAM)(nint)PInvoke.GetDpiForWindow(hwnd),
-                        SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG | SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_BLOCK, 100, &result);
+                        SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG | SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_BLOCK, 25, &result);
                     if (sent.Value != 0 && result != 0) owned = PInvoke.CopyIcon((HICON)(nint)result);
                     if (owned != default) break;
                 }

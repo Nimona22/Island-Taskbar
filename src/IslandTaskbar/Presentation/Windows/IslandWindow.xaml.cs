@@ -101,13 +101,11 @@ namespace IslandTaskbar.Presentation.Windows
         private double _availableDisplayWidthPixels = double.PositiveInfinity;
         private double _availableDisplayPixels = double.PositiveInfinity;
         private IClockChangeSource? _clockChanges;
-        private AccentTheme _accentTheme = AccentTheme.Default;
         private TaskbarWidthMode _taskbarWidthMode = TaskbarWidthMode.Compact;
         private int _autoDismissDelayMs = 1500;
         private ToggleSwitch? _startupToggle;
         private ToggleSwitch? _waveformToggle;
         private ToggleSwitch? _statusToggle;
-        private ComboBox? _accentComboBox;
         private ComboBox? _widthComboBox;
         private ComboBox? _dismissDelayComboBox;
         private TextBlock? _settingsStatusText;
@@ -314,7 +312,7 @@ namespace IslandTaskbar.Presentation.Windows
             }
             else
             {
-                ApplyAccentTheme(_accentTheme);
+                ApplyAccentTheme(AccentTheme.Default);
             }
             UpdateVisualTimer();
         }
@@ -322,7 +320,6 @@ namespace IslandTaskbar.Presentation.Windows
         internal void ApplyCustomization(CustomizationSettings customization)
         {
             ArgumentNullException.ThrowIfNull(customization);
-            _accentTheme = customization.AccentTheme;
             _taskbarWidthMode = customization.TaskbarWidth;
             _autoDismissDelayMs = CustomizationSettings.IsValidAutoDismissDelayMs(customization.AutoDismissDelayMs)
                 ? customization.AutoDismissDelayMs
@@ -333,7 +330,7 @@ namespace IslandTaskbar.Presentation.Windows
                 _autoDismissTimer.Stop();
                 _autoDismissTimer.Start();
             }
-            ApplyAccentTheme(_accentTheme);
+            ApplyAccentTheme(AccentTheme.Default);
             UpdateTaskbarWrapGridColumns();
             if (IsPanelMode(_expandedMode))
             {
@@ -378,7 +375,11 @@ namespace IslandTaskbar.Presentation.Windows
                     borderTint = (Windows.UI.Color)resources["Accent.Ocean.BorderTintColor"];
                     break;
                 case AccentTheme.SystemAccent:
-                    Windows.UI.Color systemColor = ((SolidColorBrush)resources["Accent.Platform"]).Color;
+                    Windows.UI.Color systemColor = _uiSettings.GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent);
+                    if (systemColor.A == 0)
+                        systemColor = (Windows.UI.Color)resources["Accent.Default.PrimaryColor"];
+                    if (resources["Accent.Platform"] is SolidColorBrush platformBrush)
+                        platformBrush.Color = systemColor;
                     primary = systemColor;
                     secondary = systemColor;
                     playStart = systemColor;
@@ -422,7 +423,13 @@ namespace IslandTaskbar.Presentation.Windows
                 pinGrid.MaximumRowsOrColumns = maxColumns;
             if (RunningWindowsListView.ItemsPanelRoot is ItemsWrapGrid windowGrid)
                 windowGrid.MaximumRowsOrColumns = maxColumns;
+            if (LauncherAppsGrid.ItemsPanelRoot is ItemsWrapGrid launcherGrid)
+                launcherGrid.MaximumRowsOrColumns = maxColumns;
         }
+
+        private void OnLauncherAppsGridLoaded(object sender, RoutedEventArgs e) => UpdateTaskbarWrapGridColumns();
+
+        internal Task PrewarmLauncherAsync() => LauncherState.LoadAsync();
 
         internal Task InitializeMediaAsync(CancellationToken cancellationToken) => MusicState.InitializeAsync(cancellationToken);
         internal Task InitializeTaskbarAsync(CancellationToken cancellationToken) => TaskbarState.InitializeAsync(cancellationToken);
@@ -1353,28 +1360,6 @@ namespace IslandTaskbar.Presentation.Windows
                 AutomationProperties.SetAutomationId(_statusToggle, "SettingsStatusPopupsToggle");
                 AutomationProperties.SetName(_statusToggle, "Show temporary status notifications on the island");
                 _statusToggle.Toggled += OnStatusPopupsToggleToggled;
-                _accentComboBox = new ComboBox
-                {
-                    Header = "Accent theme",
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    IsEnabled = SettingsState.CanChangeCustomization,
-                    UseSystemFocusVisuals = true,
-                    ItemsSource = new[]
-                    {
-                        new ComboBoxItem { Content = "Default (Orange)", Tag = AccentTheme.Default },
-                        new ComboBoxItem { Content = "System accent", Tag = AccentTheme.SystemAccent },
-                        new ComboBoxItem { Content = "Ocean Blue", Tag = AccentTheme.OceanBlue }
-                    },
-                    SelectedIndex = SettingsState.AccentTheme switch
-                    {
-                        AccentTheme.SystemAccent => 1,
-                        AccentTheme.OceanBlue => 2,
-                        _ => 0
-                    }
-                };
-                AutomationProperties.SetAutomationId(_accentComboBox, "SettingsAccentThemeCombo");
-                AutomationProperties.SetName(_accentComboBox, "Accent theme");
-                _accentComboBox.SelectionChanged += OnAccentThemeSelectionChanged;
                 _widthComboBox = new ComboBox
                 {
                     Header = "Taskbar width",
@@ -1458,7 +1443,6 @@ namespace IslandTaskbar.Presentation.Windows
                             {
                                 new TextBlock { Text = "Appearance", Style = sectionStyle },
                                 _waveformToggle,
-                                _accentComboBox,
                                 _widthComboBox
                             }
                         },
@@ -1524,8 +1508,6 @@ namespace IslandTaskbar.Presentation.Windows
                 _waveformToggle = null;
                 if (_statusToggle is not null) _statusToggle.Toggled -= OnStatusPopupsToggleToggled;
                 _statusToggle = null;
-                if (_accentComboBox is not null) _accentComboBox.SelectionChanged -= OnAccentThemeSelectionChanged;
-                _accentComboBox = null;
                 if (_widthComboBox is not null) _widthComboBox.SelectionChanged -= OnTaskbarWidthSelectionChanged;
                 _widthComboBox = null;
                 if (_dismissDelayComboBox is not null) _dismissDelayComboBox.SelectionChanged -= OnAutoDismissDelaySelectionChanged;
@@ -1593,23 +1575,6 @@ namespace IslandTaskbar.Presentation.Windows
             catch (Exception failure)
             {
                 Debug.WriteLine($"Status popups toggle failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
-            }
-        }
-
-        private async void OnAccentThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (sender is not ComboBox combo || combo.SelectedItem is not ComboBoxItem { Tag: AccentTheme theme }) return;
-            try
-            {
-                combo.IsEnabled = false;
-                await SettingsState.SetAccentThemeAsync(theme);
-                combo.IsEnabled = SettingsState.CanChangeCustomization;
-                ApplyCustomization(new CustomizationSettings(SettingsState.AccentTheme, SettingsState.TaskbarWidth, SettingsState.AutoDismissDelayMs));
-                if (_settingsStatusText is not null) _settingsStatusText.Text = SettingsState.StatusText;
-            }
-            catch (Exception failure)
-            {
-                Debug.WriteLine($"Accent theme selection failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
             }
         }
 
@@ -1717,8 +1682,7 @@ namespace IslandTaskbar.Presentation.Windows
             }
             else if (!ShellState.IsBusy)
             {
-                if (IslandState.Mode == IslandMode.Launcher) LauncherWindowsStartButton.Focus(FocusState.Keyboard);
-                else if (IslandState.Mode == IslandMode.Taskbar)
+                if (IslandState.Mode == IslandMode.Taskbar)
                     (experience == ShellExperience.Start ? StartButton : SearchButton).Focus(FocusState.Keyboard);
             }
         }
@@ -1927,12 +1891,6 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 Debug.WriteLine($"Launcher search result click failed: {failure.GetType().Name} (0x{failure.HResult:X8}).");
             }
-        }
-
-        private async void OnLauncherWindowsStartClick(object sender, RoutedEventArgs e)
-        {
-            try { await OpenShellAsync(ShellExperience.Start); }
-            catch (Exception failure) { Debug.WriteLine($"Windows Start fallback failed: {failure.GetType().Name} (0x{failure.HResult:X8})."); }
         }
 
         private async void OnLauncherLockClick(object sender, RoutedEventArgs e) => await RunPowerActionAsync(SystemPowerAction.Lock);
@@ -2180,6 +2138,7 @@ namespace IslandTaskbar.Presentation.Windows
                 }
                 else if (IslandState.Mode == IslandMode.Launcher)
                 {
+                    UpdateTaskbarWrapGridColumns();
                     _ = LauncherState.LoadAsync();
                 }
             }
