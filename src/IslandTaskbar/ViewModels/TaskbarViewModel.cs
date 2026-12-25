@@ -279,7 +279,18 @@ namespace IslandTaskbar.ViewModels
             return _windows.Current;
         }
 
-        /// <summary>Matches the best running window for the active media source (track title first, then SourceAppId stem).</summary>
+        private static readonly HashSet<string> GenericWebTokens = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "www", "m", "app", "web", "open", "play",
+            "com", "org", "net", "io", "co", "tv", "me", "uk", "de", "fr", "jp", "in", "edu", "gov"
+        };
+
+        private static readonly string[] BrowserProcessStems =
+        {
+            "msedge", "chrome", "brave", "vivaldi", "opera", "firefox", "comet"
+        };
+
+        /// <summary>Matches the best running window for the active media source (track title, PWA site tokens, then SourceAppId stem).</summary>
         internal static RunningWindow? FindPlayingSourceWindow(
             IReadOnlyList<RunningWindow> windows,
             string? trackTitle,
@@ -303,21 +314,98 @@ namespace IslandTaskbar.ViewModels
                 }
             }
 
+            var siteTokens = ExtractPwaSiteTokens(sourceAppId);
+            if (siteTokens.Count > 0)
+            {
+                RunningWindow? bestSiteMatch = null;
+                int bestScore = 0;
+                foreach (var window in windows)
+                {
+                    if (string.IsNullOrWhiteSpace(window.Title)) continue;
+                    int score = 0;
+                    foreach (string token in siteTokens)
+                    {
+                        if (window.Title.Contains(token, StringComparison.OrdinalIgnoreCase))
+                            score++;
+                    }
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        bestSiteMatch = window;
+                    }
+                }
+                if (bestSiteMatch is not null) return bestSiteMatch;
+            }
+
             string? stem = ExtractSourceAppStem(sourceAppId);
             if (stem is not null)
             {
                 foreach (var window in windows)
                 {
-                    if (MatchesStem(window.ProcessName, stem)) return window;
-                    if (!string.IsNullOrWhiteSpace(window.ExecutablePath))
+                    if (MatchesWindowProcess(window, stem)) return window;
+                }
+            }
+
+            if (siteTokens.Count > 0 || IsWebPwaAppId(sourceAppId))
+            {
+                foreach (string browser in BrowserProcessStems)
+                {
+                    foreach (var window in windows)
                     {
-                        string exeStem = System.IO.Path.GetFileNameWithoutExtension(window.ExecutablePath);
-                        if (MatchesStem(exeStem, stem)) return window;
+                        if (MatchesWindowProcess(window, browser)) return window;
                     }
                 }
             }
 
             return null;
+        }
+
+        private static bool MatchesWindowProcess(RunningWindow window, string stem)
+        {
+            if (MatchesStem(window.ProcessName, stem)) return true;
+            if (!string.IsNullOrWhiteSpace(window.ExecutablePath))
+            {
+                string exeStem = System.IO.Path.GetFileNameWithoutExtension(window.ExecutablePath);
+                if (MatchesStem(exeStem, stem)) return true;
+            }
+            return false;
+        }
+
+        private static bool IsWebPwaAppId(string? sourceAppId)
+        {
+            if (string.IsNullOrWhiteSpace(sourceAppId)) return false;
+            return sourceAppId.Contains("_pd8mbgmqs65xy", StringComparison.OrdinalIgnoreCase)
+                || sourceAppId.Contains("._crx_", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static IReadOnlyList<string> ExtractPwaSiteTokens(string? sourceAppId)
+        {
+            if (string.IsNullOrWhiteSpace(sourceAppId)) return Array.Empty<string>();
+            string value = sourceAppId.Trim();
+            int bangIndex = value.IndexOf('!');
+            if (bangIndex >= 0) value = value[..bangIndex];
+            int underscoreIndex = value.LastIndexOf('_');
+            if (underscoreIndex > 0) value = value[..underscoreIndex];
+
+            if (!value.Contains('.')) return Array.Empty<string>();
+
+            // Strip trailing Chromium/Edge PWA hex hash suffix (e.g. "www.youtube.com-54E21B02").
+            int dashIndex = value.LastIndexOf('-');
+            if (dashIndex > 0 && dashIndex + 1 < value.Length)
+            {
+                string suffix = value[(dashIndex + 1)..];
+                if (suffix.Length >= 6 && suffix.All(Uri.IsHexDigit))
+                    value = value[..dashIndex];
+            }
+
+            var tokens = new List<string>();
+            foreach (string part in value.Split(new[] { '.', '-' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string trimmed = part.Trim();
+                if (trimmed.Length >= 3 && !GenericWebTokens.Contains(trimmed))
+                    tokens.Add(trimmed);
+            }
+            return tokens;
         }
 
         private static bool MatchesStem(string? candidate, string stem)

@@ -205,6 +205,17 @@ internal static class ControlCenterChecks
             var byEdgeAumid = TaskbarViewModel.FindPlayingSourceWindow(musicWindows, "Unlisted Video", "MSEdge");
             check(byEdgeAumid is not null && byEdgeAumid.Id == musicWindows[1].Id,
                 "FindPlayingSourceWindow maps MSEdge AUMID to msedge window");
+            var pwaWindows = new[]
+            {
+                new RunningWindow(new RunningWindowId(10, 100, 1, 1), "Clixad survey - Google Chrome", "chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe", false, false, null),
+                new RunningWindow(new RunningWindowId(11, 200, 2, 2), "YouTube", "msedge", @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", false, false, null)
+            };
+            var byYouTubePwa = TaskbarViewModel.FindPlayingSourceWindow(
+                pwaWindows,
+                "Ethiopian Music - Bisrat Garedew - Asayegn (Official Music Video)",
+                "www.youtube.com-54E21B02_pd8mbgmqs65xy!App");
+            check(byYouTubePwa is not null && byYouTubePwa.Id == pwaWindows[1].Id,
+                "FindPlayingSourceWindow maps YouTube Edge PWA AUMID to YouTube browser window");
 
             // AccessDenied / COMException resilience
             activeAdapter.NextRadioAccessStatus = RadioCapabilityStatus.AccessDenied;
