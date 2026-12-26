@@ -53,8 +53,8 @@ namespace IslandTaskbar.Presentation.Backdrops
                 {
                     controller.TintColor = Windows.UI.Color.FromArgb(255, 24, 26, 34);
                     controller.FallbackColor = FallbackColor;
-                    controller.TintOpacity = 0.18f;
-                    controller.LuminosityOpacity = 0.38f;
+                    controller.TintOpacity = 0.56f;
+                    controller.LuminosityOpacity = 0.74f;
                     if (!controller.AddSystemBackdropTarget(target))
                         throw new InvalidOperationException("Could not connect acrylic to the island window.");
                     controller.SetSystemBackdropConfiguration(_configurationSource);

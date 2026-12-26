@@ -346,6 +346,7 @@ namespace IslandTaskbar.Presentation.Windows
             Windows.UI.Color playStart;
             Windows.UI.Color playEnd;
             Windows.UI.Color subtle;
+            Windows.UI.Color onFill;
             switch (theme)
             {
                 case AccentTheme.OceanBlue:
@@ -354,6 +355,7 @@ namespace IslandTaskbar.Presentation.Windows
                     playStart = (Windows.UI.Color)resources["Accent.Ocean.PlayStartColor"];
                     playEnd = (Windows.UI.Color)resources["Accent.Ocean.PlayEndColor"];
                     subtle = (Windows.UI.Color)resources["Accent.Ocean.SubtleColor"];
+                    onFill = (Windows.UI.Color)resources["Accent.Ocean.OnFillColor"];
                     break;
                 case AccentTheme.SystemAccent:
                     Windows.UI.Color systemColor = _uiSettings.GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent);
@@ -366,6 +368,13 @@ namespace IslandTaskbar.Presentation.Windows
                     playStart = systemColor;
                     playEnd = systemColor;
                     subtle = Windows.UI.Color.FromArgb(0x29, systemColor.R, systemColor.G, systemColor.B);
+                    Windows.UI.Color lightOnFill = (Windows.UI.Color)resources["Accent.Default.OnFillColor"];
+                    Windows.UI.Color darkOnFill = (Windows.UI.Color)resources["Accent.Ocean.OnFillColor"];
+                    RgbaColor chosenOnFill = ColorContrast.SelectContrastingForeground(
+                        new RgbaColor(255, systemColor.R, systemColor.G, systemColor.B),
+                        new RgbaColor(lightOnFill.A, lightOnFill.R, lightOnFill.G, lightOnFill.B),
+                        new RgbaColor(darkOnFill.A, darkOnFill.R, darkOnFill.G, darkOnFill.B));
+                    onFill = Windows.UI.Color.FromArgb(chosenOnFill.A, chosenOnFill.R, chosenOnFill.G, chosenOnFill.B);
                     break;
                 default:
                     primary = (Windows.UI.Color)resources["Accent.Default.PrimaryColor"];
@@ -373,10 +382,12 @@ namespace IslandTaskbar.Presentation.Windows
                     playStart = (Windows.UI.Color)resources["Accent.Default.PlayStartColor"];
                     playEnd = (Windows.UI.Color)resources["Accent.Default.PlayEndColor"];
                     subtle = (Windows.UI.Color)resources["Accent.Default.SubtleColor"];
+                    onFill = (Windows.UI.Color)resources["Accent.Default.OnFillColor"];
                     break;
             }
             if (resources["Music.Waveform.Fill"] is SolidColorBrush waveBrush) waveBrush.Color = primary;
             if (resources["Accent.Active.Fill"] is SolidColorBrush activeBrush) activeBrush.Color = primary;
+            if (resources["Accent.OnFill"] is SolidColorBrush onFillBrush) onFillBrush.Color = onFill;
             if (resources["Music.Ring.Fill"] is SolidColorBrush ringBrush) ringBrush.Color = secondary;
             if (resources["Accent.Active.Subtle"] is SolidColorBrush subtleBrush) subtleBrush.Color = subtle;
             if (resources["ControlCenter.Active.Border"] is SolidColorBrush ccBorderBrush) ccBorderBrush.Color = primary;

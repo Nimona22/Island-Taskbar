@@ -253,5 +253,76 @@ static class RemediationPhase1AChecks
             "IT-010 button styles set dedicated WashBrush property to Surface.ControlHover and Music.Control.Hover");
         check(washBg is not null && washBg.Contains("WashBrush", StringComparison.Ordinal),
             "IT-010 InteractionWash.Background binds to dedicated WashBrush property");
+
+        // -------------------------------------------------------------------------
+        // IT-015: Wallpaper-dependent acrylic contrast & semantic foreground hierarchy
+        // -------------------------------------------------------------------------
+        RgbaColor ColorToken(string key)
+        {
+            XElement? el = tokenDoc.Root!.Elements().FirstOrDefault(e =>
+                e.Name.LocalName == "Color" &&
+                e.Attributes().Any(a => a.Name.LocalName == "Key" && a.Value == key));
+            if (el is null) throw new InvalidOperationException($"Missing Color token: {key}");
+            return ColorContrast.ParseHex(el.Value.Trim());
+        }
+
+        // Negative proof: historical light-desktop card (#65676B) with old Text.Muted (#9CA1B2) fails 4.5:1
+        RgbaColor oldLightCard = ColorContrast.ParseHex("#65676B");
+        RgbaColor oldMuted = ColorContrast.ParseHex("#9CA1B2");
+        check(ColorContrast.ContrastRatio(oldMuted, oldLightCard) < 2.5,
+            "IT-015 negative: old Text.Muted (#9CA1B2) on uncalibrated light-desktop card (#65676B) fails (< 2.5:1)");
+
+        // Preserved typography hierarchy: Primary > Secondary > Muted (not all pure white)
+        check(ColorContrast.RelativeLuminance(textPrimary) > ColorContrast.RelativeLuminance(textSecondary) &&
+            ColorContrast.RelativeLuminance(textSecondary) > ColorContrast.RelativeLuminance(textMuted),
+            "IT-015 preserves Text.Primary > Text.Secondary > Text.Muted luminance hierarchy");
+
+        // Synthetic bounded card surface (#3E414A) contrast check for all text tiers
+        RgbaColor boundedLightCard = ColorContrast.ParseHex("#3E414A");
+        check(ColorContrast.ContrastRatio(textPrimary, boundedLightCard) >= 4.5,
+            $"IT-015 Text.Primary vs bounded light card >= 4.5:1 ({ColorContrast.ContrastRatio(textPrimary, boundedLightCard):F2}:1)");
+        check(ColorContrast.ContrastRatio(textSecondary, boundedLightCard) >= 4.5,
+            $"IT-015 Text.Secondary vs bounded light card >= 4.5:1 ({ColorContrast.ContrastRatio(textSecondary, boundedLightCard):F2}:1)");
+        check(ColorContrast.ContrastRatio(textMuted, boundedLightCard) >= 4.5,
+            $"IT-015 Text.Muted vs bounded light card >= 4.5:1 ({ColorContrast.ContrastRatio(textMuted, boundedLightCard):F2}:1)");
+
+        // Energy Saver status text uses Text.Secondary rather than Text.Muted
+        XElement energySaverBtn = islandXaml.Descendants().First(e =>
+            e.Name.LocalName == "Button" &&
+            e.Attributes().Any(a => a.Name.LocalName.EndsWith("AutomationId", StringComparison.Ordinal) && a.Value == "ControlCenterEnergySaver"));
+        XElement? energySaverStatusText = energySaverBtn.Descendants().FirstOrDefault(e =>
+            e.Name.LocalName == "TextBlock" &&
+            (e.Attribute("Text")?.Value?.Contains("EnergySaverStatusText", StringComparison.Ordinal) ?? false));
+        check(energySaverStatusText?.Attribute("Foreground")?.Value == "{StaticResource Text.Secondary}",
+            "IT-015 Energy Saver status text uses Text.Secondary");
+
+        // -------------------------------------------------------------------------
+        // IT-016: Latent Ocean Blue & SystemAccent foreground contrast compatibility
+        // -------------------------------------------------------------------------
+        RgbaColor defaultPrimary = ColorToken("Accent.Default.PrimaryColor");
+        RgbaColor defaultOnFill = ColorToken("Accent.Default.OnFillColor");
+        RgbaColor oceanPrimary = ColorToken("Accent.Ocean.PrimaryColor");
+        RgbaColor oceanPlayStart = ColorToken("Accent.Ocean.PlayStartColor");
+        RgbaColor oceanPlayEnd = ColorToken("Accent.Ocean.PlayEndColor");
+        RgbaColor oceanOnFill = ColorToken("Accent.Ocean.OnFillColor");
+
+        // Negative proof: pairing light Accent.Default.OnFillColor (#F2F3F8) with OceanBlue (#38BDF8) fails (< 2.0:1)
+        check(ColorContrast.ContrastRatio(defaultOnFill, oceanPrimary) < 2.0,
+            "IT-016 negative: light #F2F3F8 on Accent.Ocean.PrimaryColor (#38BDF8) fails (< 2.0:1)");
+
+        // Positive checks: Default retains light onFill (>= 4.5:1); OceanBlue uses dark onFill (>= 4.5:1 primary, >= 3.0:1 play stops)
+        check(ColorContrast.ContrastRatio(defaultOnFill, defaultPrimary) >= 4.5,
+            $"IT-016 Default accent primary contrast >= 4.5:1 ({ColorContrast.ContrastRatio(defaultOnFill, defaultPrimary):F2}:1)");
+        check(ColorContrast.ContrastRatio(oceanOnFill, oceanPrimary) >= 4.5,
+            $"IT-016 OceanBlue accent primary contrast >= 4.5:1 ({ColorContrast.ContrastRatio(oceanOnFill, oceanPrimary):F2}:1)");
+        check(ColorContrast.ContrastRatio(oceanOnFill, oceanPlayStart) >= 3.0 &&
+            ColorContrast.ContrastRatio(oceanOnFill, oceanPlayEnd) >= 3.0,
+            $"IT-016 OceanBlue Play/Pause gradient endpoints >= 3.0:1 ({ColorContrast.ContrastRatio(oceanOnFill, oceanPlayStart):F2}:1, {ColorContrast.ContrastRatio(oceanOnFill, oceanPlayEnd):F2}:1)");
+
+        // Dynamic foreground selector chooses optimal foreground for both dark and light system accents
+        check(ColorContrast.SelectContrastingForeground(defaultPrimary, defaultOnFill, oceanOnFill) == defaultOnFill,
+            "IT-016 SelectContrastingForeground chooses light foreground for dark indigo accent");
+        check(ColorContrast.SelectContrastingForeground(oceanPrimary, defaultOnFill, oceanOnFill) == oceanOnFill,
+            "IT-016 SelectContrastingForeground chooses dark foreground for light sky-blue accent");
     }
 }

@@ -74,5 +74,12 @@ namespace IslandTaskbar.Models
             double darker = Math.Min(l1, l2);
             return (lighter + 0.05) / (darker + 0.05);
         }
+
+        internal static RgbaColor SelectContrastingForeground(RgbaColor background, RgbaColor lightCandidate, RgbaColor darkCandidate)
+        {
+            double lightContrast = ContrastRatio(lightCandidate, background);
+            double darkContrast = ContrastRatio(darkCandidate, background);
+            return lightContrast >= darkContrast ? lightCandidate : darkCandidate;
+        }
     }
 }

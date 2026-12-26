@@ -1160,7 +1160,7 @@
                                                Foreground="{StaticResource Text.Primary}" TextAlignment="Center"
                                                TextTrimming="CharacterEllipsis" MaxLines="1" />
                                     <TextBlock Text="{x:Bind ControlCenterState.EnergySaverStatusText, Mode=OneWay}"
-                                               Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Muted}"
+                                               Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Secondary}"
                                                TextAlignment="Center" />
                                 </StackPanel>
                             </Button>
