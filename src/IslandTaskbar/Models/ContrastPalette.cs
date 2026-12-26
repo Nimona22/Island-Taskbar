@@ -58,6 +58,7 @@ namespace IslandTaskbar.Models
             ["Accent.Active.Fill"] = ContrastColorRole.Highlight,
             ["Accent.Active.Subtle"] = ContrastColorRole.Highlight,
             ["Accent.Border.Tint"] = ContrastColorRole.Foreground,
+            ["Accent.OnFill"] = ContrastColorRole.Background,
         };
     }
 }

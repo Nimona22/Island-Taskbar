@@ -772,6 +772,7 @@ namespace IslandTaskbar.Presentation.Windows
         {
             ResourceDictionary resources = Application.Current.Resources;
             var todayBrush = (Brush)resources["Accent.Active.Fill"];
+            var onAccentText = (Brush)resources["Accent.OnFill"];
             var selectedBorder = (Brush)resources["Border.Subtle"];
             var selectedWash = (Brush)resources["Surface.ControlHover"];
             var primaryText = (Brush)resources["Text.Primary"];
@@ -789,7 +790,7 @@ namespace IslandTaskbar.Presentation.Windows
                     {
                         pill.Background = todayBrush;
                         pill.BorderBrush = todayBrush;
-                        label.Foreground = primaryText;
+                        label.Foreground = onAccentText;
                         label.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
                     }
                     else if (cell.IsSelected)
@@ -1809,7 +1810,7 @@ namespace IslandTaskbar.Presentation.Windows
             var captionStyle = (Style)resources["Type.Caption"];
             var selectedBackground = (Brush)resources["Accent.Active.Fill"];
             var normalBackground = (Brush)resources["Surface.ElevatedFallback"];
-            var selectedText = (Brush)resources["Text.Primary"];
+            var onAccentText = (Brush)resources["Accent.OnFill"];
             var normalText = (Brush)resources["Text.Secondary"];
             var chipPadding = (Thickness)resources["Launcher.Chip.Padding"];
             var chipBorderThickness = (Thickness)resources["Launcher.Chip.BorderThickness"];
@@ -1829,7 +1830,7 @@ namespace IslandTaskbar.Presentation.Windows
                     {
                         Text = label,
                         Style = captionStyle,
-                        Foreground = isSelected ? selectedText : normalText,
+                        Foreground = isSelected ? onAccentText : normalText,
                         FontWeight = isSelected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal
                     }
                 };
@@ -2020,6 +2021,9 @@ namespace IslandTaskbar.Presentation.Windows
 
         private Brush CardBackgroundBrush(bool active) =>
             (Brush)Application.Current.Resources[active ? "ControlCenter.Active.Background" : "Surface.ElevatedFallback"];
+
+        private Brush StatusDotBrush(bool active) =>
+            (Brush)Application.Current.Resources[active ? "Accent.Active.Fill" : "Text.Muted"];
 
         private async void OnControlCenterWifiClick(object sender, RoutedEventArgs e)
         {
@@ -2335,6 +2339,7 @@ namespace IslandTaskbar.Presentation.Windows
         {
             IslandToggle.IsHitTestVisible = !expanded;
             IslandToggle.IsTabStop = !expanded;
+            ToolTipService.SetToolTip(IslandToggle, expanded ? null : "Expand IslandTaskbar");
             ExpandedContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.Music;
             TaskbarContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.Taskbar;
             ControlCenterContent.IsHitTestVisible = expanded && _expandedMode == IslandMode.ControlCenter;
@@ -2447,11 +2452,7 @@ namespace IslandTaskbar.Presentation.Windows
             var album = ElementCompositionPreview.GetElementVisual(AlbumDisc);
             album.CenterPoint = new Vector3((float)AlbumDisc.Width / 2, (float)AlbumDisc.Height / 2, 0);
             StartLoop(album, "RotationAngleInDegrees", 0, 360, _rotationSeconds, false);
-            var ring = ElementCompositionPreview.GetElementVisual(IllustrativeRing);
-            ring.CenterPoint = new Vector3((float)IllustrativeRing.Width / 2, (float)IllustrativeRing.Height / 2, 0);
-            StartLoop(ring, "Scale.X", .96f, 1, 1.2, true);
-            StartLoop(ring, "Scale.Y", .96f, 1, 1.2, true);
-            StartLoop(ring, "Opacity", .48f, 1, 1.2, true);
+            // Keep the decorative ring static and understated so album artwork and real waveform lead.
             ApplyIdleWaveform();
             _motionPrepared = true;
             _musicMotionActive = null;
@@ -3521,13 +3522,14 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnTaskbarKeyDown(object sender, KeyRoutedEventArgs e)
         {
             if (e.Key is not (VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down or VirtualKey.Home or VirtualKey.End)) return;
+            int columns = _taskbarWidthMode == TaskbarWidthMode.Wide ? 5 : 4;
             if (e.OriginalSource is FrameworkElement { DataContext: PinnedAppItemViewModel pin })
             {
                 int pinIndex = TaskbarState.Pins.IndexOf(pin);
                 pinIndex = e.Key switch
                 {
                     VirtualKey.Left => pinIndex - 1, VirtualKey.Right => pinIndex + 1,
-                    VirtualKey.Up => pinIndex - 4, VirtualKey.Down => pinIndex + 4,
+                    VirtualKey.Up => pinIndex - columns, VirtualKey.Down => pinIndex + columns,
                     VirtualKey.Home => 0, _ => TaskbarState.Pins.Count - 1
                 };
                 if (TaskbarState.Pins.Count > 0) FocusPin(TaskbarState.Pins[Math.Clamp(pinIndex, 0, TaskbarState.Pins.Count - 1)]);
@@ -3542,8 +3544,8 @@ namespace IslandTaskbar.Presentation.Windows
             {
                 VirtualKey.Left => index - 1,
                 VirtualKey.Right => index + 1,
-                VirtualKey.Up => index - 4,
-                VirtualKey.Down => index + 4,
+                VirtualKey.Up => index - columns,
+                VirtualKey.Down => index + columns,
                 VirtualKey.Home => 0,
                 _ => TaskbarState.Windows.Count - 1
             };

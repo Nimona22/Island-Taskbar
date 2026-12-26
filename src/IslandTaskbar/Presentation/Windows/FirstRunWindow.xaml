@@ -62,7 +62,7 @@
             </Style>
             <Style x:Key="FirstRunPrimaryButton" TargetType="Button" BasedOn="{StaticResource FirstRunButton}">
                 <Setter Property="Background" Value="{ThemeResource Music.Play.Surface}" />
-                <Setter Property="Foreground" Value="{ThemeResource Music.Text.Primary}" />
+                <Setter Property="Foreground" Value="{ThemeResource Accent.OnFill}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource Music.Waveform.Fill}" />
             </Style>
             <Style x:Key="FirstRunDotButton" TargetType="Button" BasedOn="{StaticResource FirstRunButton}">
@@ -206,7 +206,7 @@
                                             <!-- Expanded island panel with app icon tiles -->
                                             <Border Width="{ThemeResource FirstRun.Preview.Panel.Width}"
                                                     Background="{ThemeResource Surface.ElevatedFallback}"
-                                                    BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
+                                                    BorderThickness="0"
                                                     CornerRadius="{ThemeResource Radius.Card}"
                                                     Padding="{ThemeResource FirstRun.MiniCard.Padding}">
                                                 <StackPanel Spacing="{ThemeResource Space.Micro}">
@@ -225,7 +225,7 @@
                                                         <Border Width="{ThemeResource FirstRun.Preview.Tile.Size}"
                                                                 Height="{ThemeResource FirstRun.Preview.Tile.Size}"
                                                                 Background="{ThemeResource Surface.IslandFallback}"
-                                                                BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
+                                                                BorderThickness="0"
                                                                 CornerRadius="{ThemeResource Radius.Control}">
                                                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE721;"
                                                                       FontSize="{ThemeResource FirstRun.Preview.Tile.IconSize}"
@@ -235,7 +235,7 @@
                                                         <Border Width="{ThemeResource FirstRun.Preview.Tile.Size}"
                                                                 Height="{ThemeResource FirstRun.Preview.Tile.Size}"
                                                                 Background="{ThemeResource Surface.IslandFallback}"
-                                                                BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
+                                                                BorderThickness="0"
                                                                 CornerRadius="{ThemeResource Radius.Control}">
                                                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE737;"
                                                                       FontSize="{ThemeResource FirstRun.Preview.Tile.IconSize}"
@@ -245,7 +245,7 @@
                                                         <Border Width="{ThemeResource FirstRun.Preview.Tile.Size}"
                                                                 Height="{ThemeResource FirstRun.Preview.Tile.Size}"
                                                                 Background="{ThemeResource Surface.IslandFallback}"
-                                                                BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
+                                                                BorderThickness="0"
                                                                 CornerRadius="{ThemeResource Radius.Control}">
                                                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8D6;"
                                                                       FontSize="{ThemeResource FirstRun.Preview.Tile.IconSize}"
@@ -255,7 +255,7 @@
                                                         <Border Width="{ThemeResource FirstRun.Preview.Tile.Size}"
                                                                 Height="{ThemeResource FirstRun.Preview.Tile.Size}"
                                                                 Background="{ThemeResource Surface.IslandFallback}"
-                                                                BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
+                                                                BorderThickness="0"
                                                                 CornerRadius="{ThemeResource Radius.Control}">
                                                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9D9;"
                                                                       FontSize="{ThemeResource FirstRun.Preview.Tile.IconSize}"
@@ -265,7 +265,7 @@
                                                         <Border Width="{ThemeResource FirstRun.Preview.Tile.Size}"
                                                                 Height="{ThemeResource FirstRun.Preview.Tile.Size}"
                                                                 Background="{ThemeResource Surface.IslandFallback}"
-                                                                BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
+                                                                BorderThickness="0"
                                                                 CornerRadius="{ThemeResource Radius.Control}">
                                                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE713;"
                                                                       FontSize="{ThemeResource FirstRun.Preview.Tile.IconSize}"
@@ -330,7 +330,7 @@
                             <StackPanel Spacing="{ThemeResource Space.Compact}" IsHitTestVisible="False">
                                 <!-- Mini media card with disc, track lines, play button & waveform -->
                                 <Border Background="{ThemeResource Surface.IslandFallback}"
-                                        BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
+                                        BorderThickness="0"
                                         CornerRadius="{ThemeResource Radius.Control}"
                                         Padding="{ThemeResource FirstRun.MiniCard.Padding}">
                                     <Grid ColumnSpacing="{ThemeResource Space.Standard}">
@@ -397,7 +397,7 @@
                                                 VerticalAlignment="Center">
                                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE768;"
                                                       FontSize="{ThemeResource Type.Caption.Size}"
-                                                      Foreground="{ThemeResource Music.Text.Primary}"
+                                                      Foreground="{ThemeResource Accent.OnFill}"
                                                       IsTextScaleFactorEnabled="False" />
                                         </Border>
                                     </Grid>
@@ -411,7 +411,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Border Grid.Column="0" Background="{ThemeResource Surface.IslandFallback}"
-                                            BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
+                                            BorderThickness="0"
                                             CornerRadius="{ThemeResource Radius.Control}"
                                             Padding="{ThemeResource FirstRun.Preview.Chip.Padding}">
                                         <Grid ColumnSpacing="{ThemeResource Space.Compact}">
@@ -440,7 +440,7 @@
                                         </Grid>
                                     </Border>
                                     <Border Grid.Column="1" Background="{ThemeResource Surface.IslandFallback}"
-                                            BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
+                                            BorderThickness="0"
                                             CornerRadius="{ThemeResource Radius.Control}"
                                             Padding="{ThemeResource FirstRun.Preview.Chip.Padding}">
                                         <Grid ColumnSpacing="{ThemeResource Space.Compact}">
@@ -469,7 +469,7 @@
                                         </Grid>
                                     </Border>
                                     <Border Grid.Column="2" Background="{ThemeResource Surface.IslandFallback}"
-                                            BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
+                                            BorderThickness="0"
                                             CornerRadius="{ThemeResource Radius.Control}"
                                             Padding="{ThemeResource FirstRun.Preview.Chip.Padding}">
                                         <Grid ColumnSpacing="{ThemeResource Space.Compact}">
@@ -511,7 +511,7 @@
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
                                     <Border Grid.Row="0" Grid.Column="0" Background="{ThemeResource Surface.IslandFallback}"
-                                            BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
+                                            BorderThickness="0"
                                             CornerRadius="{ThemeResource Radius.Control}"
                                             Padding="{ThemeResource FirstRun.Preview.Chip.Padding}">
                                         <Grid ColumnSpacing="{ThemeResource Space.Compact}">
@@ -535,7 +535,7 @@
                                         </Grid>
                                     </Border>
                                     <Border Grid.Row="0" Grid.Column="1" Background="{ThemeResource Surface.IslandFallback}"
-                                            BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
+                                            BorderThickness="0"
                                             CornerRadius="{ThemeResource Radius.Control}"
                                             Padding="{ThemeResource FirstRun.Preview.Chip.Padding}">
                                         <Grid ColumnSpacing="{ThemeResource Space.Compact}">
@@ -559,7 +559,7 @@
                                         </Grid>
                                     </Border>
                                     <Border Grid.Row="1" Grid.Column="0" Background="{ThemeResource Surface.IslandFallback}"
-                                            BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
+                                            BorderThickness="0"
                                             CornerRadius="{ThemeResource Radius.Control}"
                                             Padding="{ThemeResource FirstRun.Preview.Chip.Padding}">
                                         <Grid ColumnSpacing="{ThemeResource Space.Compact}">
@@ -583,7 +583,7 @@
                                         </Grid>
                                     </Border>
                                     <Border Grid.Row="1" Grid.Column="1" Background="{ThemeResource Surface.IslandFallback}"
-                                            BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
+                                            BorderThickness="0"
                                             CornerRadius="{ThemeResource Radius.Control}"
                                             Padding="{ThemeResource FirstRun.Preview.Chip.Padding}">
                                         <Grid ColumnSpacing="{ThemeResource Space.Compact}">
