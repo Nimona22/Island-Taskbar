@@ -3,9 +3,9 @@ using System.Collections.Generic;
 
 namespace IslandTaskbar.Models
 {
-    internal enum ContrastColorRole { Background, Foreground, Disabled, Highlight }
+    internal enum ContrastColorRole { Background, Foreground, Disabled, Highlight, HighlightText }
 
-    internal enum ContrastSystemColor { Window, WindowText, GrayText, Highlight }
+    internal enum ContrastSystemColor { Window, WindowText, GrayText, Highlight, HighlightText }
 
     internal static class ContrastRoleMapping
     {
@@ -15,6 +15,7 @@ namespace IslandTaskbar.Models
             ContrastColorRole.Foreground => ContrastSystemColor.WindowText,
             ContrastColorRole.Disabled => ContrastSystemColor.GrayText,
             ContrastColorRole.Highlight => ContrastSystemColor.Highlight,
+            ContrastColorRole.HighlightText => ContrastSystemColor.HighlightText,
             _ => throw new ArgumentOutOfRangeException(nameof(role)),
         };
     }
@@ -40,7 +41,7 @@ namespace IslandTaskbar.Models
             ["Surface.ControlHover"] = ContrastColorRole.Highlight,
             ["Music.Control.Hover"] = ContrastColorRole.Highlight,
             ["Music.Surface"] = ContrastColorRole.Background,
-            ["Music.Play.Surface"] = ContrastColorRole.Background,
+            ["Music.Play.Surface"] = ContrastColorRole.Highlight,
             ["Text.Primary"] = ContrastColorRole.Foreground,
             ["Text.Secondary"] = ContrastColorRole.Foreground,
             ["Text.Muted"] = ContrastColorRole.Disabled,
@@ -58,7 +59,10 @@ namespace IslandTaskbar.Models
             ["Accent.Active.Fill"] = ContrastColorRole.Highlight,
             ["Accent.Active.Subtle"] = ContrastColorRole.Highlight,
             ["Accent.Border.Tint"] = ContrastColorRole.Foreground,
-            ["Accent.OnFill"] = ContrastColorRole.Background,
+            ["Accent.OnFill"] = ContrastColorRole.HighlightText,
+            ["Neutral.OnFill"] = ContrastColorRole.Background,
+            ["ControlCenter.Active.Border"] = ContrastColorRole.Highlight,
+            ["ControlCenter.Active.Background"] = ContrastColorRole.Background,
         };
     }
 }

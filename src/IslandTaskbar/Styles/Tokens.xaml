@@ -66,18 +66,18 @@
     <x:Double x:Key="Taskbar.Tray.ButtonSize">28</x:Double>
     <x:Double x:Key="Taskbar.Tray.IconSize">16</x:Double>
     <x:Double x:Key="Taskbar.Tray.DecodeWidth">32</x:Double>
-    <!-- US-024: Control Center Mode compact tonal tiles without 1px outlined boxes, DIP. -->
+    <!-- US-024: Control Center Mode bento cards with 1 DIP glass border, DIP. -->
     <Thickness x:Key="ControlCenter.Card.Padding">12,12,12,12</Thickness>
-    <Thickness x:Key="ControlCenter.Card.BorderThickness">0</Thickness>
+    <Thickness x:Key="ControlCenter.Card.BorderThickness">1</Thickness>
     <x:Double x:Key="ControlCenter.Card.MinHeight">56</x:Double>
-    <x:Double x:Key="ControlCenter.QuickToggle.MinHeight">56</x:Double>
+    <x:Double x:Key="ControlCenter.QuickToggle.MinHeight">80</x:Double>
     <x:Double x:Key="ControlCenter.Action.MinHeight">28</x:Double>
     <x:Double x:Key="ControlCenter.Icon.Size">14</x:Double>
-    <SolidColorBrush x:Key="ControlCenter.Active.Border" Color="#00FFFFFF" />
-    <SolidColorBrush x:Key="ControlCenter.Active.Background" Color="#1EFFFFFF" />
-    <!-- US-018 Stage 1: Notifications & Calendar Mode stacked tonal sections, DIP. -->
+    <SolidColorBrush x:Key="ControlCenter.Active.Border" Color="#3D4FE0" />
+    <SolidColorBrush x:Key="ControlCenter.Active.Background" Color="#243D4FE0" />
+    <!-- US-018 Stage 1: Notifications & Calendar Mode stacked bento cards with 1 DIP glass border, DIP. -->
     <Thickness x:Key="Notifications.Card.Padding">12,12,12,12</Thickness>
-    <Thickness x:Key="Notifications.Card.BorderThickness">0</Thickness>
+    <Thickness x:Key="Notifications.Card.BorderThickness">1</Thickness>
     <Thickness x:Key="Notifications.Item.Padding">8,6,8,6</Thickness>
     <Thickness x:Key="Notifications.Badge.Padding">6,1,6,1</Thickness>
     <x:Double x:Key="Notifications.Dismiss.Size">24</x:Double>
@@ -101,48 +101,50 @@
     <CornerRadius x:Key="StatusHud.Bar.CornerRadius">2</CornerRadius>
     <x:Double x:Key="StatusHud.Bar.MutedOpacity">0.55</x:Double>
     <x:Double x:Key="StatusHud.Value.MinWidth">40</x:Double>
-    <SolidColorBrush x:Key="Music.Text.Primary" Color="#F6F4F2" />
-    <SolidColorBrush x:Key="Music.Text.Secondary" Color="#D1CDC8" />
-    <SolidColorBrush x:Key="Music.Waveform.Fill" Color="#F9773D" />
-    <SolidColorBrush x:Key="Music.Ring.Fill" Color="#26ED936A" />
-    <SolidColorBrush x:Key="Music.Border" Color="#20FFFFFF" />
-    <SolidColorBrush x:Key="Music.Control.Hover" Color="#24B37D59" />
+    <SolidColorBrush x:Key="Music.Text.Primary" Color="#F2F3F8" />
+    <SolidColorBrush x:Key="Music.Text.Secondary" Color="#B0B4C2" />
+    <SolidColorBrush x:Key="Music.Waveform.Fill" Color="#3D4FE0" />
+    <SolidColorBrush x:Key="Music.Ring.Fill" Color="#265B6BE8" />
+    <SolidColorBrush x:Key="Music.Border" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="Music.Control.Hover" Color="#1FFFFFFF" />
     <LinearGradientBrush x:Key="Music.Surface" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#1F161413" Offset="0" />
-        <GradientStop Color="#1F161413" Offset="1" />
+        <GradientStop Color="#8C181A22" Offset="0" />
+        <GradientStop Color="#8C14161D" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="Music.Play.Surface" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#F9773D" Offset="0" />
-        <GradientStop Color="#F9773D" Offset="1" />
+        <GradientStop Color="#4E5FE8" Offset="0" />
+        <GradientStop Color="#3242C9" Offset="1" />
     </LinearGradientBrush>
 
-    <!-- Surface and color tokens (DESIGN_SYSTEM.md §4.1, refined warm obsidian glass) -->
-    <SolidColorBrush x:Key="Surface.IslandFallback" Color="#EB161413" />
-    <SolidColorBrush x:Key="Surface.ElevatedFallback" Color="#12FFFFFF" />
-    <SolidColorBrush x:Key="Surface.ControlHover" Color="#303039" />
+    <!-- Surface and color tokens (DESIGN_SYSTEM.md §4.1, lightweight frosted slate glass) -->
+    <SolidColorBrush x:Key="Surface.IslandFallback" Color="#14161D" />
+    <SolidColorBrush x:Key="Surface.ElevatedFallback" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="Surface.ControlHover" Color="#14FFFFFF" />
 
-    <SolidColorBrush x:Key="Text.Primary" Color="#F6F4F2" />
-    <SolidColorBrush x:Key="Text.Secondary" Color="#D1CDC8" />
-    <SolidColorBrush x:Key="Text.Muted" Color="#ACA7A2" />
+    <SolidColorBrush x:Key="Text.Primary" Color="#F2F3F8" />
+    <SolidColorBrush x:Key="Text.Secondary" Color="#B0B4C2" />
+    <SolidColorBrush x:Key="Text.Muted" Color="#9CA1B2" />
 
-    <SolidColorBrush x:Key="Border.Subtle" Color="#1CFFFFFF" />
-    <SolidColorBrush x:Key="Divider.Subtle" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="Border.Subtle" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="Divider.Subtle" Color="#18FFFFFF" />
 
     <SolidColorBrush x:Key="State.Success" Color="#45B879" />
     <SolidColorBrush x:Key="State.Warning" Color="#E6B450" />
     <SolidColorBrush x:Key="State.Error" Color="#E06B6B" />
 
     <SolidColorBrush x:Key="Accent.Platform" Color="{ThemeResource SystemAccentColor}" />
-    <!-- Accessible foreground on filled accent surfaces (6.89:1 WCAG AA normal / AAA large on #F9773D). -->
-    <SolidColorBrush x:Key="Accent.OnFill" Color="#141211" />
+    <!-- Accessible foreground on filled #3D4FE0 accent surfaces (5.59:1 WCAG AA contrast). -->
+    <SolidColorBrush x:Key="Accent.OnFill" Color="#F2F3F8" />
+    <!-- Accessible dark foreground on light neutral fills such as Text.Primary (16.31:1 WCAG AAA contrast). -->
+    <SolidColorBrush x:Key="Neutral.OnFill" Color="#14161D" />
 
     <!-- US-027: named accent theme color and brush tokens (zero hardcoded colors in code-behind). -->
-    <Color x:Key="Accent.Default.PrimaryColor">#F9773D</Color>
-    <Color x:Key="Accent.Default.SecondaryColor">#ED936A</Color>
-    <Color x:Key="Accent.Default.PlayStartColor">#F9773D</Color>
-    <Color x:Key="Accent.Default.PlayEndColor">#F9773D</Color>
-    <Color x:Key="Accent.Default.SubtleColor">#24FFFFFF</Color>
-    <Color x:Key="Accent.Default.BorderTintColor">#20FFFFFF</Color>
+    <Color x:Key="Accent.Default.PrimaryColor">#3D4FE0</Color>
+    <Color x:Key="Accent.Default.SecondaryColor">#5B6BE8</Color>
+    <Color x:Key="Accent.Default.PlayStartColor">#4E5FE8</Color>
+    <Color x:Key="Accent.Default.PlayEndColor">#3242C9</Color>
+    <Color x:Key="Accent.Default.SubtleColor">#263D4FE0</Color>
+    <Color x:Key="Accent.Default.BorderTintColor">#1FFFFFFF</Color>
     <SolidColorBrush x:Key="Accent.Default.Primary" Color="{StaticResource Accent.Default.PrimaryColor}" />
     <SolidColorBrush x:Key="Accent.Default.Secondary" Color="{StaticResource Accent.Default.SecondaryColor}" />
 
@@ -166,13 +168,13 @@
     <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="{StaticResource Accent.Default.SecondaryColor}" />
     <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="{StaticResource Accent.Default.PrimaryColor}" />
 
-    <!-- Shape and corner-radius tokens (DESIGN_SYSTEM.md §6, provisional DIP values) -->
-    <CornerRadius x:Key="Radius.Control">8</CornerRadius>
-    <CornerRadius x:Key="Radius.Card">12</CornerRadius>
-    <CornerRadius x:Key="Radius.Panel">16</CornerRadius>
+    <!-- Shape and corner-radius tokens (DESIGN_SYSTEM.md §6, DIP) -->
+    <CornerRadius x:Key="Radius.Control">12</CornerRadius>
+    <CornerRadius x:Key="Radius.Card">20</CornerRadius>
+    <CornerRadius x:Key="Radius.Panel">30</CornerRadius>
     <!-- Top edge stays flush (0) while lower corners are rounded per DESIGN_SYSTEM.md §6 and CONVENTIONS.md §C.2 -->
     <CornerRadius x:Key="Radius.Notch">0,0,12,12</CornerRadius>
-    <CornerRadius x:Key="Radius.Island">0,0,24,24</CornerRadius>
+    <CornerRadius x:Key="Radius.Island">0,0,30,30</CornerRadius>
 
     <!-- US-029: FirstRun welcome walkthrough, DIP; colors reuse named surface/text/accent tokens. -->
     <Thickness x:Key="FirstRun.TitleBar.Padding">16,0,16,0</Thickness>

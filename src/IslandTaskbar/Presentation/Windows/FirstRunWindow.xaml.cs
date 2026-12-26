@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using IslandTaskbar.Models;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -101,7 +102,9 @@ internal sealed partial class FirstRunWindow : Window
         Color surface = TokenOpaqueColor("Surface.IslandFallback");
         Color primaryText = TokenOpaqueColor("Text.Primary");
         Color secondaryText = TokenOpaqueColor("Text.Secondary");
-        Color hoverSurface = TokenOpaqueColor("Surface.ControlHover");
+        Color hoverOverlay = TokenColor("Surface.ControlHover");
+        Color hoverSurface = CompositeOver(surface, hoverOverlay);
+        Color pressedSurface = CompositeOver(hoverSurface, hoverOverlay);
 
         AppWindowTitleBar titleBar = AppWindow.TitleBar;
         titleBar.BackgroundColor = surface;
@@ -114,7 +117,7 @@ internal sealed partial class FirstRunWindow : Window
         titleBar.ButtonInactiveForegroundColor = secondaryText;
         titleBar.ButtonHoverBackgroundColor = hoverSurface;
         titleBar.ButtonHoverForegroundColor = primaryText;
-        titleBar.ButtonPressedBackgroundColor = hoverSurface;
+        titleBar.ButtonPressedBackgroundColor = pressedSurface;
         titleBar.ButtonPressedForegroundColor = primaryText;
     }
 
@@ -165,10 +168,21 @@ internal sealed partial class FirstRunWindow : Window
 
     private static Brush TokenBrush(string key) => (Brush)Application.Current.Resources[key];
 
+    private static Color TokenColor(string key) => ((SolidColorBrush)Application.Current.Resources[key]).Color;
+
     private static Color TokenOpaqueColor(string key)
     {
-        Color c = ((SolidColorBrush)Application.Current.Resources[key]).Color;
-        return Color.FromArgb(255, c.R, c.G, c.B);
+        Color c = TokenColor(key);
+        ColorContrast.RequireOpaque(new RgbaColor(c.A, c.R, c.G, c.B), key);
+        return c;
+    }
+
+    private static Color CompositeOver(Color background, Color overlay)
+    {
+        RgbaColor result = ColorContrast.CompositeOver(
+            new RgbaColor(background.A, background.R, background.G, background.B),
+            new RgbaColor(overlay.A, overlay.R, overlay.G, overlay.B));
+        return Color.FromArgb(result.A, result.R, result.G, result.B);
     }
 
     private static Thickness TokenThickness(string key) => (Thickness)Application.Current.Resources[key];

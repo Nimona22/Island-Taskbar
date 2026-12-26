@@ -106,7 +106,7 @@
                 <Setter Property="MinHeight" Value="0" />
                 <Setter Property="Padding" Value="0" />
                 <Setter Property="Background" Value="Transparent" />
-                <Setter Property="Tag" Value="{StaticResource Surface.ControlHover}" />
+                <Setter Property="controls:ButtonInteraction.WashBrush" Value="{StaticResource Surface.ControlHover}" />
                 <Setter Property="Foreground" Value="{StaticResource Text.Primary}" />
                 <Setter Property="CornerRadius" Value="{StaticResource Radius.Control}" />
                 <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -136,7 +136,8 @@
                                     </VisualStateGroup>
                                 </VisualStateManager.VisualStateGroups>
                                 <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" />
-                                <Border x:Name="InteractionWash" Background="{TemplateBinding Tag}"
+                                <Border x:Name="InteractionWash"
+                                        Background="{Binding Path=(controls:ButtonInteraction.WashBrush), RelativeSource={RelativeSource TemplatedParent}}"
                                         CornerRadius="{TemplateBinding CornerRadius}" Opacity="0"
                                         HighContrastAdjustment="None" />
                                 <ContentPresenter x:Name="ContentHost" Content="{TemplateBinding Content}"
@@ -150,7 +151,7 @@
             </Style>
             <Style x:Key="PrototypeMusicIconButton" TargetType="Button"
                    BasedOn="{StaticResource PrototypeIconButton}">
-                <Setter Property="Tag" Value="{StaticResource Music.Control.Hover}" />
+                <Setter Property="controls:ButtonInteraction.WashBrush" Value="{StaticResource Music.Control.Hover}" />
             </Style>
             <Style x:Key="LauncherChipButton" TargetType="Button"
                    BasedOn="{StaticResource PrototypeIconButton}">
@@ -1143,7 +1144,7 @@
                                 CornerRadius="{StaticResource Radius.Card}">
                             <Button Style="{StaticResource PrototypeIconButton}"
                                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                    VerticalContentAlignment="Top"
+                                    VerticalContentAlignment="Center"
                                     MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
                                     Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
                                     IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
@@ -1173,7 +1174,7 @@
                                 CornerRadius="{StaticResource Radius.Card}">
                             <Button Style="{StaticResource PrototypeIconButton}"
                                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                    VerticalContentAlignment="Top"
+                                    VerticalContentAlignment="Center"
                                     MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
                                     Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
                                     IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
@@ -1200,7 +1201,7 @@
                                 CornerRadius="{StaticResource Radius.Card}">
                             <Button Style="{StaticResource PrototypeIconButton}"
                                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                    VerticalContentAlignment="Top"
+                                    VerticalContentAlignment="Center"
                                     MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
                                     Padding="{StaticResource ControlCenter.Card.Padding}" UseSystemFocusVisuals="True"
                                     IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
@@ -1833,7 +1834,7 @@
                             <TextBox.Resources>
                                 <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{StaticResource Accent.Default.PrimaryColor}" />
                                 <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="ControlCenter.Active.Background" />
-                                <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="ControlCenter.Active.Background" />
+                                <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="Surface.ControlHover" />
                             </TextBox.Resources>
                         </TextBox>
                         <Button x:Name="LauncherCollapseButton" Grid.Column="2" Style="{StaticResource PrototypeMusicIconButton}"
@@ -1868,6 +1869,9 @@
                                             <ItemsStackPanel Orientation="Horizontal" />
                                         </ItemsPanelTemplate>
                                     </ListView.ItemsPanel>
+                                    <ListView.ItemContainerTransitions>
+                                        <TransitionCollection />
+                                    </ListView.ItemContainerTransitions>
                                     <ListView.ItemContainerStyle>
                                         <Style TargetType="ListViewItem">
                                             <Setter Property="IsTabStop" Value="False" />
@@ -1926,6 +1930,9 @@
                                                 <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="4" HorizontalAlignment="Left" />
                                             </ItemsPanelTemplate>
                                         </GridView.ItemsPanel>
+                                        <GridView.ItemContainerTransitions>
+                                            <TransitionCollection />
+                                        </GridView.ItemContainerTransitions>
                                         <GridView.ItemContainerStyle>
                                             <Style TargetType="GridViewItem">
                                                 <Setter Property="IsTabStop" Value="False" />

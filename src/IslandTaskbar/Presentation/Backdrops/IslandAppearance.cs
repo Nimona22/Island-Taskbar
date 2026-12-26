@@ -64,6 +64,7 @@ namespace IslandTaskbar.Presentation.Backdrops
                 ContrastSystemColor.WindowText => UIElementType.WindowText,
                 ContrastSystemColor.GrayText => UIElementType.GrayText,
                 ContrastSystemColor.Highlight => UIElementType.Highlight,
+                ContrastSystemColor.HighlightText => UIElementType.HighlightText,
                 _ => throw new ArgumentOutOfRangeException(nameof(role)),
             })));
             _idleSurface.Background = (Brush)Application.Current.Resources["Surface.IslandFallback"];

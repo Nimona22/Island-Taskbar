@@ -346,7 +346,6 @@ namespace IslandTaskbar.Presentation.Windows
             Windows.UI.Color playStart;
             Windows.UI.Color playEnd;
             Windows.UI.Color subtle;
-            Windows.UI.Color borderTint;
             switch (theme)
             {
                 case AccentTheme.OceanBlue:
@@ -355,7 +354,6 @@ namespace IslandTaskbar.Presentation.Windows
                     playStart = (Windows.UI.Color)resources["Accent.Ocean.PlayStartColor"];
                     playEnd = (Windows.UI.Color)resources["Accent.Ocean.PlayEndColor"];
                     subtle = (Windows.UI.Color)resources["Accent.Ocean.SubtleColor"];
-                    borderTint = (Windows.UI.Color)resources["Accent.Ocean.BorderTintColor"];
                     break;
                 case AccentTheme.SystemAccent:
                     Windows.UI.Color systemColor = _uiSettings.GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent);
@@ -368,7 +366,6 @@ namespace IslandTaskbar.Presentation.Windows
                     playStart = systemColor;
                     playEnd = systemColor;
                     subtle = Windows.UI.Color.FromArgb(0x29, systemColor.R, systemColor.G, systemColor.B);
-                    borderTint = Windows.UI.Color.FromArgb(0x66, systemColor.R, systemColor.G, systemColor.B);
                     break;
                 default:
                     primary = (Windows.UI.Color)resources["Accent.Default.PrimaryColor"];
@@ -376,16 +373,16 @@ namespace IslandTaskbar.Presentation.Windows
                     playStart = (Windows.UI.Color)resources["Accent.Default.PlayStartColor"];
                     playEnd = (Windows.UI.Color)resources["Accent.Default.PlayEndColor"];
                     subtle = (Windows.UI.Color)resources["Accent.Default.SubtleColor"];
-                    borderTint = (Windows.UI.Color)resources["Accent.Default.BorderTintColor"];
                     break;
             }
             if (resources["Music.Waveform.Fill"] is SolidColorBrush waveBrush) waveBrush.Color = primary;
             if (resources["Accent.Active.Fill"] is SolidColorBrush activeBrush) activeBrush.Color = primary;
             if (resources["Music.Ring.Fill"] is SolidColorBrush ringBrush) ringBrush.Color = secondary;
-            if (resources["Music.Control.Hover"] is SolidColorBrush hoverBrush) hoverBrush.Color = subtle;
             if (resources["Accent.Active.Subtle"] is SolidColorBrush subtleBrush) subtleBrush.Color = subtle;
-            if (resources["Music.Border"] is SolidColorBrush rimBrush) rimBrush.Color = borderTint;
-            if (resources["Accent.Border.Tint"] is SolidColorBrush borderTintBrush) borderTintBrush.Color = borderTint;
+            if (resources["ControlCenter.Active.Border"] is SolidColorBrush ccBorderBrush) ccBorderBrush.Color = primary;
+            Windows.UI.Color neutralBorder = (Windows.UI.Color)resources["Accent.Default.BorderTintColor"];
+            if (resources["Music.Border"] is SolidColorBrush rimBrush) rimBrush.Color = neutralBorder;
+            if (resources["Accent.Border.Tint"] is SolidColorBrush borderTintBrush) borderTintBrush.Color = neutralBorder;
             if (resources["Music.Play.Surface"] is LinearGradientBrush playBrush && playBrush.GradientStops.Count >= 2)
             {
                 playBrush.GradientStops[0].Color = playStart;
@@ -912,8 +909,7 @@ namespace IslandTaskbar.Presentation.Windows
                     BorderThickness = new Thickness(0),
                     CornerRadius = cardRadius,
                     Padding = itemPadding,
-                    Child = contentGrid,
-                    Opacity = 0.72
+                    Child = contentGrid
                 });
             }
         }
@@ -1804,55 +1800,87 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void SyncLauncherCategoryChips()
         {
-            foreach (UIElement child in LauncherCategoryStrip.Children)
-            {
-                if (child is Button existing)
-                    existing.Click -= OnLauncherCategoryChipClick;
-            }
-            LauncherCategoryStrip.Children.Clear();
-
             ResourceDictionary resources = Application.Current.Resources;
-            var chipStyle = (Style)WindowRoot.Resources["LauncherChipButton"];
-            var captionStyle = (Style)resources["Type.Caption"];
             var selectedBackground = (Brush)resources["Accent.Active.Fill"];
             var normalBackground = (Brush)resources["Surface.ElevatedFallback"];
+            var selectedBorder = (Brush)resources["Accent.Active.Fill"];
+            var normalBorder = (Brush)resources["Border.Subtle"];
             var onAccentText = (Brush)resources["Accent.OnFill"];
             var normalText = (Brush)resources["Text.Secondary"];
-            var chipPadding = (Thickness)resources["Launcher.Chip.Padding"];
-            var chipBorderThickness = (Thickness)resources["Launcher.Chip.BorderThickness"];
-            var chipRadius = (CornerRadius)resources["Launcher.Chip.Radius"];
 
-            foreach (LauncherCategory category in LauncherState.AvailableCategories)
+            if (!CategoryStripMatchesAvailableCategories())
             {
+                foreach (UIElement child in LauncherCategoryStrip.Children)
+                {
+                    if (child is Button existing)
+                        existing.Click -= OnLauncherCategoryChipClick;
+                }
+                LauncherCategoryStrip.Children.Clear();
+
+                var chipStyle = (Style)WindowRoot.Resources["LauncherChipButton"];
+                var captionStyle = (Style)resources["Type.Caption"];
+                var chipPadding = (Thickness)resources["Launcher.Chip.Padding"];
+                var chipBorderThickness = (Thickness)resources["Launcher.Chip.BorderThickness"];
+                var chipRadius = (CornerRadius)resources["Launcher.Chip.Radius"];
+
+                foreach (LauncherCategory category in LauncherState.AvailableCategories)
+                {
+                    string label = LauncherAppCategorizer.GetDisplayName(category);
+                    var pill = new Border
+                    {
+                        Padding = chipPadding,
+                        BorderThickness = chipBorderThickness,
+                        CornerRadius = chipRadius,
+                        Child = new TextBlock
+                        {
+                            Text = label,
+                            Style = captionStyle
+                        }
+                    };
+
+                    var chip = new Button
+                    {
+                        Style = chipStyle,
+                        Tag = category,
+                        Content = pill
+                    };
+                    AutomationProperties.SetAutomationId(chip, $"LauncherCategory_{category}");
+                    chip.Click += OnLauncherCategoryChipClick;
+                    LauncherCategoryStrip.Children.Add(chip);
+                }
+            }
+
+            foreach (UIElement child in LauncherCategoryStrip.Children)
+            {
+                if (child is not Button { Tag: LauncherCategory category } chip) continue;
                 bool isSelected = category == LauncherState.SelectedCategory;
                 string label = LauncherAppCategorizer.GetDisplayName(category);
-                var pill = new Border
+                if (chip.Content is Border pill)
                 {
-                    Padding = chipPadding,
-                    BorderThickness = chipBorderThickness,
-                    CornerRadius = chipRadius,
-                    Background = isSelected ? selectedBackground : normalBackground,
-                    Child = new TextBlock
+                    pill.Background = isSelected ? selectedBackground : normalBackground;
+                    pill.BorderBrush = isSelected ? selectedBorder : normalBorder;
+                    if (pill.Child is TextBlock text)
                     {
-                        Text = label,
-                        Style = captionStyle,
-                        Foreground = isSelected ? onAccentText : normalText,
-                        FontWeight = isSelected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal
+                        text.Foreground = isSelected ? onAccentText : normalText;
+                        text.FontWeight = isSelected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
                     }
-                };
-
-                var chip = new Button
-                {
-                    Style = chipStyle,
-                    Tag = category,
-                    Content = pill
-                };
-                AutomationProperties.SetAutomationId(chip, $"LauncherCategory_{category}");
+                }
                 AutomationProperties.SetName(chip, isSelected ? $"{label}, selected" : label);
                 AutomationProperties.SetItemStatus(chip, isSelected ? "Selected" : "");
-                chip.Click += OnLauncherCategoryChipClick;
-                LauncherCategoryStrip.Children.Add(chip);
             }
+        }
+
+        private bool CategoryStripMatchesAvailableCategories()
+        {
+            if (LauncherCategoryStrip.Children.Count != LauncherState.AvailableCategories.Count)
+                return false;
+            for (int i = 0; i < LauncherState.AvailableCategories.Count; i++)
+            {
+                if (LauncherCategoryStrip.Children[i] is not Button { Tag: LauncherCategory existingCategory }
+                    || existingCategory != LauncherState.AvailableCategories[i])
+                    return false;
+            }
+            return true;
         }
 
         private void SyncLauncherRecentSearches()
@@ -3610,11 +3638,13 @@ namespace IslandTaskbar.Presentation.Windows
             if (stylePrimaryAsNeutralAccent)
             {
                 dialog.Resources["AccentButtonBackground"] = resources["Text.Primary"];
-                dialog.Resources["AccentButtonForeground"] = resources["Accent.OnFill"];
+                dialog.Resources["AccentButtonForeground"] = resources["Neutral.OnFill"];
                 dialog.Resources["AccentButtonBackgroundPointerOver"] = resources["Text.Secondary"];
-                dialog.Resources["AccentButtonForegroundPointerOver"] = resources["Accent.OnFill"];
+                dialog.Resources["AccentButtonForegroundPointerOver"] = resources["Neutral.OnFill"];
                 dialog.Resources["AccentButtonBackgroundPressed"] = resources["Text.Muted"];
-                dialog.Resources["AccentButtonForegroundPressed"] = resources["Accent.OnFill"];
+                dialog.Resources["AccentButtonForegroundPressed"] = resources["Neutral.OnFill"];
+                dialog.Resources["AccentButtonBackgroundDisabled"] = resources["Border.Subtle"];
+                dialog.Resources["AccentButtonForegroundDisabled"] = resources["Text.Muted"];
             }
         }
 

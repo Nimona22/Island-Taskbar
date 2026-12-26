@@ -91,19 +91,19 @@ static class HighContrastChecks
                 ContrastRoleMapping.SystemColor(entry.Value) != ContrastRoleMapping.SystemColor(ContrastColorRole.Background)),
             "future hover or pressed tokens cannot silently map back to the background role");
         var hoverPalette = new ContrastPalette<string>();
-        string normalHover = "#24B37D59";
+        string normalHover = "#1FFFFFFF";
         hoverPalette.Add(normalHover, roles["Music.Control.Hover"], value => normalHover = value);
         hoverPalette.Apply(role => "system-" + ContrastRoleMapping.SystemColor(role));
         check(normalHover == "system-Highlight" && normalHover != "system-Window",
             "hover interaction token recolors through its selected semantic contrast role");
         hoverPalette.Restore();
-        check(normalHover == "#24B37D59",
+        check(normalHover == "#1FFFFFFF",
             "restoring normal mode preserves the original hover token value");
         string? TokenColor(string key) => tokenDocument.Root!.Elements()
             .Where(element => element.Attributes().Any(attribute => attribute.Name.LocalName == "Key" && attribute.Value == key))
             .Select(element => element.Attributes().FirstOrDefault(attribute => attribute.Name.LocalName == "Color")?.Value)
             .FirstOrDefault();
-        check(TokenColor("Surface.ControlHover") == "#303039" && TokenColor("Music.Control.Hover") == "#24B37D59",
+        check(TokenColor("Surface.ControlHover") == "#14FFFFFF" && TokenColor("Music.Control.Hover") == "#1FFFFFFF",
             "normal-mode interaction token colors are unchanged");
 
         var windowDocument = System.Xml.Linq.XDocument.Load(Path.Combine(AppContext.BaseDirectory, "IslandWindow.xaml"));

@@ -8,12 +8,16 @@
   <ItemGroup>
     <Compile Include="../../src/IslandTaskbar/Adapters/Implementations/AudioEndpointOwner.cs" Link="AudioEndpointOwner.cs" />
     <Compile Include="../../src/IslandTaskbar/Models/ContrastPalette.cs" Link="ContrastPalette.cs" />
+    <Compile Include="../../src/IslandTaskbar/Models/ColorContrast.cs" Link="ColorContrast.cs" />
     <Compile Include="../../src/IslandTaskbar/Presentation/Backdrops/BackdropLifetime.cs" Link="BackdropLifetime.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/HighContrastCoordinator.cs" Link="HighContrastCoordinator.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IHighContrastSource.cs" Link="IHighContrastSource.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IIslandAppearance.cs" Link="IIslandAppearance.cs" />
     <None Include="../../src/IslandTaskbar/Styles/Tokens.xaml" Link="DisplayTokens.xaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../src/IslandTaskbar/Presentation/Windows/IslandWindow.xaml" Link="IslandWindow.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/IslandTaskbar/Presentation/Windows/IslandWindow.xaml.cs" Link="IslandWindow.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/IslandTaskbar/Presentation/Windows/FirstRunWindow.xaml" Link="FirstRunWindow.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/IslandTaskbar/Presentation/Windows/FirstRunWindow.xaml.cs" Link="FirstRunWindow.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../src/IslandTaskbar/Services/DisplayRefreshCoordinator.cs" Link="DisplayRefreshCoordinator.cs" />
     <Compile Include="../../src/IslandTaskbar/Adapters/Interfaces/IShellLifecycleSource.cs" Link="IShellLifecycleSource.cs" />
     <Compile Include="../../src/IslandTaskbar/Services/ShellLifecycleCoordinator.cs" Link="ShellLifecycleCoordinator.cs" />

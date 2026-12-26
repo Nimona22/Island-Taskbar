@@ -67,8 +67,46 @@
             </Style>
             <Style x:Key="FirstRunNextButton" TargetType="Button" BasedOn="{StaticResource FirstRunButton}">
                 <Setter Property="Background" Value="{ThemeResource Text.Primary}" />
-                <Setter Property="Foreground" Value="{ThemeResource Accent.OnFill}" />
+                <Setter Property="Foreground" Value="{ThemeResource Neutral.OnFill}" />
                 <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid>
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="ButtonSurface.Background" Value="{ThemeResource Text.Secondary}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="ButtonSurface.Background" Value="{ThemeResource Text.Muted}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="ButtonSurface.Opacity" Value="0.5" />
+                                                <Setter Target="ButtonContent.Opacity" Value="0.5" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                        CornerRadius="{TemplateBinding CornerRadius}" />
+                                <ContentPresenter x:Name="ButtonContent" Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  Margin="{TemplateBinding Padding}"
+                                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
             <Style x:Key="FirstRunPrimaryButton" TargetType="Button" BasedOn="{StaticResource FirstRunButton}">
                 <Setter Property="Background" Value="{ThemeResource Music.Play.Surface}" />
