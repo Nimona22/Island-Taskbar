@@ -176,15 +176,17 @@ internal sealed partial class FirstRunWindow : Window
     private void OnNext(object sender, RoutedEventArgs e)
     {
         if (_step >= StepCount) return;
+        FocusState focusState = NextButton.FocusState == FocusState.Keyboard ? FocusState.Keyboard : FocusState.Programmatic;
         ShowStep(_step + 1);
-        if (_step == StepCount) ContinueButton.Focus(FocusState.Programmatic);
+        if (_step == StepCount) ContinueButton.Focus(focusState);
     }
 
     private void OnBack(object sender, RoutedEventArgs e)
     {
         if (_step <= 1) return;
+        FocusState focusState = BackButton.FocusState == FocusState.Keyboard ? FocusState.Keyboard : FocusState.Programmatic;
         ShowStep(_step - 1);
-        if (_step == 1) NextButton.Focus(FocusState.Programmatic);
+        if (_step == 1) NextButton.Focus(focusState);
     }
 
     private void OnStepDotClick(object sender, RoutedEventArgs e)
@@ -208,5 +210,14 @@ internal sealed partial class FirstRunWindow : Window
     {
         args.Handled = true;
         Close();
+    }
+
+    private void OnBackAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (_step <= 1) return;
+        args.Handled = true;
+        ShowStep(_step - 1);
+        if (_step == 1) NextButton.Focus(FocusState.Keyboard);
+        else BackButton.Focus(FocusState.Keyboard);
     }
 }

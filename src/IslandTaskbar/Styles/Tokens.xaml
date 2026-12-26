@@ -46,9 +46,9 @@
     <x:Double x:Key="Taskbar.Title.Width">68</x:Double>
     <x:Double x:Key="AppPicker.List.MaxHeight">240</x:Double>
     <x:Double x:Key="AppPicker.Panel.MinHeight">512</x:Double>
-    <x:Double x:Key="Settings.Panel.MinHeight">560</x:Double>
+    <x:Double x:Key="Settings.Panel.MinHeight">616</x:Double>
     <x:Double x:Key="Settings.Dialog.MaxWidth">376</x:Double>
-    <x:Double x:Key="Settings.Dialog.MaxHeight">480</x:Double>
+    <x:Double x:Key="Settings.Dialog.MaxHeight">500</x:Double>
     <x:Double x:Key="AppPicker.Icon.Size">24</x:Double>
     <x:Double x:Key="Taskbar.Icon.Size">22</x:Double>
     <x:Double x:Key="Taskbar.Indicator.ActiveWidth">20</x:Double>
@@ -80,7 +80,7 @@
     <Thickness x:Key="Notifications.Card.BorderThickness">0</Thickness>
     <Thickness x:Key="Notifications.Item.Padding">8,6,8,6</Thickness>
     <Thickness x:Key="Notifications.Badge.Padding">6,1,6,1</Thickness>
-    <x:Double x:Key="Notifications.Dismiss.Size">22</x:Double>
+    <x:Double x:Key="Notifications.Dismiss.Size">24</x:Double>
     <x:Double x:Key="Notifications.List.MaxHeight">200</x:Double>
     <x:Double x:Key="Notifications.Icon.Size">14</x:Double>
     <x:Double x:Key="Calendar.Day.Height">28</x:Double>
@@ -102,7 +102,7 @@
     <x:Double x:Key="StatusHud.Bar.MutedOpacity">0.55</x:Double>
     <x:Double x:Key="StatusHud.Value.MinWidth">40</x:Double>
     <SolidColorBrush x:Key="Music.Text.Primary" Color="#F6F4F2" />
-    <SolidColorBrush x:Key="Music.Text.Secondary" Color="#BEB9B3" />
+    <SolidColorBrush x:Key="Music.Text.Secondary" Color="#D1CDC8" />
     <SolidColorBrush x:Key="Music.Waveform.Fill" Color="#F9773D" />
     <SolidColorBrush x:Key="Music.Ring.Fill" Color="#26ED936A" />
     <SolidColorBrush x:Key="Music.Border" Color="#20FFFFFF" />
@@ -122,8 +122,8 @@
     <SolidColorBrush x:Key="Surface.ControlHover" Color="#303039" />
 
     <SolidColorBrush x:Key="Text.Primary" Color="#F6F4F2" />
-    <SolidColorBrush x:Key="Text.Secondary" Color="#C7C3BE" />
-    <SolidColorBrush x:Key="Text.Muted" Color="#9A9590" />
+    <SolidColorBrush x:Key="Text.Secondary" Color="#D1CDC8" />
+    <SolidColorBrush x:Key="Text.Muted" Color="#ACA7A2" />
 
     <SolidColorBrush x:Key="Border.Subtle" Color="#1CFFFFFF" />
     <SolidColorBrush x:Key="Divider.Subtle" Color="#14FFFFFF" />

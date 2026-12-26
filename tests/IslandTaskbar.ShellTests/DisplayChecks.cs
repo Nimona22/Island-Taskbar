@@ -122,6 +122,22 @@ static class DisplayChecks
                 $"{textName} remains scalable with Windows text scaling (XAML structural check)");
         }
 
+        // UI/UX engineering checks: WCAG 24 DIP pointer minimum, accurate launcher tooltips, and grid/search keyboard hooks.
+        check(Token("Notifications.Dismiss.Size") >= 24.0,
+            "Notifications.Dismiss.Size meets WCAG 2.2 AA 24x24 DIP minimum pointer target size");
+        check(Token("Settings.Panel.MinHeight") >= 616.0 && Token("Settings.Dialog.MaxHeight") >= 500.0,
+            "Settings dialog panel tokens fit all sections without clipping controls above the scroll fold");
+        string? AttrVal(System.Xml.Linq.XElement? el, string localName) =>
+            el?.Attributes().FirstOrDefault(a => a.Name.LocalName == localName)?.Value;
+        check(AttrVal(Named("StartButton"), "ToolTipService.ToolTip") == "Start launcher" &&
+            AttrVal(Named("SearchButton"), "ToolTipService.ToolTip") == "Search apps and windows",
+            "Taskbar Start and Search tooltips accurately describe the in-Island Launcher and Search experience");
+        check(AttrVal(Named("CalendarDaysGrid"), "KeyDown") == "OnCalendarDaysKeyDown" &&
+            AttrVal(Named("LauncherAppsGrid"), "KeyDown") == "OnLauncherAppsGridKeyDown" &&
+            AttrVal(Named("LauncherSearchResults"), "KeyDown") == "OnLauncherSearchResultsKeyDown" &&
+            AttrVal(Named("LauncherSearchBox"), "PreviewKeyDown") == "OnLauncherSearchBoxPreviewKeyDown",
+            "Calendar, Launcher grid, and Search expose keyboard grid/list/activation handlers (XAML structural check)");
+
         var source = new Source();
         var queue = new Queue<Action>();
         int refreshes = 0, state = 0, applied = 0;

@@ -88,6 +88,7 @@ namespace IslandTaskbar.Presentation.Windows
         private bool _isContextMenuOpen;
         private bool _wasMouseDown;
         private bool _openedByKeyboard;
+        private Control? _lastTaskbarReturnTarget;
         private bool _allowClose;
         private bool _closing;
         private readonly Func<Task> _prepareShutdownAsync;
@@ -520,7 +521,8 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnClockNotificationsClick(object sender, RoutedEventArgs e)
         {
             if (_closing || _isClosed) return;
-            _openedByKeyboard = TaskbarClock.FocusState == FocusState.Keyboard;
+            _openedByKeyboard = IsKeyboardOrigin(sender);
+            _lastTaskbarReturnTarget = TaskbarClock;
             IslandState.OpenNotifications();
         }
 
@@ -1223,7 +1225,8 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnStatusHudClick(object sender, RoutedEventArgs e)
         {
             if (_closing || _isClosed) return;
-            _openedByKeyboard = false;
+            _openedByKeyboard = IsKeyboardOrigin(sender);
+            _lastTaskbarReturnTarget = null;
             IslandState.OpenControlCenter();
             StatusHudState.Dismiss();
             StatusHudState.SetHovered(false);
@@ -1341,6 +1344,7 @@ namespace IslandTaskbar.Presentation.Windows
         private void OnIslandToggleClick(object sender, RoutedEventArgs e)
         {
             _openedByKeyboard = IslandToggle.FocusState == FocusState.Keyboard;
+            _lastTaskbarReturnTarget = null;
             IslandState.OpenTaskbar();
         }
 
@@ -1349,6 +1353,7 @@ namespace IslandTaskbar.Presentation.Windows
         private async void OnSettingsClick(object sender, RoutedEventArgs e)
         {
             if (_closing || _isClosed || DialogOpen) return;
+            bool openedByKeyboard = IsKeyboardOrigin(sender);
             _settingsDialogOpen = true;
             _autoDismissTimer.Stop();
             _taskbarMeasureDirty = true;
@@ -1450,8 +1455,8 @@ namespace IslandTaskbar.Presentation.Windows
                 var sectionStyle = (Style)resources["Type.Caption"];
                 var captionStyle = (Style)resources["Type.Caption"];
                 var mutedBrush = (Microsoft.UI.Xaml.Media.Brush)resources["Text.Muted"];
-                double sectionSpace = (double)resources["Space.Section"];
-                double compactSpace = (double)resources["Space.Compact"];
+                double standardSpace = (double)resources["Space.Standard"];
+                double microSpace = (double)resources["Space.Micro"];
                 double settingsMaxWidth = (double)resources["Settings.Dialog.MaxWidth"];
                 double settingsMaxHeight = (double)resources["Settings.Dialog.MaxHeight"];
                 TextBlock SectionHeader(string text) => new()
@@ -1463,14 +1468,14 @@ namespace IslandTaskbar.Presentation.Windows
                 };
                 var contentPanel = new StackPanel
                 {
-                    Spacing = sectionSpace,
+                    Spacing = standardSpace,
                     MaxWidth = settingsMaxWidth,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     Children =
                     {
                         new StackPanel
                         {
-                            Spacing = compactSpace,
+                            Spacing = microSpace,
                             Children =
                             {
                                 SectionHeader("General"),
@@ -1486,7 +1491,7 @@ namespace IslandTaskbar.Presentation.Windows
                         },
                         new StackPanel
                         {
-                            Spacing = compactSpace,
+                            Spacing = microSpace,
                             Children =
                             {
                                 SectionHeader("Appearance"),
@@ -1496,7 +1501,7 @@ namespace IslandTaskbar.Presentation.Windows
                         },
                         new StackPanel
                         {
-                            Spacing = compactSpace,
+                            Spacing = microSpace,
                             Children =
                             {
                                 SectionHeader("Behavior"),
@@ -1526,23 +1531,7 @@ namespace IslandTaskbar.Presentation.Windows
                     RequestedTheme = ElementTheme.Dark,
                     XamlRoot = WindowRoot.XamlRoot
                 };
-                dialog.Resources["ContentDialogPadding"] = new Thickness(16);
-                dialog.Resources["ContentDialogMinWidth"] = 320d;
-                dialog.Resources["ContentDialogMaxWidth"] = 408d;
-                dialog.Resources["ContentDialogBackground"] = resources["Surface.IslandFallback"];
-                dialog.Resources["ContentDialogBorderBrush"] = resources["Border.Subtle"];
-                dialog.Resources["AccentButtonBackground"] = resources["Text.Primary"];
-                dialog.Resources["AccentButtonForeground"] = resources["Accent.OnFill"];
-                dialog.Resources["AccentButtonBackgroundPointerOver"] = resources["Text.Secondary"];
-                dialog.Resources["AccentButtonForegroundPointerOver"] = resources["Accent.OnFill"];
-                dialog.Resources["AccentButtonBackgroundPressed"] = resources["Text.Muted"];
-                dialog.Resources["AccentButtonForegroundPressed"] = resources["Accent.OnFill"];
-                dialog.Resources["ToggleSwitchFillOn"] = resources["Accent.Active.Fill"];
-                dialog.Resources["ToggleSwitchFillOnPointerOver"] = resources["Accent.Active.Fill"];
-                dialog.Resources["ToggleSwitchFillOnPressed"] = resources["Accent.Active.Fill"];
-                dialog.Resources["ToggleSwitchKnobFillOn"] = resources["Accent.OnFill"];
-                dialog.Resources["ToggleSwitchKnobFillOnPointerOver"] = resources["Accent.OnFill"];
-                dialog.Resources["ToggleSwitchKnobFillOnPressed"] = resources["Accent.OnFill"];
+                ApplyIslandDialogTheme(dialog, resources, stylePrimaryAsNeutralAccent: true);
                 dialog.CloseButtonClick += OnSettingsExitClick;
                 _settingsExitRequested = false;
                 await dialog.ShowAsync();
@@ -1559,6 +1548,7 @@ namespace IslandTaskbar.Presentation.Windows
                     RequestedTheme = ElementTheme.Dark,
                     XamlRoot = WindowRoot.XamlRoot
                 };
+                ApplyIslandDialogTheme(dialog, Application.Current.Resources, stylePrimaryAsNeutralAccent: false);
                 try { await dialog.ShowAsync(); }
                 catch (InvalidOperationException) { }
             }
@@ -1581,6 +1571,8 @@ namespace IslandTaskbar.Presentation.Windows
                     _taskbarMeasureDirty = true;
                     UpdateDynamicTaskbarHeight();
                     WindowRoot.InvalidateMeasure();
+                    if (openedByKeyboard && IslandState.Mode == IslandMode.Taskbar)
+                        SettingsButton.Focus(FocusState.Keyboard);
                     EvaluateAutoDismiss();
                 }
             }
@@ -1711,23 +1703,25 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void OnStartClick(object sender, RoutedEventArgs e)
         {
-            _openedByKeyboard = false;
+            _openedByKeyboard = IsKeyboardOrigin(sender);
+            _lastTaskbarReturnTarget = StartButton;
             LauncherState.SetMode(searchFirst: false);
             IslandState.OpenLauncher();
         }
         private void OnSearchClick(object sender, RoutedEventArgs e)
         {
-            _openedByKeyboard = false;
+            _openedByKeyboard = IsKeyboardOrigin(sender);
+            _lastTaskbarReturnTarget = SearchButton;
             LauncherState.SetMode(searchFirst: true);
             IslandState.OpenLauncher();
-            FocusLauncherSearch();
+            FocusLauncherSearch(_openedByKeyboard ? FocusState.Keyboard : FocusState.Programmatic);
         }
 
-        private void FocusLauncherSearch() =>
+        private void FocusLauncherSearch(FocusState focusState = FocusState.Programmatic) =>
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
             {
                 if (_isClosed || _closing || IslandState.Mode != IslandMode.Launcher) return;
-                LauncherSearchBox.Focus(FocusState.Programmatic);
+                LauncherSearchBox.Focus(focusState);
             });
 
         private async Task OpenShellAsync(ShellExperience experience)
@@ -1933,7 +1927,11 @@ namespace IslandTaskbar.Presentation.Windows
             IslandState.Collapse();
         }
 
-        private void OnLauncherBackClick(object sender, RoutedEventArgs e) => IslandState.OpenTaskbar();
+        private void OnLauncherBackClick(object sender, RoutedEventArgs e)
+        {
+            _openedByKeyboard = IsKeyboardOrigin(sender);
+            IslandState.OpenTaskbar();
+        }
 
         private async void OnLauncherAppTileClick(object sender, RoutedEventArgs e)
         {
@@ -1996,20 +1994,27 @@ namespace IslandTaskbar.Presentation.Windows
                 RequestedTheme = ElementTheme.Dark,
                 XamlRoot = WindowRoot.XamlRoot
             };
+            ApplyIslandDialogTheme(dialog, Application.Current.Resources, stylePrimaryAsNeutralAccent: false);
             return await dialog.ShowAsync() == ContentDialogResult.Primary;
         }
 
         private void OnOpenTaskbarClick(object sender, RoutedEventArgs e)
         {
-            _openedByKeyboard = false;
+            _openedByKeyboard = IsKeyboardOrigin(sender);
             IslandState.OpenTaskbar();
         }
         private void OnOpenControlCenterClick(object sender, RoutedEventArgs e)
         {
-            _openedByKeyboard = false;
+            _openedByKeyboard = IsKeyboardOrigin(sender);
+            _lastTaskbarReturnTarget = TaskbarOpenControlCenterButton;
             IslandState.OpenControlCenter();
         }
-        private void OnOpenMusicClick(object sender, RoutedEventArgs e) => IslandState.OpenMusic(MusicState.HasSession);
+        private void OnOpenMusicClick(object sender, RoutedEventArgs e)
+        {
+            _openedByKeyboard = IsKeyboardOrigin(sender);
+            if (_expandedMode == IslandMode.Taskbar) _lastTaskbarReturnTarget = TaskbarOpenMusicButton;
+            IslandState.OpenMusic(MusicState.HasSession);
+        }
 
         private void OnControlCenterStateChanged(object? sender, PropertyChangedEventArgs e)
         {
@@ -2299,6 +2304,7 @@ namespace IslandTaskbar.Presentation.Windows
                 _isPointerPressedInside = false;
                 _hasKeyboardFocusInside = false;
                 _openedByKeyboard = false;
+                _lastTaskbarReturnTarget = null;
                 _wasMouseDown = false;
             }
             if (IslandState.Mode != IslandMode.Status)
@@ -2339,10 +2345,20 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void OnPrototypeKeyDown(object sender, KeyRoutedEventArgs e)
         {
-            if (_isExpanded && !DialogOpen && e.Key == VirtualKey.Escape)
+            if (!_isExpanded || DialogOpen) return;
+            if (e.Key == VirtualKey.Escape)
             {
                 if (IslandState.Mode == IslandMode.Status) StatusHudState.Dismiss();
                 IslandState.Collapse();
+                e.Handled = true;
+                return;
+            }
+            bool isAltDown = (InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu) & Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
+            if ((e.Key == VirtualKey.GoBack || (isAltDown && e.Key == VirtualKey.Left))
+                && IslandState.Mode is IslandMode.ControlCenter or IslandMode.Notifications or IslandMode.Launcher or IslandMode.Music)
+            {
+                _openedByKeyboard = true;
+                IslandState.OpenTaskbar();
                 e.Handled = true;
             }
         }
@@ -3034,6 +3050,7 @@ namespace IslandTaskbar.Presentation.Windows
                 Content = new StackPanel { Spacing = (double)resources["Space.Compact"],
                     Children = { search, status, list, browse } }
             };
+            ApplyIslandDialogTheme(dialog, resources, stylePrimaryAsNeutralAccent: false);
             InstalledAppCandidate? selected = null;
             bool useBrowse = false;
             list.ItemClick += (_, args) =>
@@ -3079,6 +3096,7 @@ namespace IslandTaskbar.Presentation.Windows
         private async void OnAddApplicationClick(object sender, RoutedEventArgs e)
         {
             if (_closing || _isClosed || DialogOpen) return;
+            bool openedByKeyboard = IsKeyboardOrigin(sender);
             _appPickerDialogOpen = true;
             _autoDismissTimer.Stop();
             try
@@ -3093,6 +3111,8 @@ namespace IslandTaskbar.Presentation.Windows
                 if (!_closing && !_isClosed)
                 {
                     UpdateDynamicTaskbarHeight();
+                    if (openedByKeyboard && IslandState.Mode == IslandMode.Taskbar)
+                        AddApplicationButton.Focus(FocusState.Keyboard);
                     EvaluateAutoDismiss();
                 }
             }
@@ -3533,8 +3553,12 @@ namespace IslandTaskbar.Presentation.Windows
             return false;
         }
 
+        private static bool IsAltModifierDown() =>
+            (InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Menu) & Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
+
         private void OnTaskbarKeyDown(object sender, KeyRoutedEventArgs e)
         {
+            if (IsAltModifierDown()) return;
             if (e.Key is not (VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down or VirtualKey.Home or VirtualKey.End)) return;
             int columns = _taskbarWidthMode == TaskbarWidthMode.Wide ? 5 : 4;
             if (e.OriginalSource is FrameworkElement { DataContext: PinnedAppItemViewModel pin })
@@ -3567,13 +3591,203 @@ namespace IslandTaskbar.Presentation.Windows
             e.Handled = true;
         }
 
+        private static bool IsKeyboardOrigin(object sender) =>
+            sender is Control { FocusState: FocusState.Keyboard };
+
+        private static void ApplyIslandDialogTheme(ContentDialog dialog, ResourceDictionary resources, bool stylePrimaryAsNeutralAccent)
+        {
+            dialog.Resources["ContentDialogPadding"] = new Thickness(16);
+            dialog.Resources["ContentDialogMinWidth"] = 320d;
+            dialog.Resources["ContentDialogMaxWidth"] = 408d;
+            dialog.Resources["ContentDialogBackground"] = resources["Surface.IslandFallback"];
+            dialog.Resources["ContentDialogBorderBrush"] = resources["Border.Subtle"];
+            dialog.Resources["ToggleSwitchFillOn"] = resources["Accent.Active.Fill"];
+            dialog.Resources["ToggleSwitchFillOnPointerOver"] = resources["Accent.Active.Fill"];
+            dialog.Resources["ToggleSwitchFillOnPressed"] = resources["Accent.Active.Fill"];
+            dialog.Resources["ToggleSwitchKnobFillOn"] = resources["Accent.OnFill"];
+            dialog.Resources["ToggleSwitchKnobFillOnPointerOver"] = resources["Accent.OnFill"];
+            dialog.Resources["ToggleSwitchKnobFillOnPressed"] = resources["Accent.OnFill"];
+            if (stylePrimaryAsNeutralAccent)
+            {
+                dialog.Resources["AccentButtonBackground"] = resources["Text.Primary"];
+                dialog.Resources["AccentButtonForeground"] = resources["Accent.OnFill"];
+                dialog.Resources["AccentButtonBackgroundPointerOver"] = resources["Text.Secondary"];
+                dialog.Resources["AccentButtonForegroundPointerOver"] = resources["Accent.OnFill"];
+                dialog.Resources["AccentButtonBackgroundPressed"] = resources["Text.Muted"];
+                dialog.Resources["AccentButtonForegroundPressed"] = resources["Accent.OnFill"];
+            }
+        }
+
+        private async void OnLauncherSearchBoxPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (_isClosed || _closing || DialogOpen) return;
+            if (e.Key == VirtualKey.Enter && LauncherState.ShowSearchList && LauncherState.SearchResults.Count > 0)
+            {
+                e.Handled = true;
+                try { await LauncherState.ActivateOrLaunchAsync(LauncherState.SearchResults[0]); }
+                catch (Exception failure) { Debug.WriteLine($"Launcher Enter activation failed: {failure.GetType().Name}."); }
+                return;
+            }
+            if (e.Key == VirtualKey.Down)
+            {
+                if (LauncherState.ShowSearchList && LauncherState.HasSearchResults)
+                {
+                    FocusSearchResult(0);
+                    e.Handled = true;
+                }
+                else if (LauncherState.ShowStartGrid && LauncherState.HasApps)
+                {
+                    FocusLauncherApp(0);
+                    e.Handled = true;
+                }
+            }
+        }
+
+        private void OnLauncherAppsGridKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (IsAltModifierDown()) return;
+            if (e.Key is not (VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down or VirtualKey.Home or VirtualKey.End)) return;
+            if (e.OriginalSource is not FrameworkElement { DataContext: AppPickerItemViewModel item }) return;
+            int count = LauncherState.FilteredApps.Count;
+            if (count == 0) return;
+            int columns = _taskbarWidthMode == TaskbarWidthMode.Wide ? 5 : 4;
+            int index = LauncherState.FilteredApps.IndexOf(item);
+            if (index < 0) return;
+            if (e.Key == VirtualKey.Up && index < columns)
+            {
+                LauncherSearchBox.Focus(FocusState.Keyboard);
+                e.Handled = true;
+                return;
+            }
+            int nextIndex = e.Key switch
+            {
+                VirtualKey.Left => index - 1,
+                VirtualKey.Right => index + 1,
+                VirtualKey.Up => index - columns,
+                VirtualKey.Down => index + columns,
+                VirtualKey.Home => 0,
+                _ => count - 1
+            };
+            FocusLauncherApp(Math.Clamp(nextIndex, 0, count - 1));
+            e.Handled = true;
+        }
+
+        private void OnLauncherSearchResultsKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key is not (VirtualKey.Up or VirtualKey.Down or VirtualKey.Home or VirtualKey.End)) return;
+            if (e.OriginalSource is not FrameworkElement { DataContext: LauncherSearchResultItemViewModel item }) return;
+            int count = LauncherState.SearchResults.Count;
+            if (count == 0) return;
+            int index = LauncherState.SearchResults.IndexOf(item);
+            if (index < 0) return;
+            if (e.Key == VirtualKey.Up && index == 0)
+            {
+                LauncherSearchBox.Focus(FocusState.Keyboard);
+                e.Handled = true;
+                return;
+            }
+            int nextIndex = e.Key switch
+            {
+                VirtualKey.Up => index - 1,
+                VirtualKey.Down => index + 1,
+                VirtualKey.Home => 0,
+                _ => count - 1
+            };
+            FocusSearchResult(Math.Clamp(nextIndex, 0, count - 1));
+            e.Handled = true;
+        }
+
+        private void OnCalendarDaysKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (IsAltModifierDown()) return;
+            if (_calendarDayButtons.Count == 0) return;
+            Button? current = e.OriginalSource as Button ?? FindAncestorButton(e.OriginalSource as DependencyObject);
+            int index = current is not null ? _calendarDayButtons.IndexOf(current) : -1;
+            if (index < 0) return;
+            if (e.Key == VirtualKey.PageUp)
+            {
+                CalendarState.PreviousMonth();
+                _calendarDayButtons[index].Focus(FocusState.Keyboard);
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == VirtualKey.PageDown)
+            {
+                CalendarState.NextMonth();
+                _calendarDayButtons[index].Focus(FocusState.Keyboard);
+                e.Handled = true;
+                return;
+            }
+            if (e.Key is not (VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down or VirtualKey.Home or VirtualKey.End)) return;
+            int next = e.Key switch
+            {
+                VirtualKey.Left => index - 1,
+                VirtualKey.Right => index + 1,
+                VirtualKey.Up => index - 7,
+                VirtualKey.Down => index + 7,
+                VirtualKey.Home => 0,
+                _ => _calendarDayButtons.Count - 1
+            };
+            _calendarDayButtons[Math.Clamp(next, 0, _calendarDayButtons.Count - 1)].Focus(FocusState.Keyboard);
+            e.Handled = true;
+        }
+
+        private static Button? FindAncestorButton(DependencyObject? node)
+        {
+            for (DependencyObject? current = node; current is not null; current = VisualTreeHelper.GetParent(current))
+            {
+                if (current is Button button) return button;
+            }
+            return null;
+        }
+
         private void FocusExpandedContent()
         {
-            if (_expandedMode == IslandMode.Taskbar) StartButton.Focus(FocusState.Keyboard);
-            else if (_expandedMode == IslandMode.ControlCenter) ControlCenterOpenTaskbarButton.Focus(FocusState.Programmatic);
-            else if (_expandedMode == IslandMode.Notifications) NotificationsOpenTaskbarButton.Focus(FocusState.Programmatic);
-            else if (_expandedMode == IslandMode.Launcher) LauncherSearchBox.Focus(FocusState.Programmatic);
-            else if (_expandedMode == IslandMode.Music) PlayPauseButton.Focus(FocusState.Programmatic);
+            FocusState focusState = _openedByKeyboard ? FocusState.Keyboard : FocusState.Programmatic;
+            if (_expandedMode == IslandMode.Taskbar)
+            {
+                Control target = _lastTaskbarReturnTarget is not null && _lastTaskbarReturnTarget.IsEnabled && _lastTaskbarReturnTarget.Visibility == Visibility.Visible
+                    ? _lastTaskbarReturnTarget
+                    : StartButton;
+                target.Focus(focusState);
+                _lastTaskbarReturnTarget = null;
+            }
+            else if (_expandedMode == IslandMode.ControlCenter) ControlCenterOpenTaskbarButton.Focus(focusState);
+            else if (_expandedMode == IslandMode.Notifications) NotificationsOpenTaskbarButton.Focus(focusState);
+            else if (_expandedMode == IslandMode.Launcher) LauncherSearchBox.Focus(focusState);
+            else if (_expandedMode == IslandMode.Music) PlayPauseButton.Focus(focusState);
+        }
+
+        private void FocusLauncherApp(int index)
+        {
+            if (_isClosed || _closing || IslandState.Mode != IslandMode.Launcher || LauncherState.FilteredApps.Count == 0) return;
+            var entry = LauncherState.FilteredApps[Math.Clamp(index, 0, LauncherState.FilteredApps.Count - 1)];
+            LauncherAppsGrid.ScrollIntoView(entry, ScrollIntoViewAlignment.Default);
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (_isClosed || _closing || IslandState.Mode != IslandMode.Launcher) return;
+                if (LauncherAppsGrid.ContainerFromItem(entry) is DependencyObject container)
+                {
+                    _hasKeyboardFocusInside = true;
+                    FindChild<Button>(container)?.Focus(FocusState.Keyboard);
+                }
+            });
+        }
+
+        private void FocusSearchResult(int index)
+        {
+            if (_isClosed || _closing || IslandState.Mode != IslandMode.Launcher || LauncherState.SearchResults.Count == 0) return;
+            var entry = LauncherState.SearchResults[Math.Clamp(index, 0, LauncherState.SearchResults.Count - 1)];
+            LauncherSearchResults.ScrollIntoView(entry, ScrollIntoViewAlignment.Default);
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (_isClosed || _closing || IslandState.Mode != IslandMode.Launcher) return;
+                if (LauncherSearchResults.ContainerFromItem(entry) is DependencyObject container)
+                {
+                    _hasKeyboardFocusInside = true;
+                    FindChild<Button>(container)?.Focus(FocusState.Keyboard);
+                }
+            });
         }
 
         private void FocusPin(PinnedAppItemViewModel pin)

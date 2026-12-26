@@ -295,7 +295,7 @@
                         VerticalAlignment="Center" Foreground="{StaticResource Music.Text.Secondary}"
                         AutomationProperties.AutomationId="IslandPrototypeCollapse"
                         AutomationProperties.Name="Return music to idle notch"
-                        ToolTipService.ToolTip="Return to idle" Click="OnCollapseClick">
+                        ToolTipService.ToolTip="Return to idle (Esc)" Click="OnCollapseClick">
                     <Button.ContextFlyout>
                         <MenuFlyout Opening="OnContextFlyoutOpening" Closed="OnContextFlyoutClosed">
                             <ToggleMenuFlyoutItem x:Name="MusicWaveformFlyoutToggle"
@@ -399,8 +399,8 @@
                                 Background="{StaticResource Surface.ElevatedFallback}"
                                 HorizontalAlignment="Stretch" MinHeight="{StaticResource Taskbar.ShellAction.MinHeight}"
                                 UseSystemFocusVisuals="True" IsEnabled="{x:Bind ShellState.CanOpen, Mode=OneWay}"
-                                AutomationProperties.AutomationId="WindowsStart" AutomationProperties.Name="Open Windows Start"
-                                ToolTipService.ToolTip="Open Windows Start (Ctrl+Esc)" Click="OnStartClick">
+                                AutomationProperties.AutomationId="WindowsStart" AutomationProperties.Name="Open Start launcher"
+                                ToolTipService.ToolTip="Start launcher" Click="OnStartClick">
                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Compact}">
                                 <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF0E2;" FontSize="{StaticResource Taskbar.ShellAction.IconSize}" IsTextScaleFactorEnabled="False" />
                                 <TextBlock Text="Start" Style="{StaticResource Type.ControlLabel}" VerticalAlignment="Center" />
@@ -410,8 +410,8 @@
                                 Background="{StaticResource Surface.ElevatedFallback}"
                                 HorizontalAlignment="Stretch" MinHeight="{StaticResource Taskbar.ShellAction.MinHeight}"
                                 UseSystemFocusVisuals="True" IsEnabled="{x:Bind ShellState.CanOpen, Mode=OneWay}"
-                                AutomationProperties.AutomationId="WindowsSearch" AutomationProperties.Name="Open Windows Search"
-                                ToolTipService.ToolTip="Open Windows Search (Windows+S)" Click="OnSearchClick">
+                                AutomationProperties.AutomationId="WindowsSearch" AutomationProperties.Name="Search apps and windows"
+                                ToolTipService.ToolTip="Search apps and windows" Click="OnSearchClick">
                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Compact}">
                                 <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE721;" FontSize="{StaticResource Taskbar.ShellAction.IconSize}" IsTextScaleFactorEnabled="False" />
                                 <TextBlock Text="Search" Style="{StaticResource Type.ControlLabel}" VerticalAlignment="Center" />
@@ -434,7 +434,7 @@
                                 ToolTipService.ToolTip="Control Center" Click="OnOpenControlCenterClick">
                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9E9;" FontSize="{StaticResource Music.Control.IconSize}" IsTextScaleFactorEnabled="False" />
                         </Button>
-                        <Button Style="{StaticResource PrototypeMusicIconButton}" TabIndex="4"
+                        <Button x:Name="TaskbarOpenMusicButton" Style="{StaticResource PrototypeMusicIconButton}" TabIndex="4"
                                 Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}" VerticalAlignment="Center"
                                 IsEnabled="{x:Bind MusicState.HasSession, Mode=OneWay}" Foreground="{StaticResource Music.Text.Primary}"
                                 AutomationProperties.AutomationId="TaskbarOpenMusic" AutomationProperties.Name="Open Music Mode"
@@ -444,7 +444,7 @@
                         <Button x:Name="TaskbarCollapseButton" Style="{StaticResource PrototypeMusicIconButton}" TabIndex="5"
                                 Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}" VerticalAlignment="Center"
                                 Foreground="{StaticResource Music.Text.Secondary}" AutomationProperties.AutomationId="TaskbarCollapse"
-                                AutomationProperties.Name="Return running applications to idle notch" ToolTipService.ToolTip="Return to idle" Click="OnCollapseClick">
+                                AutomationProperties.Name="Return running applications to idle notch" ToolTipService.ToolTip="Return to idle (Esc)" Click="OnCollapseClick">
                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE70E;" FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
                         </Button>
                     </StackPanel>
@@ -877,14 +877,14 @@
                                     Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}"
                                     UseSystemFocusVisuals="True" Foreground="{StaticResource Music.Text.Primary}"
                                     AutomationProperties.AutomationId="ControlCenterOpenTaskbar" AutomationProperties.Name="Back to Taskbar Mode"
-                                    ToolTipService.ToolTip="Taskbar Mode" Click="OnOpenTaskbarClick">
+                                    ToolTipService.ToolTip="Back to Taskbar (Alt+Left)" Click="OnOpenTaskbarClick">
                                 <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE72B;" FontSize="{StaticResource Music.Control.IconSize}" IsTextScaleFactorEnabled="False" />
                             </Button>
                             <Button x:Name="ControlCenterCollapseButton" Style="{StaticResource PrototypeMusicIconButton}"
                                     Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}"
                                     UseSystemFocusVisuals="True" Foreground="{StaticResource Music.Text.Secondary}"
                                     AutomationProperties.AutomationId="ControlCenterCollapse" AutomationProperties.Name="Return Control Center to idle notch"
-                                    ToolTipService.ToolTip="Return to idle" Click="OnCollapseClick">
+                                    ToolTipService.ToolTip="Return to idle (Esc)" Click="OnCollapseClick">
                                 <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE70E;" FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
                             </Button>
                         </StackPanel>
@@ -1530,7 +1530,7 @@
                                     UseSystemFocusVisuals="True" Foreground="{StaticResource Text.Primary}"
                                     AutomationProperties.AutomationId="NotificationsOpenTaskbar"
                                     AutomationProperties.Name="Back to Taskbar Mode"
-                                    ToolTipService.ToolTip="Taskbar Mode" Click="OnOpenTaskbarClick">
+                                    ToolTipService.ToolTip="Back to Taskbar (Alt+Left)" Click="OnOpenTaskbarClick">
                                 <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE72B;"
                                           FontSize="{StaticResource Music.Control.IconSize}" IsTextScaleFactorEnabled="False" />
                             </Button>
@@ -1539,7 +1539,7 @@
                                     UseSystemFocusVisuals="True" Foreground="{StaticResource Text.Secondary}"
                                     AutomationProperties.AutomationId="NotificationsCollapse"
                                     AutomationProperties.Name="Return Calendar and Notifications to idle notch"
-                                    ToolTipService.ToolTip="Return to idle" Click="OnCollapseClick">
+                                    ToolTipService.ToolTip="Return to idle (Esc)" Click="OnCollapseClick">
                                 <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE70E;"
                                           FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
                             </Button>
@@ -1755,6 +1755,7 @@
                                 </Grid.ColumnDefinitions>
                             </Grid>
                             <Grid x:Name="CalendarDaysGrid" Grid.Row="2"
+                                  KeyDown="OnCalendarDaysKeyDown"
                                   ColumnSpacing="{StaticResource Calendar.Grid.Spacing}"
                                   RowSpacing="{StaticResource Calendar.Grid.Spacing}">
                                 <Grid.ColumnDefinitions>
@@ -1814,11 +1815,12 @@
                                 UseSystemFocusVisuals="True" Foreground="{StaticResource Text.Primary}"
                                 AutomationProperties.AutomationId="LauncherBack"
                                 AutomationProperties.Name="Back to Taskbar Mode"
-                                ToolTipService.ToolTip="Taskbar Mode" Click="OnLauncherBackClick">
+                                ToolTipService.ToolTip="Back to Taskbar (Alt+Left)" Click="OnLauncherBackClick">
                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE72B;"
                                       FontSize="{StaticResource Music.Control.IconSize}" IsTextScaleFactorEnabled="False" />
                         </Button>
                         <TextBox x:Name="LauncherSearchBox" Grid.Column="1"
+                                 PreviewKeyDown="OnLauncherSearchBoxPreviewKeyDown"
                                  MinHeight="{StaticResource Launcher.Search.MinHeight}"
                                  Background="{StaticResource Surface.ElevatedFallback}"
                                  BorderThickness="1"
@@ -1839,7 +1841,7 @@
                                 UseSystemFocusVisuals="True" Foreground="{StaticResource Text.Secondary}"
                                 AutomationProperties.AutomationId="LauncherCollapse"
                                 AutomationProperties.Name="Return Start and Search to idle notch"
-                                ToolTipService.ToolTip="Return to idle" Click="OnCollapseClick">
+                                ToolTipService.ToolTip="Return to idle (Esc)" Click="OnCollapseClick">
                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE70E;"
                                       FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
                         </Button>
@@ -1908,6 +1910,7 @@
                                     <GridView x:Name="LauncherAppsGrid"
                                               Loaded="OnLauncherAppsGridLoaded"
                                               ContainerContentChanging="OnLauncherAppsGridContainerContentChanging"
+                                              KeyDown="OnLauncherAppsGridKeyDown"
                                               Height="{StaticResource Launcher.Grid.MaxHeight}"
                                               Visibility="{x:Bind LauncherState.HasApps, Mode=OneWay}"
                                               ItemsSource="{x:Bind LauncherState.FilteredApps}"
@@ -1959,6 +1962,7 @@
                                 </ScrollViewer>
                             </StackPanel>
                             <ListView x:Name="LauncherSearchResults"
+                                      KeyDown="OnLauncherSearchResultsKeyDown"
                                       MaxHeight="{StaticResource Launcher.Grid.MaxHeight}"
                                       ItemsSource="{x:Bind LauncherState.SearchResults}"
                                       ItemTemplate="{StaticResource LauncherSearchResultRow}"
