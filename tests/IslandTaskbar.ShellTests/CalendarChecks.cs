@@ -13,6 +13,32 @@ internal static class CalendarChecks
         var fixedClock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 22, 9, 30, 0, TimeSpan.Zero));
         var service = new CalendarService(fixedClock, us);
 
+        foreach (var culture in new[] { us, de })
+        {
+            using var calendar = new CalendarViewModel(service, culture);
+            var today = calendar.Days.Single(day => day.IsToday);
+            check(today.ItemStatus == "Selected" && today.AccessibleName(culture) == today.Date.ToString("D", culture) + ", Today",
+                $"IT-013 {culture} Today and selection exposed independently");
+            calendar.SelectDate(today.Date.AddDays(1));
+            check(calendar.Days.Single(day => day.IsToday).ItemStatus == "" &&
+                calendar.Days.Single(day => day.IsSelected).ItemStatus == "Selected", "IT-013 selection leaves Today");
+            foreach (var date in new[] { new DateTime(2023, 1, 31), new DateTime(2024, 1, 31),
+                new DateTime(2024, 2, 29), new DateTime(2026, 12, 27) })
+            {
+                calendar.SelectDate(date);
+                int index = calendar.Page(date, 1);
+                check(calendar.Days[index].Date == date.AddMonths(1) && calendar.SelectedDate == date,
+                    $"IT-013 {culture} page from {date:d} preserves selection and clamps day");
+                int back = calendar.Page(calendar.Days[index].Date, -1);
+                check(calendar.Days[back].Date == date.AddMonths(1).AddMonths(-1), "IT-013 PageUp follows focused date");
+            }
+            var adjacent = calendar.Days.First(day => !day.IsCurrentMonth);
+            check(adjacent.AccessibleName(culture).Contains(adjacent.Date.ToString("D", culture)), "IT-013 adjacent dates include full month");
+            calendar.SelectDate(adjacent.Date);
+            check(calendar.Days.Single(day => day.IsSelected) is { IsCurrentMonth: true, ItemStatus: "Selected" },
+                "IT-013 adjacent selection moves to its month");
+        }
+
         // 1. Weekday headers honor culture FirstDayOfWeek.
         var usHeaders = service.GetWeekdayHeaders(us);
         var deHeaders = service.GetWeekdayHeaders(de);

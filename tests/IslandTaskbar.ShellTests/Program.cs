@@ -149,6 +149,7 @@ Console.WriteLine($"{checks - beforeWindowIcons} window icon checks passed; {che
 int beforeRemediation = checks;
 RemediationPhase1AChecks.Run(Check);
 Console.WriteLine($"{checks - beforeRemediation} phase 1A remediation checks passed; {checks} total checks passed.");
+await KeyboardChecks.RunAsync(Check);
 Console.WriteLine($"{checks} shell, clock and settings checks passed.");
 
 sealed class Clock : TimeProvider

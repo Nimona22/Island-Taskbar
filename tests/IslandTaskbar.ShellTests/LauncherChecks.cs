@@ -495,7 +495,8 @@ internal sealed class FakeLauncherWindowSystem : IWindowSystem
 
 internal sealed class FakeLauncherPinManager : IPinManagerService
 {
-    public event EventHandler? Changed { add { } remove { } }
+    public event EventHandler? Changed;
+    internal void Publish() => Changed?.Invoke(this, EventArgs.Empty);
     public PinManagerSnapshot Current { get; set; } = new(false, ImmutableArray<PinnedApp>.Empty,
         ImmutableDictionary<PinId, PinnedAppRuntimeState>.Empty, PinsWriteAccess.ReadOnly, null);
     public Task<PinsLoadResult> InitializeAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
@@ -512,6 +513,7 @@ internal sealed class FakeLauncherPinManager : IPinManagerService
 internal sealed class FakeApplicationLauncherService : IApplicationLauncherService
 {
     internal List<InstalledAppCandidate> Apps { get; } = new();
+    internal Task<ApplicationLaunchResult>? PendingLaunch { get; set; }
     internal List<LaunchReference> Launched { get; } = new();
     internal List<PinId> OpenedPins { get; } = new();
     internal int GetInstalledCalls { get; private set; }
@@ -532,7 +534,7 @@ internal sealed class FakeApplicationLauncherService : IApplicationLauncherServi
     public Task<ApplicationLaunchResult> LaunchReferenceAsync(LaunchReference source, CancellationToken cancellationToken)
     {
         Launched.Add(source);
-        return Task.FromResult(LaunchResult);
+        return PendingLaunch ?? Task.FromResult(LaunchResult);
     }
 
     public Task<ApplicationSourceSelectionResult> SelectSourceAsync(CancellationToken cancellationToken) =>

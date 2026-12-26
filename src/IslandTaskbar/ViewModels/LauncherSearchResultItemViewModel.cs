@@ -25,6 +25,7 @@ namespace IslandTaskbar.ViewModels
 
         internal LauncherSearchResultItemViewModel(RunningWindow window)
         {
+            Key = $"window:{window.Id}";
             Kind = LauncherSearchResultKind.OpenWindow;
             Window = window;
             DisplayName = string.IsNullOrWhiteSpace(window.Title) ? window.ProcessName : window.Title;
@@ -35,6 +36,7 @@ namespace IslandTaskbar.ViewModels
             LauncherSearchResultKind kind = LauncherSearchResultKind.PinnedApp)
         {
             Kind = kind;
+            Key = LauncherViewModel.LaunchKeyOf(pin.LaunchReference);
             PinId = pin.Id;
             Window = runningWindow;
             DisplayName = pin.DisplayName;
@@ -46,10 +48,16 @@ namespace IslandTaskbar.ViewModels
             LauncherSearchResultKind kind = LauncherSearchResultKind.InstalledApp)
         {
             Kind = kind;
+            Key = LauncherViewModel.LaunchKeyOf(candidate.LaunchReference);
             Candidate = candidate;
             DisplayName = candidate.DisplayName;
             _appIcon = candidate.Icon;
         }
+
+        internal string Key { get; }
+        internal bool Matches(LauncherSearchResultItemViewModel other) =>
+            Kind == other.Kind && PinId == other.PinId && Window == other.Window && Candidate == other.Candidate &&
+            DisplayName == other.DisplayName && _appIcon == other._appIcon;
 
         internal LauncherSearchResultKind Kind { get; }
         internal RunningWindow? Window { get; }

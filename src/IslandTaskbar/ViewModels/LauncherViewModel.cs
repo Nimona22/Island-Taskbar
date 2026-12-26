@@ -13,6 +13,8 @@ using IslandTaskbar.Services;
 
 namespace IslandTaskbar.ViewModels
 {
+    internal enum SearchKeyAction { None, Activate, Results, Apps }
+
     /// <summary>
     /// UI-context-owned Start &amp; Search launcher. Loads the installed-app catalogue lazily so a
     /// closed Launcher costs nothing, filters locally, and reuses the validated launch and power
@@ -64,6 +66,8 @@ namespace IslandTaskbar.ViewModels
 
         /// <summary>Raised after the native launch or window activation boundary accepted a request; the host collapses the island.</summary>
         internal event EventHandler? LaunchAccepted;
+        internal event EventHandler? ResultsChanging;
+        internal event EventHandler? ResultsChanged;
 
         public ObservableCollection<AppPickerItemViewModel> FilteredApps { get; } = new();
         public ObservableCollection<LauncherSearchResultItemViewModel> PinnedQuickApps { get; } = new();
@@ -84,6 +88,14 @@ namespace IslandTaskbar.ViewModels
         public bool IsLoading { get; private set; }
         public string StatusText => _statusText;
         public bool HasStatus => !string.IsNullOrEmpty(_statusText);
+
+        internal SearchKeyAction SearchAction(bool enter, bool composing, bool modified, bool repeated)
+        {
+            if (_disposed || composing || modified || repeated) return SearchKeyAction.None;
+            if (enter) return !_busy && ShowSearchList && HasSearchResults ? SearchKeyAction.Activate : SearchKeyAction.None;
+            if (ShowSearchList && HasSearchResults) return SearchKeyAction.Results;
+            return ShowStartGrid && HasApps ? SearchKeyAction.Apps : SearchKeyAction.None;
+        }
 
         internal void SelectCategory(LauncherCategory category)
         {
@@ -342,11 +354,6 @@ namespace IslandTaskbar.ViewModels
                 string query = _searchQuery.Trim();
                 var queryMatches = TaskbarViewModel.FilterApps(_catalog, _searchQuery).ToList();
                 var categoryMatches = FilterByCategory(queryMatches, _selectedCategory);
-                FilteredApps.Clear();
-                foreach (var candidate in categoryMatches) FilteredApps.Add(new AppPickerItemViewModel(candidate));
-                Notify(nameof(HasApps));
-                Notify(nameof(ShowEmptyAppsMessage));
-
                 var liveWindows = _windows?.Current ?? Array.Empty<RunningWindow>();
                 var pinSnapshot = _pins?.Current;
                 var pinnedItems = new List<LauncherSearchResultItemViewModel>();
@@ -363,15 +370,11 @@ namespace IslandTaskbar.ViewModels
                         pinnedByKey.TryAdd(LaunchKeyOf(pin.LaunchReference), pinItem);
                     }
                 }
-                PinnedQuickApps.Clear();
-                foreach (var item in pinnedItems) PinnedQuickApps.Add(item);
-                Notify(nameof(HasPinnedQuickApps));
-
-                SearchResults.Clear();
+                var results = new List<LauncherSearchResultItemViewModel>();
                 if (query.Length == 0)
                 {
                     foreach (var window in liveWindows)
-                        SearchResults.Add(new LauncherSearchResultItemViewModel(window));
+                        results.Add(new LauncherSearchResultItemViewModel(window));
 
                     var catalogByKey = new Dictionary<string, InstalledAppCandidate>(StringComparer.OrdinalIgnoreCase);
                     foreach (var app in _catalog)
@@ -389,7 +392,7 @@ namespace IslandTaskbar.ViewModels
                             addedKeys.Remove(key);
                             continue;
                         }
-                        SearchResults.Add(recentItem);
+                        results.Add(recentItem);
                         addedRecent++;
                     }
 
@@ -409,7 +412,7 @@ namespace IslandTaskbar.ViewModels
                             addedKeys.Remove(entry.Key);
                             continue;
                         }
-                        SearchResults.Add(mostUsedItem);
+                        results.Add(mostUsedItem);
                         addedMostUsed++;
                     }
 
@@ -423,7 +426,7 @@ namespace IslandTaskbar.ViewModels
                             if (!pinnedByKey.TryGetValue(key, out var pinItem)) continue;
                             if (pinItem.Window is { } matched && liveWindows.Any(w => w.Id == matched.Id)) continue;
                             addedKeys.Add(key);
-                            SearchResults.Add(pinItem);
+                            results.Add(pinItem);
                             if (++addedPins >= MaxEmptySearchPinnedResults) break;
                         }
                     }
@@ -435,17 +438,54 @@ namespace IslandTaskbar.ViewModels
                         if (window.Title.Contains(query, StringComparison.OrdinalIgnoreCase)
                             || window.ProcessName.Contains(query, StringComparison.OrdinalIgnoreCase))
                         {
-                            SearchResults.Add(new LauncherSearchResultItemViewModel(window));
+                            results.Add(new LauncherSearchResultItemViewModel(window));
                         }
                     }
                     foreach (var candidate in queryMatches)
-                        SearchResults.Add(new LauncherSearchResultItemViewModel(candidate));
+                        results.Add(new LauncherSearchResultItemViewModel(candidate));
                 }
+                ResultsChanging?.Invoke(this, EventArgs.Empty);
+                Reconcile(FilteredApps, categoryMatches.Select(app => new AppPickerItemViewModel(app)).ToList(),
+                    item => LaunchKeyOf(item.Candidate.LaunchReference), (a, b) => a.Candidate == b.Candidate);
+                Reconcile(PinnedQuickApps, pinnedItems, item => item.Key, (a, b) => a.Matches(b));
+                Reconcile(SearchResults, results, item => item.Key, (a, b) => a.Matches(b));
+                Notify(nameof(HasApps));
+                Notify(nameof(ShowEmptyAppsMessage));
+                Notify(nameof(HasPinnedQuickApps));
                 Notify(nameof(HasSearchResults));
+                ResultsChanged?.Invoke(this, EventArgs.Empty);
 
                 if (_loaded)
                     SetStatus(query.Length > 0 && queryMatches.Count == 0 && SearchResults.Count == 0 ? "No matching apps." : "");
             });
+        }
+
+        // Keep existing containers and their lazy bitmaps for unchanged rows. Multiple shortcuts
+        // can share a target, so match occurrences in order instead of requiring unique keys.
+        private static void Reconcile<T>(ObservableCollection<T> current, List<T> desired,
+            Func<T, string> key, Func<T, T, bool> matches) where T : class
+        {
+            var comparer = StringComparer.OrdinalIgnoreCase;
+            var remaining = current.Select(key).ToHashSet(comparer);
+            var wanted = desired.Select(key).ToHashSet(comparer);
+            for (int i = current.Count - 1; i >= 0; i--)
+                if (!wanted.Contains(key(current[i]))) current.RemoveAt(i);
+
+            for (int i = 0; i < desired.Count; i++)
+            {
+                T item = desired[i];
+                string id = key(item);
+                int previous = i;
+                if (!remaining.Contains(id)) previous = current.Count;
+                else while (previous < current.Count && !comparer.Equals(id, key(current[previous]))) previous++;
+                if (previous == current.Count) current.Insert(i, item);
+                else
+                {
+                    if (previous != i) current.Move(previous, i);
+                    if (!matches(current[i], item)) current[i] = item;
+                }
+            }
+            while (current.Count > desired.Count) current.RemoveAt(current.Count - 1);
         }
 
         private void LoadInitialHistory()

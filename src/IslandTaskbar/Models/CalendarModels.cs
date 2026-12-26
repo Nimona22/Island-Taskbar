@@ -8,5 +8,14 @@ namespace IslandTaskbar.Models
         DateTime Date,
         bool IsCurrentMonth,
         bool IsToday,
-        bool IsSelected);
+        bool IsSelected)
+    {
+        internal string ItemStatus => IsSelected ? "Selected" : string.Empty;
+
+        internal string AccessibleName(System.Globalization.CultureInfo culture)
+        {
+            string date = Date.ToString("D", culture);
+            return IsToday ? $"{date}, Today" : date;
+        }
+    }
 }

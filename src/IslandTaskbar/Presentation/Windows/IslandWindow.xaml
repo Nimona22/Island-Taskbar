@@ -383,7 +383,7 @@
                           IsTabStop="False">
             <Grid x:Name="TaskbarContent" Visibility="Collapsed" Opacity="0"
                   Margin="{StaticResource Taskbar.Content.Margin}" VerticalAlignment="Top"
-                  ColumnSpacing="{StaticResource Space.Micro}" KeyDown="OnTaskbarKeyDown">
+                  ColumnSpacing="{StaticResource Space.Micro}" PreviewKeyDown="OnTaskbarKeyDown">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
@@ -1914,6 +1914,7 @@
                                     <GridView x:Name="LauncherAppsGrid"
                                               Loaded="OnLauncherAppsGridLoaded"
                                               ContainerContentChanging="OnLauncherAppsGridContainerContentChanging"
+                                              PreviewKeyDown="OnLauncherAppsGridKeyDown"
                                               KeyDown="OnLauncherAppsGridKeyDown"
                                               Height="{StaticResource Launcher.Grid.MaxHeight}"
                                               Visibility="{x:Bind LauncherState.HasApps, Mode=OneWay}"

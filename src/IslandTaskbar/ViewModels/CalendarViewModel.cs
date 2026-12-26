@@ -76,6 +76,26 @@ namespace IslandTaskbar.ViewModels
             RefreshGrid(notifyHeaders: false);
         }
 
+        // Page from the focused date, including an adjacent-month cell. Selection is independent.
+        internal int Page(DateTime focused, int months)
+        {
+            if (_disposed || months is not (-1 or 1)) return -1;
+            if ((focused.Year == 1 && focused.Month == 1 && months < 0) ||
+                (focused.Year == 9999 && focused.Month == 12 && months > 0)) return -1;
+            DateTime target = focused.Date.AddMonths(months);
+            _visibleYear = target.Year;
+            _visibleMonth = target.Month;
+            RefreshGrid(notifyHeaders: false);
+            return IndexOfDate(target);
+        }
+
+        internal int IndexOfDate(DateTime date)
+        {
+            for (int i = 0; i < Days.Count; i++)
+                if (Days[i].Date == date.Date) return i;
+            return -1;
+        }
+
         public void GoToToday()
         {
             if (_disposed) return;
