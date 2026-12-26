@@ -38,7 +38,8 @@
     <!-- Approved Phase 5.1 Taskbar Mode refinement; idle/Music aesthetics preserved. -->
     <x:Double x:Key="Taskbar.NotchIcon.Size">15</x:Double>
     <!-- US-010 / US-011: compact labeled shell actions, DIP; existing spacing/type tokens. -->
-    <x:Double x:Key="Taskbar.ShellAction.MinHeight">40</x:Double>
+    <x:Double x:Key="Taskbar.ShellAction.MinHeight">34</x:Double>
+    <x:Double x:Key="Taskbar.ShellAction.IconSize">15</x:Double>
     <x:Double x:Key="Taskbar.Item.Width">76</x:Double>
     <x:Double x:Key="Taskbar.Item.Extent">80</x:Double>
     <x:Double x:Key="Taskbar.Item.Height">50</x:Double>
@@ -53,7 +54,7 @@
     <x:Double x:Key="Taskbar.Indicator.ActiveWidth">20</x:Double>
     <x:Double x:Key="Taskbar.Row.Height">54</x:Double>
     <Thickness x:Key="Taskbar.Item.Margin">2,2,2,2</Thickness>
-    <Thickness x:Key="Taskbar.Content.Margin">18,6,18,8</Thickness>
+    <Thickness x:Key="Taskbar.Content.Margin">18,10,18,12</Thickness>
     <!-- US-015: inline Taskbar Mode audio volume controls, DIP. -->
     <x:Double x:Key="Taskbar.Volume.MuteSize">28</x:Double>
     <x:Double x:Key="Taskbar.Volume.IconSize">14</x:Double>
@@ -65,18 +66,18 @@
     <x:Double x:Key="Taskbar.Tray.ButtonSize">28</x:Double>
     <x:Double x:Key="Taskbar.Tray.IconSize">16</x:Double>
     <x:Double x:Key="Taskbar.Tray.DecodeWidth">32</x:Double>
-    <!-- US-024: Control Center Mode compact bento cards and controls, DIP. -->
-    <Thickness x:Key="ControlCenter.Card.Padding">10,8,10,8</Thickness>
-    <Thickness x:Key="ControlCenter.Card.BorderThickness">1</Thickness>
-    <x:Double x:Key="ControlCenter.Card.MinHeight">60</x:Double>
-    <x:Double x:Key="ControlCenter.QuickToggle.MinHeight">62</x:Double>
+    <!-- US-024: Control Center Mode compact tonal tiles without 1px outlined boxes, DIP. -->
+    <Thickness x:Key="ControlCenter.Card.Padding">12,10,12,10</Thickness>
+    <Thickness x:Key="ControlCenter.Card.BorderThickness">0</Thickness>
+    <x:Double x:Key="ControlCenter.Card.MinHeight">56</x:Double>
+    <x:Double x:Key="ControlCenter.QuickToggle.MinHeight">54</x:Double>
     <x:Double x:Key="ControlCenter.Action.MinHeight">28</x:Double>
     <x:Double x:Key="ControlCenter.Icon.Size">14</x:Double>
-    <SolidColorBrush x:Key="ControlCenter.Active.Border" Color="#75FFFFFF" />
-    <SolidColorBrush x:Key="ControlCenter.Active.Background" Color="#1EFFFFFF" />
-    <!-- US-018 Stage 1: Notifications & Calendar Mode stacked bento panel, DIP. -->
-    <Thickness x:Key="Notifications.Card.Padding">10,8,10,8</Thickness>
-    <Thickness x:Key="Notifications.Card.BorderThickness">1</Thickness>
+    <SolidColorBrush x:Key="ControlCenter.Active.Border" Color="#00FFFFFF" />
+    <SolidColorBrush x:Key="ControlCenter.Active.Background" Color="#20FFFFFF" />
+    <!-- US-018 Stage 1: Notifications & Calendar Mode stacked tonal sections, DIP. -->
+    <Thickness x:Key="Notifications.Card.Padding">12,10,12,10</Thickness>
+    <Thickness x:Key="Notifications.Card.BorderThickness">0</Thickness>
     <Thickness x:Key="Notifications.Item.Padding">8,6,8,6</Thickness>
     <Thickness x:Key="Notifications.Badge.Padding">6,1,6,1</Thickness>
     <x:Double x:Key="Notifications.Dismiss.Size">22</x:Double>
@@ -101,31 +102,31 @@
     <x:Double x:Key="StatusHud.Bar.MutedOpacity">0.55</x:Double>
     <x:Double x:Key="StatusHud.Value.MinWidth">42</x:Double>
     <SolidColorBrush x:Key="Music.Text.Primary" Color="#F5F5F7" />
-    <SolidColorBrush x:Key="Music.Text.Secondary" Color="#A8A8B3" />
+    <SolidColorBrush x:Key="Music.Text.Secondary" Color="#B8B8C4" />
     <SolidColorBrush x:Key="Music.Waveform.Fill" Color="#F9773D" />
-    <SolidColorBrush x:Key="Music.Ring.Fill" Color="#ED936A" />
-    <SolidColorBrush x:Key="Music.Border" Color="#38FFFFFF" />
-    <SolidColorBrush x:Key="Music.Control.Hover" Color="#24B37D59" />
+    <SolidColorBrush x:Key="Music.Ring.Fill" Color="#55ED936A" />
+    <SolidColorBrush x:Key="Music.Border" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="Music.Control.Hover" Color="#24FFFFFF" />
     <LinearGradientBrush x:Key="Music.Surface" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#14FFFFFF" Offset="0" />
-        <GradientStop Color="#05000000" Offset="1" />
+        <GradientStop Color="#1F121216" Offset="0" />
+        <GradientStop Color="#1F121216" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="Music.Play.Surface" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#FF874C" Offset="0" />
-        <GradientStop Color="#F56830" Offset="1" />
+        <GradientStop Color="#F9773D" Offset="0" />
+        <GradientStop Color="#F9773D" Offset="1" />
     </LinearGradientBrush>
 
-    <!-- Surface and color tokens (DESIGN_SYSTEM.md §4.1, provisional dark graphite glass) -->
-    <SolidColorBrush x:Key="Surface.IslandFallback" Color="#1A14141A" />
-    <SolidColorBrush x:Key="Surface.ElevatedFallback" Color="#14202028" />
-    <SolidColorBrush x:Key="Surface.ControlHover" Color="#303039" />
+    <!-- Surface and color tokens (DESIGN_SYSTEM.md §4.1, refined obsidian dark glass) -->
+    <SolidColorBrush x:Key="Surface.IslandFallback" Color="#EB141418" />
+    <SolidColorBrush x:Key="Surface.ElevatedFallback" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="Surface.ControlHover" Color="#26FFFFFF" />
 
     <SolidColorBrush x:Key="Text.Primary" Color="#F5F5F7" />
-    <SolidColorBrush x:Key="Text.Secondary" Color="#C2C2CC" />
-    <SolidColorBrush x:Key="Text.Muted" Color="#92929E" />
+    <SolidColorBrush x:Key="Text.Secondary" Color="#C8C8D2" />
+    <SolidColorBrush x:Key="Text.Muted" Color="#9A9AA8" />
 
-    <SolidColorBrush x:Key="Border.Subtle" Color="#2EFFFFFF" />
-    <SolidColorBrush x:Key="Divider.Subtle" Color="#1AFFFFFF" />
+    <SolidColorBrush x:Key="Border.Subtle" Color="#1AFFFFFF" />
+    <SolidColorBrush x:Key="Divider.Subtle" Color="#14FFFFFF" />
 
     <SolidColorBrush x:Key="State.Success" Color="#45B879" />
     <SolidColorBrush x:Key="State.Warning" Color="#E6B450" />
@@ -136,10 +137,10 @@
     <!-- US-027: named accent theme color and brush tokens (zero hardcoded colors in code-behind). -->
     <Color x:Key="Accent.Default.PrimaryColor">#F9773D</Color>
     <Color x:Key="Accent.Default.SecondaryColor">#ED936A</Color>
-    <Color x:Key="Accent.Default.PlayStartColor">#FF874C</Color>
-    <Color x:Key="Accent.Default.PlayEndColor">#F56830</Color>
-    <Color x:Key="Accent.Default.SubtleColor">#29F9773D</Color>
-    <Color x:Key="Accent.Default.BorderTintColor">#38FFFFFF</Color>
+    <Color x:Key="Accent.Default.PlayStartColor">#F9773D</Color>
+    <Color x:Key="Accent.Default.PlayEndColor">#F9773D</Color>
+    <Color x:Key="Accent.Default.SubtleColor">#24FFFFFF</Color>
+    <Color x:Key="Accent.Default.BorderTintColor">#1FFFFFFF</Color>
     <SolidColorBrush x:Key="Accent.Default.Primary" Color="{StaticResource Accent.Default.PrimaryColor}" />
     <SolidColorBrush x:Key="Accent.Default.Secondary" Color="{StaticResource Accent.Default.SecondaryColor}" />
 
@@ -231,7 +232,7 @@
     <Thickness x:Key="FirstRun.StepDot.ActiveBorderThickness">1</Thickness>
 
     <!-- Fix #16: compact in-Island Start (28 DIP grid) & Spotlight Search tokens, DIP. -->
-    <Thickness x:Key="Launcher.Content.Margin">18,8,18,8</Thickness>
+    <Thickness x:Key="Launcher.Content.Margin">18,10,18,12</Thickness>
     <x:Double x:Key="Launcher.Grid.MinHeight">220</x:Double>
     <x:Double x:Key="Launcher.Grid.MaxHeight">272</x:Double>
     <x:Double x:Key="Launcher.Pinned.MaxHeight">64</x:Double>
@@ -249,7 +250,7 @@
     <!-- Fix #18: Start category chips and Search recent-search chip tokens, DIP. -->
     <x:Double x:Key="Launcher.Chip.MinHeight">24</x:Double>
     <Thickness x:Key="Launcher.Chip.Padding">10,3,10,3</Thickness>
-    <Thickness x:Key="Launcher.Chip.BorderThickness">1</Thickness>
+    <Thickness x:Key="Launcher.Chip.BorderThickness">0</Thickness>
     <CornerRadius x:Key="Launcher.Chip.Radius">12</CornerRadius>
     <x:Double x:Key="Launcher.ChipStrip.MaxHeight">30</x:Double>
     <x:Double x:Key="Launcher.RecentChip.MaxWidth">140</x:Double>

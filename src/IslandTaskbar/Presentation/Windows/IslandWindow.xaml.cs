@@ -195,11 +195,7 @@ namespace IslandTaskbar.Presentation.Windows
             _statusRadius = ((CornerRadius)resources["StatusHud.CornerRadius"]).BottomLeft;
             _statusTopMargin = (double)resources["StatusHud.TopMargin"];
             _durationMilliseconds = (double)resources["Motion.Standard"];
-            // A glass-inspired highlight using existing palette tokens, without implying desktop blur.
-            var glass = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-            glass.GradientStops.Add(new GradientStop { Offset = 0, Color = Windows.UI.Color.FromArgb(20, 255, 255, 255) });
-            glass.GradientStops.Add(new GradientStop { Offset = 1, Color = Windows.UI.Color.FromArgb(5, 0, 0, 0) });
-            IdleSurface.Background = glass;
+            // IdleSurface keeps its named Surface.IslandFallback token from XAML for a crisp notch silhouette.
             _rotationSeconds = (double)resources["Music.Artwork.RotationSeconds"];
             _fallbackArtwork = new BitmapImage(new Uri("ms-appx:///Assets/PrototypeAlbum.png"))
             {
@@ -925,12 +921,11 @@ namespace IslandTaskbar.Presentation.Windows
                 NotificationItemsPanel.Children.Add(new Border
                 {
                     Background = cardBackground,
-                    BorderBrush = borderBrush,
-                    BorderThickness = new Thickness(1),
+                    BorderThickness = new Thickness(0),
                     CornerRadius = cardRadius,
                     Padding = itemPadding,
                     Child = contentGrid,
-                    Opacity = 0.92
+                    Opacity = 0.72
                 });
             }
         }
@@ -1812,9 +1807,8 @@ namespace IslandTaskbar.Presentation.Windows
             ResourceDictionary resources = Application.Current.Resources;
             var chipStyle = (Style)WindowRoot.Resources["LauncherChipButton"];
             var captionStyle = (Style)resources["Type.Caption"];
-            var selectedBackground = (Brush)resources["Accent.Active.Subtle"];
-            var selectedBorder = (Brush)resources["Accent.Border.Tint"];
-            var normalBorder = (Brush)resources["Border.Subtle"];
+            var selectedBackground = (Brush)resources["Accent.Active.Fill"];
+            var normalBackground = (Brush)resources["Surface.ElevatedFallback"];
             var selectedText = (Brush)resources["Text.Primary"];
             var normalText = (Brush)resources["Text.Secondary"];
             var chipPadding = (Thickness)resources["Launcher.Chip.Padding"];
@@ -1830,7 +1824,7 @@ namespace IslandTaskbar.Presentation.Windows
                     Padding = chipPadding,
                     BorderThickness = chipBorderThickness,
                     CornerRadius = chipRadius,
-                    BorderBrush = isSelected ? selectedBorder : normalBorder,
+                    Background = isSelected ? selectedBackground : normalBackground,
                     Child = new TextBlock
                     {
                         Text = label,
@@ -1839,8 +1833,6 @@ namespace IslandTaskbar.Presentation.Windows
                         FontWeight = isSelected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal
                     }
                 };
-                if (isSelected)
-                    pill.Background = selectedBackground;
 
                 var chip = new Button
                 {

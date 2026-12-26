@@ -389,27 +389,29 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Spacing="{StaticResource Space.Micro}">
+                <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Spacing="{StaticResource Space.Micro}" Margin="0,0,0,8">
                     <Grid ColumnSpacing="{StaticResource Space.Compact}">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <Button x:Name="StartButton" Style="{StaticResource PrototypeIconButton}" TabIndex="1"
+                                Background="{StaticResource Surface.ElevatedFallback}"
                                 HorizontalAlignment="Stretch" MinHeight="{StaticResource Taskbar.ShellAction.MinHeight}"
                                 UseSystemFocusVisuals="True" IsEnabled="{x:Bind ShellState.CanOpen, Mode=OneWay}"
                                 AutomationProperties.AutomationId="WindowsStart" AutomationProperties.Name="Open Windows Start"
                                 ToolTipService.ToolTip="Open Windows Start (Ctrl+Esc)" Click="OnStartClick">
                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Compact}">
-                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF0E2;" FontSize="{StaticResource Taskbar.Icon.Size}" IsTextScaleFactorEnabled="False" />
-                                <TextBlock Text="Start" Style="{StaticResource Type.Caption}" VerticalAlignment="Center" />
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF0E2;" FontSize="{StaticResource Taskbar.ShellAction.IconSize}" IsTextScaleFactorEnabled="False" />
+                                <TextBlock Text="Start" Style="{StaticResource Type.ControlLabel}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
                         <Button x:Name="SearchButton" Grid.Column="1" Style="{StaticResource PrototypeIconButton}" TabIndex="2"
+                                Background="{StaticResource Surface.ElevatedFallback}"
                                 HorizontalAlignment="Stretch" MinHeight="{StaticResource Taskbar.ShellAction.MinHeight}"
                                 UseSystemFocusVisuals="True" IsEnabled="{x:Bind ShellState.CanOpen, Mode=OneWay}"
                                 AutomationProperties.AutomationId="WindowsSearch" AutomationProperties.Name="Open Windows Search"
                                 ToolTipService.ToolTip="Open Windows Search (Windows+S)" Click="OnSearchClick">
                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.Compact}">
-                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE721;" FontSize="{StaticResource Taskbar.Icon.Size}" IsTextScaleFactorEnabled="False" />
-                                <TextBlock Text="Search" Style="{StaticResource Type.Caption}" VerticalAlignment="Center" />
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE721;" FontSize="{StaticResource Taskbar.ShellAction.IconSize}" IsTextScaleFactorEnabled="False" />
+                                <TextBlock Text="Search" Style="{StaticResource Type.ControlLabel}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
                     </Grid>
@@ -417,9 +419,34 @@
                                TextWrapping="Wrap" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Primary}"
                                AutomationProperties.AutomationId="ShellStatus" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
-                <TextBlock Grid.Row="1" Grid.Column="0" Text="Open windows" Margin="2,0,0,2" Style="{StaticResource Type.Caption}"
-                           Foreground="{StaticResource Music.Text.Primary}" AutomationProperties.AutomationId="OpenWindowsHeading" />
-                <ListView x:Name="RunningWindowsListView" Grid.Row="2" Grid.Column="0" Background="Transparent" TabIndex="6"
+                <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="2,0,0,4">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="Open windows" VerticalAlignment="Center" Style="{StaticResource Type.Caption}"
+                               Foreground="{StaticResource Text.Muted}" AutomationProperties.AutomationId="OpenWindowsHeading" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.Micro}" VerticalAlignment="Center">
+                        <Button x:Name="TaskbarOpenControlCenterButton" Style="{StaticResource PrototypeMusicIconButton}" TabIndex="7"
+                                Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}" VerticalAlignment="Center"
+                                Foreground="{StaticResource Music.Text.Primary}" UseSystemFocusVisuals="True"
+                                AutomationProperties.AutomationId="TaskbarOpenControlCenter" AutomationProperties.Name="Open Control Center"
+                                ToolTipService.ToolTip="Control Center" Click="OnOpenControlCenterClick">
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9E9;" FontSize="{StaticResource Music.Control.IconSize}" IsTextScaleFactorEnabled="False" />
+                        </Button>
+                        <Button Style="{StaticResource PrototypeMusicIconButton}" TabIndex="8"
+                                Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}" VerticalAlignment="Center"
+                                IsEnabled="{x:Bind MusicState.HasSession, Mode=OneWay}" Foreground="{StaticResource Music.Text.Primary}"
+                                AutomationProperties.AutomationId="TaskbarOpenMusic" AutomationProperties.Name="Open Music Mode"
+                                ToolTipService.ToolTip="Music Mode" Click="OnOpenMusicClick">
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8D6;" FontSize="{StaticResource Music.Control.IconSize}" IsTextScaleFactorEnabled="False" />
+                        </Button>
+                        <Button x:Name="TaskbarCollapseButton" Style="{StaticResource PrototypeMusicIconButton}" TabIndex="9"
+                                Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}" VerticalAlignment="Center"
+                                Foreground="{StaticResource Music.Text.Secondary}" AutomationProperties.AutomationId="TaskbarCollapse"
+                                AutomationProperties.Name="Return running applications to idle notch" ToolTipService.ToolTip="Return to idle" Click="OnCollapseClick">
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE70E;" FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+                <ListView x:Name="RunningWindowsListView" Grid.Row="2" Grid.ColumnSpan="2" Background="Transparent" TabIndex="6"
                           SelectionMode="None" IsTabStop="False"
                           ItemsSource="{x:Bind TaskbarState.Windows}"
                           AutomationProperties.AutomationId="RunningWindowsListView" AutomationProperties.Name="Running application windows"
@@ -479,32 +506,10 @@
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
-                <StackPanel Grid.Row="1" Grid.Column="1" Grid.RowSpan="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="4,0,0,0">
-                    <Button x:Name="TaskbarOpenControlCenterButton" Style="{StaticResource PrototypeMusicIconButton}" TabIndex="7"
-                            Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}" VerticalAlignment="Center"
-                            Foreground="{StaticResource Music.Text.Primary}" UseSystemFocusVisuals="True"
-                            AutomationProperties.AutomationId="TaskbarOpenControlCenter" AutomationProperties.Name="Open Control Center"
-                            ToolTipService.ToolTip="Control Center" Click="OnOpenControlCenterClick">
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE9E9;" FontSize="{StaticResource Music.Control.IconSize}" IsTextScaleFactorEnabled="False" />
-                    </Button>
-                    <Button Grid.Column="0" Style="{StaticResource PrototypeMusicIconButton}" TabIndex="8"
-                            Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}" VerticalAlignment="Center"
-                            IsEnabled="{x:Bind MusicState.HasSession, Mode=OneWay}" Foreground="{StaticResource Music.Text.Primary}"
-                            AutomationProperties.AutomationId="TaskbarOpenMusic" AutomationProperties.Name="Open Music Mode"
-                            ToolTipService.ToolTip="Music Mode" Click="OnOpenMusicClick">
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8D6;" FontSize="{StaticResource Music.Control.IconSize}" IsTextScaleFactorEnabled="False" />
-                    </Button>
-                    <Button x:Name="TaskbarCollapseButton" Style="{StaticResource PrototypeMusicIconButton}" TabIndex="9"
-                            Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}" VerticalAlignment="Center"
-                            Foreground="{StaticResource Music.Text.Secondary}" AutomationProperties.AutomationId="TaskbarCollapse"
-                            AutomationProperties.Name="Return running applications to idle notch" ToolTipService.ToolTip="Return to idle" Click="OnCollapseClick">
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE70E;" FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
-                    </Button>
-                </StackPanel>
-                <Border Grid.Row="3" Grid.ColumnSpan="2" Height="1" Margin="0,5" Background="{StaticResource Border.Subtle}" />
-                <Grid Grid.Row="4" Grid.ColumnSpan="2" Margin="2,0,0,2">
+                <Border Grid.Row="3" Grid.ColumnSpan="2" Height="{StaticResource Space.Compact}" Background="Transparent" />
+                <Grid Grid.Row="4" Grid.ColumnSpan="2" Margin="2,0,0,4">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Pinned" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Primary}"
+                    <TextBlock Text="Pinned" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Muted}"
                                VerticalAlignment="Center" AutomationProperties.AutomationId="PinnedHeading" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.Compact}">
                         <Button x:Name="SettingsButton" Style="{StaticResource PrototypeMusicIconButton}" TabIndex="3"
@@ -557,8 +562,6 @@
                                         <Image Source="{x:Bind Icon, Mode=OneWay}" Visibility="{x:Bind IconVisibility, Mode=OneWay}" />
                                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE737;" Foreground="{StaticResource Music.Text.Secondary}"
                                                   FontSize="{StaticResource Taskbar.Icon.Size}" IsTextScaleFactorEnabled="False" Visibility="{x:Bind FallbackVisibility, Mode=OneWay}" />
-                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE718;" FontSize="9" IsTextScaleFactorEnabled="False"
-                                                  Foreground="{StaticResource Music.Text.Primary}" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
                                         <TextBlock Text="{x:Bind StateGlyph, Mode=OneWay}" FontSize="9" IsTextScaleFactorEnabled="False" Margin="0,-2,-8,0"
                                                    Foreground="{StaticResource Music.Text.Secondary}" HorizontalAlignment="Right" VerticalAlignment="Top" />
                                     </Grid>
@@ -584,15 +587,14 @@
                 <!-- US-019 (D-018): inline zero-injection system tray strip above footer; right-click menus via Windows overflow fallback. -->
                 <StackPanel x:Name="SystemTraySection" Grid.Row="7" Grid.ColumnSpan="2"
                             Spacing="{StaticResource Space.Micro}"
-                            Margin="{StaticResource Taskbar.Item.Margin}">
-                    <Border Height="1" Background="{StaticResource Divider.Subtle}" />
+                            Margin="2,8,2,8">
                     <Grid ColumnSpacing="{StaticResource Space.Compact}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="System tray" VerticalAlignment="Center"
-                                   Style="{StaticResource Type.Caption}" Foreground="{StaticResource Music.Text.Primary}"
+                                   Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Muted}"
                                    AutomationProperties.AutomationId="SystemTrayHeading" />
                         <Button x:Name="TrayOverflowButton" Grid.Column="1" Style="{StaticResource PrototypeMusicIconButton}"
                                 Width="{StaticResource Taskbar.Tray.ButtonSize}" Height="{StaticResource Taskbar.Tray.ButtonSize}"
@@ -613,7 +615,8 @@
                                       IsTextScaleFactorEnabled="False" />
                         </Button>
                     </Grid>
-                    <ItemsRepeater x:Name="TrayItemsRepeater" ItemsSource="{x:Bind TrayState.Items}">
+                    <ItemsRepeater x:Name="TrayItemsRepeater" ItemsSource="{x:Bind TrayState.Items}"
+                                   Visibility="{x:Bind TrayState.HasItems, Mode=OneWay}">
                         <ItemsRepeater.Layout>
                             <UniformGridLayout Orientation="Horizontal"
                                                MinItemWidth="{StaticResource Taskbar.Tray.ButtonSize}"
@@ -816,7 +819,7 @@
                                                     Click="OnWindowsNotificationsClick" />
                                 </MenuFlyout>
                             </Button.ContextFlyout>
-                            <StackPanel Spacing="{StaticResource Space.Micro}"
+                            <StackPanel Spacing="1"
                                         Margin="{StaticResource Taskbar.Battery.Padding}">
                                 <TextBlock x:Name="ClockTimeText" Text="{x:Bind ClockState.TimeText, Mode=OneWay}" TextAlignment="Right" HorizontalAlignment="Right"
                                            Style="{StaticResource Type.ControlLabel}" Typography.NumeralAlignment="Tabular"
@@ -927,7 +930,8 @@
                                     </Button>
                                 </Grid>
                                 <Button Grid.Row="1" Style="{StaticResource PrototypeIconButton}"
-                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        Background="{StaticResource Surface.ElevatedFallback}"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                         MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
                                         Padding="{StaticResource Taskbar.Battery.Padding}" UseSystemFocusVisuals="True"
                                         IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
@@ -983,7 +987,8 @@
                                     </Button>
                                 </Grid>
                                 <Button Grid.Row="1" Style="{StaticResource PrototypeIconButton}"
-                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        Background="{StaticResource Surface.ElevatedFallback}"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                         MinHeight="{StaticResource ControlCenter.Action.MinHeight}"
                                         Padding="{StaticResource Taskbar.Battery.Padding}" UseSystemFocusVisuals="True"
                                         IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
@@ -1031,6 +1036,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Button Style="{StaticResource PrototypeIconButton}" HorizontalAlignment="Stretch"
+                                            Background="{StaticResource Surface.ElevatedFallback}"
                                             MinHeight="{StaticResource ControlCenter.Action.MinHeight}" UseSystemFocusVisuals="True"
                                             IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
                                             AutomationProperties.AutomationId="ControlCenterDisplaySettings" AutomationProperties.Name="Open Display settings"
@@ -1038,6 +1044,7 @@
                                         <TextBlock Text="Display" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Primary}" />
                                     </Button>
                                     <Button Grid.Column="1" Style="{StaticResource PrototypeIconButton}" HorizontalAlignment="Stretch"
+                                            Background="{StaticResource Surface.ElevatedFallback}"
                                             MinHeight="{StaticResource ControlCenter.Action.MinHeight}" UseSystemFocusVisuals="True"
                                             IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
                                             AutomationProperties.AutomationId="ControlCenterNightLight" AutomationProperties.Name="Open Night light settings"
@@ -1088,6 +1095,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Button Style="{StaticResource PrototypeIconButton}" HorizontalAlignment="Stretch"
+                                            Background="{StaticResource Surface.ElevatedFallback}"
                                             MinHeight="{StaticResource ControlCenter.Action.MinHeight}" UseSystemFocusVisuals="True"
                                             IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
                                             AutomationProperties.AutomationId="ControlCenterPowerSettings" AutomationProperties.Name="Open Power and sleep settings"
@@ -1095,6 +1103,7 @@
                                         <TextBlock Text="Power" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Primary}" />
                                     </Button>
                                     <Button Grid.Column="1" Style="{StaticResource PrototypeIconButton}" HorizontalAlignment="Stretch"
+                                            Background="{StaticResource Surface.ElevatedFallback}"
                                             MinHeight="{StaticResource ControlCenter.Action.MinHeight}" UseSystemFocusVisuals="True"
                                             IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
                                             AutomationProperties.AutomationId="ControlCenterQuickSettings" AutomationProperties.Name="Open Windows Quick Settings (Windows+A)"
@@ -1282,90 +1291,87 @@
                             </Button>
                         </Border>
                     </Grid>
-                    <!-- Row 3: Conditional Display Brightness Slider (DDC/CI supported only) -->
-                    <Border Grid.Row="3"
-                            Visibility="{x:Bind ControlCenterState.HasBrightness, Mode=OneWay}"
+                    <!-- Row 3: Unified Hardware Sliders (Brightness + Master Volume) -->
+                    <Border Grid.Row="3" Grid.RowSpan="2"
                             Background="{StaticResource Surface.ElevatedFallback}"
                             BorderBrush="{StaticResource Border.Subtle}"
                             BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
                             CornerRadius="{StaticResource Radius.Card}"
                             Padding="{StaticResource ControlCenter.Card.Padding}">
-                        <Grid ColumnSpacing="{StaticResource Space.Compact}" VerticalAlignment="Center">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE706;"
-                                      FontSize="{StaticResource ControlCenter.Icon.Size}" VerticalAlignment="Center"
-                                      Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
-                            <Slider x:Name="BrightnessSlider" Grid.Column="1"
-                                    Minimum="0" Maximum="100" StepFrequency="1" SmallChange="5" LargeChange="10"
-                                    HorizontalAlignment="Stretch" VerticalAlignment="Center" UseSystemFocusVisuals="True"
-                                    IsEnabled="{x:Bind ControlCenterState.HasBrightness, Mode=OneWay}"
-                                    Value="{x:Bind ControlCenterState.BrightnessPercent, Mode=OneWay}"
-                                    ValueChanged="OnBrightnessSliderValueChanged"
-                                    AutomationProperties.AutomationId="ControlCenterBrightnessSlider"
-                                    AutomationProperties.Name="{x:Bind ControlCenterState.BrightnessAccessibleName, Mode=OneWay}"
-                                    ToolTipService.ToolTip="{x:Bind ControlCenterState.BrightnessAccessibleName, Mode=OneWay}" />
-                            <TextBlock Grid.Column="2"
-                                       Text="{x:Bind ControlCenterState.BrightnessText, Mode=OneWay}"
-                                       MinWidth="{StaticResource Taskbar.Volume.LabelMinWidth}"
-                                       VerticalAlignment="Center" TextAlignment="Right"
-                                       Style="{StaticResource Type.Caption}" Typography.NumeralAlignment="Tabular"
-                                       Foreground="{StaticResource Text.Secondary}"
-                                       AutomationProperties.AccessibilityView="Raw" />
-                        </Grid>
-                    </Border>
-                    <!-- Row 4: Master Volume + Mute + Sound Settings -->
-                    <Border Grid.Row="4"
-                            Background="{StaticResource Surface.ElevatedFallback}"
-                            BorderBrush="{StaticResource Border.Subtle}"
-                            BorderThickness="{StaticResource ControlCenter.Card.BorderThickness}"
-                            CornerRadius="{StaticResource Radius.Card}"
-                            Padding="{StaticResource ControlCenter.Card.Padding}">
-                        <Grid ColumnSpacing="{StaticResource Space.Compact}" VerticalAlignment="Center">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <Button Style="{StaticResource PrototypeMusicIconButton}"
-                                    Width="{StaticResource Taskbar.Volume.MuteSize}" Height="{StaticResource Taskbar.Volume.MuteSize}"
-                                    UseSystemFocusVisuals="True" IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
-                                    AutomationProperties.AutomationId="ControlCenterVolumeMute"
-                                    AutomationProperties.Name="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
-                                    ToolTipService.ToolTip="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
-                                    Click="OnVolumeMuteClick">
-                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="{x:Bind AudioState.MuteGlyph, Mode=OneWay}"
-                                          FontSize="{StaticResource Taskbar.Volume.IconSize}" IsTextScaleFactorEnabled="False" />
-                            </Button>
-                            <Slider x:Name="ControlCenterVolumeSlider" Grid.Column="1"
-                                    Minimum="0" Maximum="100" StepFrequency="1" SmallChange="1" LargeChange="10"
-                                    HorizontalAlignment="Stretch" VerticalAlignment="Center" UseSystemFocusVisuals="True"
-                                    IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
-                                    Opacity="{x:Bind SliderOpacity(AudioState.IsMuted), Mode=OneWay}"
-                                    Value="{x:Bind AudioState.VolumePercent, Mode=OneWay}"
-                                    ValueChanged="OnVolumeSliderValueChanged"
-                                    AutomationProperties.AutomationId="ControlCenterVolumeSlider"
-                                    AutomationProperties.Name="{x:Bind AudioState.AccessibleName, Mode=OneWay}"
-                                    ToolTipService.ToolTip="{x:Bind AudioState.AccessibleName, Mode=OneWay}" />
-                            <TextBlock Grid.Column="2"
-                                       Text="{x:Bind AudioState.VolumeText, Mode=OneWay}"
-                                       MinWidth="{StaticResource Taskbar.Volume.LabelMinWidth}"
-                                       VerticalAlignment="Center" TextAlignment="Right"
-                                       Style="{StaticResource Type.Caption}" Typography.NumeralAlignment="Tabular"
-                                       Foreground="{StaticResource Text.Secondary}"
-                                       AutomationProperties.AccessibilityView="Raw" />
-                            <Button Grid.Column="3" Style="{StaticResource PrototypeMusicIconButton}"
-                                    Width="{StaticResource Taskbar.Volume.MuteSize}" Height="{StaticResource Taskbar.Volume.MuteSize}"
-                                    UseSystemFocusVisuals="True" IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
-                                    AutomationProperties.AutomationId="ControlCenterSoundSettings" AutomationProperties.Name="Open Sound settings"
-                                    ToolTipService.ToolTip="Sound settings" Click="OnControlCenterSoundSettingsClick">
-                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE713;" FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
-                            </Button>
-                        </Grid>
+                        <StackPanel Spacing="{StaticResource Space.Compact}">
+                            <Grid Visibility="{x:Bind ControlCenterState.HasBrightness, Mode=OneWay}"
+                                  ColumnSpacing="{StaticResource Space.Compact}" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="28" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE706;"
+                                          Width="{StaticResource Taskbar.Volume.MuteSize}"
+                                          FontSize="{StaticResource ControlCenter.Icon.Size}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
+                                <Slider x:Name="BrightnessSlider" Grid.Column="1"
+                                        Minimum="0" Maximum="100" StepFrequency="1" SmallChange="5" LargeChange="10"
+                                        HorizontalAlignment="Stretch" VerticalAlignment="Center" UseSystemFocusVisuals="True"
+                                        IsEnabled="{x:Bind ControlCenterState.HasBrightness, Mode=OneWay}"
+                                        Value="{x:Bind ControlCenterState.BrightnessPercent, Mode=OneWay}"
+                                        ValueChanged="OnBrightnessSliderValueChanged"
+                                        AutomationProperties.AutomationId="ControlCenterBrightnessSlider"
+                                        AutomationProperties.Name="{x:Bind ControlCenterState.BrightnessAccessibleName, Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind ControlCenterState.BrightnessAccessibleName, Mode=OneWay}" />
+                                <TextBlock Grid.Column="2"
+                                           Text="{x:Bind ControlCenterState.BrightnessText, Mode=OneWay}"
+                                           MinWidth="{StaticResource Taskbar.Volume.LabelMinWidth}"
+                                           VerticalAlignment="Center" TextAlignment="Right"
+                                           Style="{StaticResource Type.Caption}" Typography.NumeralAlignment="Tabular"
+                                           Foreground="{StaticResource Text.Secondary}"
+                                           AutomationProperties.AccessibilityView="Raw" />
+                            </Grid>
+                            <Grid ColumnSpacing="{StaticResource Space.Compact}" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button Style="{StaticResource PrototypeMusicIconButton}"
+                                        Width="{StaticResource Taskbar.Volume.MuteSize}" Height="{StaticResource Taskbar.Volume.MuteSize}"
+                                        UseSystemFocusVisuals="True" IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
+                                        AutomationProperties.AutomationId="ControlCenterVolumeMute"
+                                        AutomationProperties.Name="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind AudioState.MuteAccessibleName, Mode=OneWay}"
+                                        Click="OnVolumeMuteClick">
+                                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="{x:Bind AudioState.MuteGlyph, Mode=OneWay}"
+                                              FontSize="{StaticResource Taskbar.Volume.IconSize}" IsTextScaleFactorEnabled="False" />
+                                </Button>
+                                <Slider x:Name="ControlCenterVolumeSlider" Grid.Column="1"
+                                        Minimum="0" Maximum="100" StepFrequency="1" SmallChange="1" LargeChange="10"
+                                        HorizontalAlignment="Stretch" VerticalAlignment="Center" UseSystemFocusVisuals="True"
+                                        IsEnabled="{x:Bind AudioState.IsAvailable, Mode=OneWay}"
+                                        Opacity="{x:Bind SliderOpacity(AudioState.IsMuted), Mode=OneWay}"
+                                        Value="{x:Bind AudioState.VolumePercent, Mode=OneWay}"
+                                        ValueChanged="OnVolumeSliderValueChanged"
+                                        AutomationProperties.AutomationId="ControlCenterVolumeSlider"
+                                        AutomationProperties.Name="{x:Bind AudioState.AccessibleName, Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind AudioState.AccessibleName, Mode=OneWay}" />
+                                <TextBlock Grid.Column="2"
+                                           Text="{x:Bind AudioState.VolumeText, Mode=OneWay}"
+                                           MinWidth="{StaticResource Taskbar.Volume.LabelMinWidth}"
+                                           VerticalAlignment="Center" TextAlignment="Right"
+                                           Style="{StaticResource Type.Caption}" Typography.NumeralAlignment="Tabular"
+                                           Foreground="{StaticResource Text.Secondary}"
+                                           AutomationProperties.AccessibilityView="Raw" />
+                                <Button Grid.Column="3" Style="{StaticResource PrototypeMusicIconButton}"
+                                        Width="{StaticResource Taskbar.Volume.MuteSize}" Height="{StaticResource Taskbar.Volume.MuteSize}"
+                                        UseSystemFocusVisuals="True" IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
+                                        AutomationProperties.AutomationId="ControlCenterSoundSettings" AutomationProperties.Name="Open Sound settings"
+                                        ToolTipService.ToolTip="Sound settings" Click="OnControlCenterSoundSettingsClick">
+                                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE713;" FontSize="{StaticResource Type.Caption.Size}" IsTextScaleFactorEnabled="False" />
+                                </Button>
+                            </Grid>
+                        </StackPanel>
                     </Border>
                     <!-- Row 5: System Activity (US-025 / D-021) -->
                     <Border Grid.Row="5"
@@ -1804,10 +1810,20 @@
                         </Button>
                         <TextBox x:Name="LauncherSearchBox" Grid.Column="1"
                                  MinHeight="{StaticResource Launcher.Search.MinHeight}"
+                                 Background="{StaticResource Surface.ElevatedFallback}"
+                                 BorderThickness="0,0,0,1"
+                                 BorderBrush="{StaticResource Border.Subtle}"
+                                 CornerRadius="{StaticResource Radius.Control}"
                                  PlaceholderText="Search windows and apps…"
                                  Text="{x:Bind LauncherState.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  AutomationProperties.AutomationId="LauncherSearchBox"
-                                 AutomationProperties.Name="Search windows and applications" />
+                                 AutomationProperties.Name="Search windows and applications">
+                            <TextBox.Resources>
+                                <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{StaticResource Accent.Default.PrimaryColor}" />
+                                <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="ControlCenter.Active.Background" />
+                                <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="ControlCenter.Active.Background" />
+                            </TextBox.Resources>
+                        </TextBox>
                         <Button x:Name="LauncherCollapseButton" Grid.Column="2" Style="{StaticResource PrototypeMusicIconButton}"
                                 Width="{StaticResource Music.Collapse.Size}" Height="{StaticResource Music.Control.Height}"
                                 UseSystemFocusVisuals="True" Foreground="{StaticResource Text.Secondary}"
@@ -1856,7 +1872,6 @@
                                         </Style>
                                     </ListView.ItemContainerStyle>
                                 </ListView>
-                                <Border Height="1" Background="{StaticResource Divider.Subtle}" Margin="0,2,0,0" />
                             </StackPanel>
                             <StackPanel Spacing="{StaticResource Space.Micro}">
                                 <ScrollViewer MaxHeight="{StaticResource Launcher.ChipStrip.MaxHeight}"

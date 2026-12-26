@@ -10,8 +10,8 @@ namespace IslandTaskbar.Presentation.Backdrops
 
     internal sealed class TransparentIslandBackdrop : SystemBackdrop
     {
-        // CU1-02: opaque graphite for unavailable acrylic; Surface.IslandFallback stays translucent.
-        private static readonly Windows.UI.Color FallbackColor = Windows.UI.Color.FromArgb(242, 20, 20, 26);
+        // CU1-02: deep obsidian fallback for unavailable acrylic; keeps text legible over any wallpaper.
+        private static readonly Windows.UI.Color FallbackColor = Windows.UI.Color.FromArgb(248, 18, 18, 22);
         private Windows.UI.Composition.CompositionColorBrush? _fallbackBrush;
         private Windows.UI.Composition.Compositor? _fallbackCompositor;
         private ICompositionSupportsSystemBackdrop? _fallbackTarget;
@@ -51,10 +51,10 @@ namespace IslandTaskbar.Presentation.Backdrops
                 };
                 _lifetime.Connect(() => new DesktopAcrylicController(), controller =>
                 {
-                    controller.TintColor = Windows.UI.Color.FromArgb(255, 18, 18, 22);
+                    controller.TintColor = Windows.UI.Color.FromArgb(255, 16, 16, 20);
                     controller.FallbackColor = FallbackColor;
-                    controller.TintOpacity = 0.12f;
-                    controller.LuminosityOpacity = 0.15f;
+                    controller.TintOpacity = 0.72f;
+                    controller.LuminosityOpacity = 0.84f;
                     if (!controller.AddSystemBackdropTarget(target))
                         throw new InvalidOperationException("Could not connect acrylic to the island window.");
                     controller.SetSystemBackdropConfiguration(_configurationSource);
