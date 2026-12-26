@@ -24,9 +24,9 @@ internal sealed partial class FirstRunWindow : Window
 
     private static readonly string[] StepTitles =
     {
-        "Meet Your Top-Edge Island",
-        "Control Center, Media & Live Stats",
-        "Native Taskbar, Safe Exit & Recovery",
+        "Top-edge notch and taskbar",
+        "Control Center, media, and live stats",
+        "Native taskbar, safe exit, and recovery",
     };
 
     private readonly TaskCompletionSource<bool> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -153,8 +153,8 @@ internal sealed partial class FirstRunWindow : Window
         shape.Width = size;
         shape.Height = size;
         shape.CornerRadius = new CornerRadius(size / 2);
-        shape.Background = TokenBrush(active ? "Music.Waveform.Fill" : "Border.Subtle");
-        shape.BorderBrush = TokenBrush(active ? "Text.Primary" : "Border.Subtle");
+        shape.Background = TokenBrush(active ? "Accent.Active.Fill" : "Border.Subtle");
+        shape.BorderBrush = null;
         shape.BorderThickness = TokenThickness(active ? "FirstRun.StepDot.ActiveBorderThickness" : "FirstRun.StepDot.BorderThickness");
         AutomationProperties.SetName(dot, active
             ? $"Step {step} of {StepCount}, current: {StepTitles[step - 1]}"

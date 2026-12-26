@@ -316,31 +316,30 @@
                     Visibility="Collapsed" Opacity="0" IsHitTestVisible="False"
                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
-                    CornerRadius="{StaticResource Radius.Panel}"
+                    CornerRadius="{StaticResource StatusHud.CornerRadius}"
                     UseSystemFocusVisuals="True"
                     AutomationProperties.AutomationId="IslandStatusHudButton"
                     AutomationProperties.Name="{x:Bind StatusHudState.AccessibleText, Mode=OneWay}"
                     AutomationProperties.LiveSetting="Polite"
                     ToolTipService.ToolTip="Open Control Center"
                     Click="OnStatusHudClick">
-                <Border CornerRadius="{StaticResource Radius.Panel}"
+                <Border CornerRadius="{StaticResource StatusHud.CornerRadius}"
                         Padding="{StaticResource StatusHud.Content.Margin}">
-                    <Grid ColumnSpacing="{StaticResource Space.Standard}">
+                    <Grid ColumnSpacing="{StaticResource Space.Compact}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="{StaticResource StatusHud.IconBadge.Size}"
-                                Height="{StaticResource StatusHud.IconBadge.Size}"
-                                CornerRadius="{StaticResource Radius.Panel}"
-                                Background="{StaticResource Surface.ElevatedFallback}"
-                                BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1">
+                        <Grid Width="{StaticResource StatusHud.IconBadge.Size}"
+                              Height="{StaticResource StatusHud.IconBadge.Size}"
+                              VerticalAlignment="Center">
                             <FontIcon FontFamily="Segoe Fluent Icons" IsTextScaleFactorEnabled="False"
                                       Glyph="{x:Bind StatusHudState.Glyph, Mode=OneWay}"
                                       FontSize="{StaticResource StatusHud.Icon.Size}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
                                       Foreground="{x:Bind StatusIconBrush(StatusHudState.IsMutedOrAlert), Mode=OneWay}" />
-                        </Border>
+                        </Grid>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Space.Micro}"
                                     Visibility="{x:Bind StatusHudState.HasLevelBar, Mode=OneWay}">
                             <TextBlock Text="{x:Bind StatusHudState.Title, Mode=OneWay}"
@@ -591,7 +590,7 @@
                 <!-- US-019 (D-018): inline zero-injection system tray strip above footer; right-click menus via Windows overflow fallback. -->
                 <StackPanel x:Name="SystemTraySection" Grid.Row="7" Grid.ColumnSpan="2"
                             Spacing="{StaticResource Space.Micro}"
-                            Margin="2,4,2,6">
+                            Margin="0,8,0,8">
                     <Grid ColumnSpacing="{StaticResource Space.Compact}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -1046,13 +1045,15 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Button Style="{StaticResource PrototypeIconButton}" HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left" Padding="{StaticResource Taskbar.Battery.Padding}"
                                             MinHeight="{StaticResource ControlCenter.Action.MinHeight}" UseSystemFocusVisuals="True"
                                             IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
                                             AutomationProperties.AutomationId="ControlCenterDisplaySettings" AutomationProperties.Name="Open Display settings"
                                             ToolTipService.ToolTip="Display settings" Click="OnControlCenterDisplaySettingsClick">
-                                        <TextBlock Text="Display" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Secondary}" />
+                                        <TextBlock Text="Settings" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Secondary}" />
                                     </Button>
                                     <Button Grid.Column="1" Style="{StaticResource PrototypeIconButton}" HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Right" Padding="{StaticResource Taskbar.Battery.Padding}"
                                             MinHeight="{StaticResource ControlCenter.Action.MinHeight}" UseSystemFocusVisuals="True"
                                             IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
                                             AutomationProperties.AutomationId="ControlCenterNightLight" AutomationProperties.Name="Open Night light settings"
@@ -1103,6 +1104,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Button Style="{StaticResource PrototypeIconButton}" HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left" Padding="{StaticResource Taskbar.Battery.Padding}"
                                             MinHeight="{StaticResource ControlCenter.Action.MinHeight}" UseSystemFocusVisuals="True"
                                             IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
                                             AutomationProperties.AutomationId="ControlCenterPowerSettings" AutomationProperties.Name="Open Power and sleep settings"
@@ -1110,6 +1112,7 @@
                                         <TextBlock Text="Power" Style="{StaticResource Type.Caption}" Foreground="{StaticResource Text.Secondary}" />
                                     </Button>
                                     <Button Grid.Column="1" Style="{StaticResource PrototypeIconButton}" HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Right" Padding="{StaticResource Taskbar.Battery.Padding}"
                                             MinHeight="{StaticResource ControlCenter.Action.MinHeight}" UseSystemFocusVisuals="True"
                                             IsEnabled="{x:Bind ControlCenterState.CanInteract, Mode=OneWay}"
                                             AutomationProperties.AutomationId="ControlCenterQuickSettings" AutomationProperties.Name="Open Windows Quick Settings (Windows+A)"
@@ -1148,7 +1151,7 @@
                                     AutomationProperties.Name="{x:Bind ControlCenterState.EnergySaverAccessibleName, Mode=OneWay}"
                                     ToolTipService.ToolTip="{x:Bind ControlCenterState.EnergySaverAccessibleName, Mode=OneWay}"
                                     Click="OnControlCenterEnergySaverClick">
-                                <StackPanel Spacing="2" HorizontalAlignment="Center">
+                                <StackPanel Spacing="{StaticResource Space.Micro}" HorizontalAlignment="Center">
                                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEC48;"
                                               FontSize="{StaticResource ControlCenter.Icon.Size}"
                                               Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
@@ -1178,7 +1181,7 @@
                                     AutomationProperties.Name="Open Airplane mode settings"
                                     ToolTipService.ToolTip="Airplane mode settings"
                                     Click="OnControlCenterAirplaneModeClick">
-                                <StackPanel Spacing="2" HorizontalAlignment="Center">
+                                <StackPanel Spacing="{StaticResource Space.Micro}" HorizontalAlignment="Center">
                                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE709;"
                                               FontSize="{StaticResource ControlCenter.Icon.Size}"
                                               Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
@@ -1205,7 +1208,7 @@
                                     AutomationProperties.Name="Open Mobile hotspot settings"
                                     ToolTipService.ToolTip="Mobile hotspot settings"
                                     Click="OnControlCenterHotspotClick">
-                                <StackPanel Spacing="2" HorizontalAlignment="Center">
+                                <StackPanel Spacing="{StaticResource Space.Micro}" HorizontalAlignment="Center">
                                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE704;"
                                               FontSize="{StaticResource ControlCenter.Icon.Size}"
                                               Foreground="{StaticResource Text.Primary}" IsTextScaleFactorEnabled="False" />
@@ -1400,7 +1403,7 @@
                                            AutomationProperties.AutomationId="ControlCenterSystemActivity"
                                            AutomationProperties.Name="{x:Bind SystemActivityState.AccessibleSummary, Mode=OneWay}" />
                             </StackPanel>
-                            <Grid Grid.Row="1" ColumnSpacing="{StaticResource Space.Section}" RowSpacing="10">
+                            <Grid Grid.Row="1" ColumnSpacing="{StaticResource Space.Section}" RowSpacing="{StaticResource Space.Standard}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
@@ -1821,7 +1824,7 @@
                                  BorderThickness="1"
                                  BorderBrush="{StaticResource Border.Subtle}"
                                  CornerRadius="{StaticResource Radius.Control}"
-                                 PlaceholderText="Search windows and apps…"
+                                 PlaceholderText="Search apps and windows"
                                  Text="{x:Bind LauncherState.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  AutomationProperties.AutomationId="LauncherSearchBox"
                                  AutomationProperties.Name="Search windows and applications">
@@ -1898,7 +1901,7 @@
                                                Visibility="{x:Bind LauncherState.IsLoading, Mode=OneWay}"
                                                AutomationProperties.AutomationId="LauncherAppsLoading"
                                                AutomationProperties.LiveSetting="Polite" />
-                                    <TextBlock Text="No apps in this category." Style="{StaticResource Type.Caption}"
+                                    <TextBlock Text="No apps in this category" Style="{StaticResource Type.Caption}"
                                                Foreground="{StaticResource Text.Muted}" Margin="2,4,0,4" VerticalAlignment="Top"
                                                Visibility="{x:Bind LauncherState.ShowEmptyAppsMessage, Mode=OneWay}"
                                                AutomationProperties.AutomationId="LauncherAppsEmpty" />

@@ -2,7 +2,7 @@
     x:Class="IslandTaskbar.Presentation.Windows.FirstRunWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Welcome to IslandTaskbar">
+    Title="IslandTaskbar setup">
     <!-- D-006 / US-029: 3-slide informed-consent walkthrough. Preview mode never acquires native-taskbar ownership. -->
     <Grid x:Name="PageRoot" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" RequestedTheme="Dark">
         <Grid.Resources>
@@ -60,6 +60,16 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+            <Style x:Key="FirstRunGhostButton" TargetType="Button" BasedOn="{StaticResource FirstRunButton}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{ThemeResource Border.Subtle}" />
+                <Setter Property="Foreground" Value="{ThemeResource Text.Secondary}" />
+            </Style>
+            <Style x:Key="FirstRunNextButton" TargetType="Button" BasedOn="{StaticResource FirstRunButton}">
+                <Setter Property="Background" Value="{ThemeResource Text.Primary}" />
+                <Setter Property="Foreground" Value="{ThemeResource Accent.OnFill}" />
+                <Setter Property="BorderThickness" Value="0" />
+            </Style>
             <Style x:Key="FirstRunPrimaryButton" TargetType="Button" BasedOn="{StaticResource FirstRunButton}">
                 <Setter Property="Background" Value="{ThemeResource Music.Play.Surface}" />
                 <Setter Property="Foreground" Value="{ThemeResource Accent.OnFill}" />
@@ -102,7 +112,7 @@
         <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                       Background="{ThemeResource Surface.IslandFallback}"
                       AutomationProperties.AutomationId="FirstRunScrollViewer"
-                      AutomationProperties.Name="Welcome to IslandTaskbar">
+                      AutomationProperties.Name="IslandTaskbar setup">
             <StackPanel x:Name="Root" Padding="{ThemeResource FirstRun.Page.Padding}"
                         Spacing="{ThemeResource Space.Standard}">
 
@@ -113,7 +123,7 @@
                                TextAlignment="Center" TextWrapping="Wrap"
                                AutomationProperties.AutomationId="FirstRunStepText"
                                AutomationProperties.Name="Step 1 of 3" />
-                    <TextBlock Text="Welcome to IslandTaskbar" Style="{ThemeResource Type.Display}"
+                    <TextBlock Text="IslandTaskbar setup" Style="{ThemeResource Type.Display}"
                                Foreground="{ThemeResource Text.Primary}" HorizontalAlignment="Center"
                                TextAlignment="Center" TextWrapping="Wrap"
                                AutomationProperties.HeadingLevel="Level1" />
@@ -162,24 +172,8 @@
                                         BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
                                         CornerRadius="{ThemeResource Radius.Card}">
                                     <Grid>
-                                        <!-- Subtle fake desktop window silhouettes for spatial depth -->
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"
-                                                    HorizontalAlignment="Center"
-                                                    Spacing="{ThemeResource Space.Compact}"
-                                                    Margin="{ThemeResource FirstRun.MiniCard.Padding}"
-                                                    Opacity="0.45">
-                                            <Border Width="{ThemeResource FirstRun.Preview.FakeBar.Width}"
-                                                    Height="{ThemeResource FirstRun.Preview.FakeBar.Height}"
-                                                    Background="{ThemeResource Border.Subtle}"
-                                                    CornerRadius="{ThemeResource FirstRun.Radius.Bar}" />
-                                            <Border Width="{ThemeResource FirstRun.Preview.FakeBar.ShortWidth}"
-                                                    Height="{ThemeResource FirstRun.Preview.FakeBar.Height}"
-                                                    Background="{ThemeResource Divider.Subtle}"
-                                                    CornerRadius="{ThemeResource FirstRun.Radius.Bar}" />
-                                        </StackPanel>
-
                                         <!-- Top-edge notch flush with the screen top border -->
-                                        <StackPanel VerticalAlignment="Top" HorizontalAlignment="Center"
+                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
                                                     Spacing="{ThemeResource Space.Compact}">
                                             <Border Width="{ThemeResource FirstRun.Preview.Notch.Width}"
                                                     Height="{ThemeResource FirstRun.Preview.Notch.Height}"
@@ -187,20 +181,11 @@
                                                     Background="{ThemeResource Surface.ControlHover}"
                                                     BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1,0,1,1"
                                                     CornerRadius="{ThemeResource FirstRun.Radius.PreviewNotch}">
-                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center" Spacing="{ThemeResource Space.Micro}">
-                                                    <Ellipse Width="{ThemeResource FirstRun.Preview.NotchDot.Size}"
-                                                             Height="{ThemeResource FirstRun.Preview.NotchDot.Size}"
-                                                             Fill="{ThemeResource Music.Waveform.Fill}" />
-                                                    <Border Width="{ThemeResource FirstRun.Preview.Tile.Gap}"
-                                                            Height="{ThemeResource FirstRun.Preview.Indicator.Height}"
-                                                            Background="{ThemeResource Text.Secondary}"
-                                                            CornerRadius="{ThemeResource FirstRun.Radius.Bar}" />
-                                                    <Border Width="{ThemeResource FirstRun.Preview.Indicator.Width}"
-                                                            Height="{ThemeResource FirstRun.Preview.Indicator.Height}"
-                                                            Background="{ThemeResource Border.Subtle}"
-                                                            CornerRadius="{ThemeResource FirstRun.Radius.Bar}" />
-                                                </StackPanel>
+                                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xECA5;"
+                                                          FontSize="{ThemeResource FirstRun.Preview.Icon.Size}"
+                                                          Foreground="{ThemeResource Text.Primary}"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                          IsTextScaleFactorEnabled="False" />
                                             </Border>
 
                                             <!-- Expanded island panel with app icon tiles -->
@@ -215,11 +200,11 @@
                                                         <Border Width="{ThemeResource FirstRun.Preview.Tile.Size}"
                                                                 Height="{ThemeResource FirstRun.Preview.Tile.Size}"
                                                                 Background="{ThemeResource Surface.ControlHover}"
-                                                                BorderBrush="{ThemeResource Music.Waveform.Fill}" BorderThickness="1"
+                                                                BorderThickness="0"
                                                                 CornerRadius="{ThemeResource Radius.Control}">
                                                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xECA5;"
                                                                       FontSize="{ThemeResource FirstRun.Preview.Tile.IconSize}"
-                                                                      Foreground="{ThemeResource Music.Waveform.Fill}"
+                                                                      Foreground="{ThemeResource Text.Primary}"
                                                                       IsTextScaleFactorEnabled="False" />
                                                         </Border>
                                                         <Border Width="{ThemeResource FirstRun.Preview.Tile.Size}"
@@ -309,7 +294,7 @@
                             </Grid>
                         </Border>
                         <StackPanel Spacing="{ThemeResource Space.Micro}">
-                            <TextBlock Text="Meet Your Top-Edge Island" Style="{ThemeResource Type.Display}"
+                            <TextBlock Text="Top-edge notch and taskbar" Style="{ThemeResource Type.Display}"
                                        Foreground="{ThemeResource Text.Primary}" TextWrapping="Wrap"
                                        AutomationProperties.HeadingLevel="Level2" />
                             <TextBlock TextWrapping="Wrap" Style="{ThemeResource Type.Body}"
@@ -328,7 +313,7 @@
                                 MinHeight="{ThemeResource FirstRun.Preview.MinHeight}"
                                 AutomationProperties.Name="Preview: media playback with waveform, quick toggles, and system activity">
                             <StackPanel Spacing="{ThemeResource Space.Compact}" IsHitTestVisible="False">
-                                <!-- Mini media card with disc, track lines, play button & waveform -->
+                                <!-- Mini media card with authentic sample track, quiet waveform & single accent play button -->
                                 <Border Background="{ThemeResource Surface.IslandFallback}"
                                         BorderThickness="0"
                                         CornerRadius="{ThemeResource Radius.Control}"
@@ -343,50 +328,49 @@
                                         <Border Width="{ThemeResource FirstRun.Preview.Disc.Size}"
                                                 Height="{ThemeResource FirstRun.Preview.Disc.Size}"
                                                 Background="{ThemeResource Surface.ElevatedFallback}"
-                                                BorderBrush="{ThemeResource Music.Ring.Fill}" BorderThickness="1"
+                                                BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
                                                 CornerRadius="{ThemeResource FirstRun.Radius.Circle}">
                                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8D6;"
                                                       FontSize="{ThemeResource FirstRun.Preview.Tile.IconSize}"
-                                                      Foreground="{ThemeResource Music.Waveform.Fill}"
+                                                      Foreground="{ThemeResource Text.Secondary}"
                                                       IsTextScaleFactorEnabled="False" />
                                         </Border>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{ThemeResource Space.Compact}">
-                                            <Border Height="{ThemeResource FirstRun.Preview.Line.Height}"
-                                                    Background="{ThemeResource Text.Primary}"
-                                                    CornerRadius="{ThemeResource FirstRun.Radius.Bar}"
-                                                    HorizontalAlignment="Stretch" />
-                                            <Border Height="{ThemeResource FirstRun.Preview.Line.Height}"
-                                                    Width="{ThemeResource FirstRun.Preview.Line.ShortWidth}"
-                                                    Background="{ThemeResource Border.Subtle}"
-                                                    CornerRadius="{ThemeResource FirstRun.Radius.Bar}"
-                                                    HorizontalAlignment="Left" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="Midnight Telemetry" Style="{ThemeResource Type.Caption}"
+                                                       Foreground="{ThemeResource Text.Primary}"
+                                                       MaxLines="1" TextTrimming="CharacterEllipsis"
+                                                       IsTextScaleFactorEnabled="False" />
+                                            <TextBlock Text="Nils Frahm" Style="{ThemeResource Type.Caption}"
+                                                       Foreground="{ThemeResource Text.Muted}"
+                                                       MaxLines="1" TextTrimming="CharacterEllipsis"
+                                                       IsTextScaleFactorEnabled="False" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal"
                                                     Spacing="{ThemeResource FirstRun.Preview.WaveBar.Width}"
                                                     VerticalAlignment="Center">
                                             <Border Width="{ThemeResource FirstRun.Preview.WaveBar.Width}"
                                                     Height="{ThemeResource FirstRun.Preview.WaveBar.Short}"
-                                                    Background="{ThemeResource Music.Waveform.Fill}"
+                                                    Background="{ThemeResource Text.Muted}"
                                                     CornerRadius="{ThemeResource FirstRun.Radius.Bar}" />
                                             <Border Width="{ThemeResource FirstRun.Preview.WaveBar.Width}"
                                                     Height="{ThemeResource FirstRun.Preview.WaveBar.Medium}"
-                                                    Background="{ThemeResource Music.Waveform.Fill}"
+                                                    Background="{ThemeResource Text.Secondary}"
                                                     CornerRadius="{ThemeResource FirstRun.Radius.Bar}" />
                                             <Border Width="{ThemeResource FirstRun.Preview.WaveBar.Width}"
                                                     Height="{ThemeResource FirstRun.Preview.WaveBar.Tall}"
-                                                    Background="{ThemeResource Music.Waveform.Fill}"
+                                                    Background="{ThemeResource Text.Secondary}"
                                                     CornerRadius="{ThemeResource FirstRun.Radius.Bar}" />
                                             <Border Width="{ThemeResource FirstRun.Preview.WaveBar.Width}"
                                                     Height="{ThemeResource FirstRun.Preview.WaveBar.Tall}"
-                                                    Background="{ThemeResource Music.Waveform.Fill}"
+                                                    Background="{ThemeResource Text.Secondary}"
                                                     CornerRadius="{ThemeResource FirstRun.Radius.Bar}" />
                                             <Border Width="{ThemeResource FirstRun.Preview.WaveBar.Width}"
                                                     Height="{ThemeResource FirstRun.Preview.WaveBar.Medium}"
-                                                    Background="{ThemeResource Music.Waveform.Fill}"
+                                                    Background="{ThemeResource Text.Muted}"
                                                     CornerRadius="{ThemeResource FirstRun.Radius.Bar}" />
                                             <Border Width="{ThemeResource FirstRun.Preview.WaveBar.Width}"
                                                     Height="{ThemeResource FirstRun.Preview.WaveBar.Short}"
-                                                    Background="{ThemeResource Music.Waveform.Fill}"
+                                                    Background="{ThemeResource Text.Muted}"
                                                     CornerRadius="{ThemeResource FirstRun.Radius.Bar}" />
                                         </StackPanel>
                                         <Border Grid.Column="3"
@@ -403,14 +387,14 @@
                                     </Grid>
                                 </Border>
 
-                                <!-- Quick toggles row -->
+                                <!-- Control Center status tiles matching the actual product -->
                                 <Grid ColumnSpacing="{ThemeResource Space.Compact}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Grid.Column="0" Background="{ThemeResource Surface.IslandFallback}"
+                                    <Border Grid.Column="0" Background="{ThemeResource Surface.ControlHover}"
                                             BorderThickness="0"
                                             CornerRadius="{ThemeResource Radius.Control}"
                                             Padding="{ThemeResource FirstRun.Preview.Chip.Padding}">
@@ -420,23 +404,14 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE702;"
-                                                      FontSize="{ThemeResource FirstRun.Preview.Icon.Size}"
-                                                      Foreground="{ThemeResource Text.Primary}"
-                                                      IsTextScaleFactorEnabled="False" />
-                                            <TextBlock Grid.Column="1" Text="Bluetooth" Style="{ThemeResource Type.Caption}"
+                                            <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                                                     Fill="{ThemeResource Accent.Active.Fill}" />
+                                            <TextBlock Grid.Column="1" Text="Wi-Fi" Style="{ThemeResource Type.Caption}"
                                                        Foreground="{ThemeResource Text.Primary}" VerticalAlignment="Center"
                                                        IsTextScaleFactorEnabled="False" />
-                                            <Border Grid.Column="2" Width="{ThemeResource FirstRun.Preview.Toggle.Width}"
-                                                    Height="{ThemeResource FirstRun.Preview.Toggle.Height}"
-                                                    Background="{ThemeResource Music.Waveform.Fill}"
-                                                    CornerRadius="{ThemeResource FirstRun.Radius.Pill}">
-                                                <Ellipse Width="{ThemeResource FirstRun.Preview.Toggle.KnobSize}"
-                                                         Height="{ThemeResource FirstRun.Preview.Toggle.KnobSize}"
-                                                         Fill="{ThemeResource Text.Primary}" HorizontalAlignment="Right"
-                                                         VerticalAlignment="Center"
-                                                         Margin="{ThemeResource FirstRun.Preview.Toggle.KnobMargin}" />
-                                            </Border>
+                                            <TextBlock Grid.Column="2" Text="On" Style="{ThemeResource Type.Caption}"
+                                                       Foreground="{ThemeResource Text.Secondary}" VerticalAlignment="Center"
+                                                       IsTextScaleFactorEnabled="False" />
                                         </Grid>
                                     </Border>
                                     <Border Grid.Column="1" Background="{ThemeResource Surface.IslandFallback}"
@@ -449,23 +424,14 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE706;"
-                                                      FontSize="{ThemeResource FirstRun.Preview.Icon.Size}"
-                                                      Foreground="{ThemeResource Text.Primary}"
-                                                      IsTextScaleFactorEnabled="False" />
-                                            <TextBlock Grid.Column="1" Text="Display" Style="{ThemeResource Type.Caption}"
+                                            <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                                                     Fill="{ThemeResource Text.Muted}" />
+                                            <TextBlock Grid.Column="1" Text="Bluetooth" Style="{ThemeResource Type.Caption}"
                                                        Foreground="{ThemeResource Text.Primary}" VerticalAlignment="Center"
                                                        IsTextScaleFactorEnabled="False" />
-                                            <Border Grid.Column="2" Width="{ThemeResource FirstRun.Preview.Toggle.Width}"
-                                                    Height="{ThemeResource FirstRun.Preview.Toggle.Height}"
-                                                    Background="{ThemeResource Music.Waveform.Fill}"
-                                                    CornerRadius="{ThemeResource FirstRun.Radius.Pill}">
-                                                <Ellipse Width="{ThemeResource FirstRun.Preview.Toggle.KnobSize}"
-                                                         Height="{ThemeResource FirstRun.Preview.Toggle.KnobSize}"
-                                                         Fill="{ThemeResource Text.Primary}" HorizontalAlignment="Right"
-                                                         VerticalAlignment="Center"
-                                                         Margin="{ThemeResource FirstRun.Preview.Toggle.KnobMargin}" />
-                                            </Border>
+                                            <TextBlock Grid.Column="2" Text="Off" Style="{ThemeResource Type.Caption}"
+                                                       Foreground="{ThemeResource Text.Muted}" VerticalAlignment="Center"
+                                                       IsTextScaleFactorEnabled="False" />
                                         </Grid>
                                     </Border>
                                     <Border Grid.Column="2" Background="{ThemeResource Surface.IslandFallback}"
@@ -478,139 +444,67 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE7F4;"
+                                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE706;"
                                                       FontSize="{ThemeResource FirstRun.Preview.Icon.Size}"
                                                       Foreground="{ThemeResource Text.Secondary}"
                                                       IsTextScaleFactorEnabled="False" />
-                                            <TextBlock Grid.Column="1" Text="Mirror" Style="{ThemeResource Type.Caption}"
+                                            <TextBlock Grid.Column="1" Text="Night light" Style="{ThemeResource Type.Caption}"
                                                        Foreground="{ThemeResource Text.Secondary}" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" MaxLines="1"
                                                        IsTextScaleFactorEnabled="False" />
-                                            <Border Grid.Column="2" Width="{ThemeResource FirstRun.Preview.Toggle.Width}"
-                                                    Height="{ThemeResource FirstRun.Preview.Toggle.Height}"
-                                                    Background="{ThemeResource Surface.ControlHover}"
-                                                    BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
-                                                    CornerRadius="{ThemeResource FirstRun.Radius.Pill}">
-                                                <Ellipse Width="{ThemeResource FirstRun.Preview.Toggle.KnobSize}"
-                                                         Height="{ThemeResource FirstRun.Preview.Toggle.KnobSize}"
-                                                         Fill="{ThemeResource Text.Secondary}" HorizontalAlignment="Left"
-                                                         VerticalAlignment="Center"
-                                                         Margin="{ThemeResource FirstRun.Preview.Toggle.KnobMargin}" />
-                                            </Border>
+                                            <TextBlock Grid.Column="2" Text="Off" Style="{ThemeResource Type.Caption}"
+                                                       Foreground="{ThemeResource Text.Muted}" VerticalAlignment="Center"
+                                                       IsTextScaleFactorEnabled="False" />
                                         </Grid>
                                     </Border>
                                 </Grid>
 
-                                <!-- CPU / RAM / Net / GPU live stat chips -->
-                                <Grid ColumnSpacing="{ThemeResource Space.Compact}" RowSpacing="{ThemeResource Space.Compact}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-                                    <Border Grid.Row="0" Grid.Column="0" Background="{ThemeResource Surface.IslandFallback}"
-                                            BorderThickness="0"
-                                            CornerRadius="{ThemeResource Radius.Control}"
-                                            Padding="{ThemeResource FirstRun.Preview.Chip.Padding}">
-                                        <Grid ColumnSpacing="{ThemeResource Space.Compact}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
+                                <!-- Unified System Activity row matching the actual Control Center -->
+                                <Border Background="{ThemeResource Surface.IslandFallback}"
+                                        BorderThickness="0"
+                                        CornerRadius="{ThemeResource Radius.Control}"
+                                        Padding="{ThemeResource FirstRun.MiniCard.Padding}">
+                                    <Grid ColumnSpacing="{ThemeResource Space.Standard}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Spacing="2">
                                             <TextBlock Text="CPU" Style="{ThemeResource Type.Caption}"
-                                                       Foreground="{ThemeResource Text.Primary}" VerticalAlignment="Center"
+                                                       Foreground="{ThemeResource Text.Muted}" IsTextScaleFactorEnabled="False" />
+                                            <TextBlock Text="18%" Style="{ThemeResource Type.Caption}"
+                                                       Foreground="{ThemeResource Text.Primary}" Typography.NumeralAlignment="Tabular"
                                                        IsTextScaleFactorEnabled="False" />
-                                            <Border Grid.Column="1" Width="{ThemeResource FirstRun.Preview.Meter.Width}"
-                                                    Height="{ThemeResource FirstRun.Preview.Meter.Height}"
-                                                    Background="{ThemeResource Surface.ControlHover}"
-                                                    CornerRadius="{ThemeResource FirstRun.Radius.Bar}"
-                                                    HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                <Border Width="{ThemeResource FirstRun.Preview.Meter.FillWidth}"
-                                                        Background="{ThemeResource Music.Waveform.Fill}"
-                                                        CornerRadius="{ThemeResource FirstRun.Radius.Bar}"
-                                                        HorizontalAlignment="Left" />
-                                            </Border>
-                                        </Grid>
-                                    </Border>
-                                    <Border Grid.Row="0" Grid.Column="1" Background="{ThemeResource Surface.IslandFallback}"
-                                            BorderThickness="0"
-                                            CornerRadius="{ThemeResource Radius.Control}"
-                                            Padding="{ThemeResource FirstRun.Preview.Chip.Padding}">
-                                        <Grid ColumnSpacing="{ThemeResource Space.Compact}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="RAM" Style="{ThemeResource Type.Caption}"
-                                                       Foreground="{ThemeResource Text.Primary}" VerticalAlignment="Center"
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="2">
+                                            <TextBlock Text="Memory" Style="{ThemeResource Type.Caption}"
+                                                       Foreground="{ThemeResource Text.Muted}" IsTextScaleFactorEnabled="False" />
+                                            <TextBlock Text="42%" Style="{ThemeResource Type.Caption}"
+                                                       Foreground="{ThemeResource Text.Primary}" Typography.NumeralAlignment="Tabular"
                                                        IsTextScaleFactorEnabled="False" />
-                                            <Border Grid.Column="1" Width="{ThemeResource FirstRun.Preview.Meter.Width}"
-                                                    Height="{ThemeResource FirstRun.Preview.Meter.Height}"
-                                                    Background="{ThemeResource Surface.ControlHover}"
-                                                    CornerRadius="{ThemeResource FirstRun.Radius.Bar}"
-                                                    HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                <Border Width="{ThemeResource FirstRun.Preview.Meter.FillWidthShort}"
-                                                        Background="{ThemeResource Music.Waveform.Fill}"
-                                                        CornerRadius="{ThemeResource FirstRun.Radius.Bar}"
-                                                        HorizontalAlignment="Left" />
-                                            </Border>
-                                        </Grid>
-                                    </Border>
-                                    <Border Grid.Row="1" Grid.Column="0" Background="{ThemeResource Surface.IslandFallback}"
-                                            BorderThickness="0"
-                                            CornerRadius="{ThemeResource Radius.Control}"
-                                            Padding="{ThemeResource FirstRun.Preview.Chip.Padding}">
-                                        <Grid ColumnSpacing="{ThemeResource Space.Compact}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="Net" Style="{ThemeResource Type.Caption}"
-                                                       Foreground="{ThemeResource Text.Primary}" VerticalAlignment="Center"
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Spacing="2">
+                                            <TextBlock Text="Network" Style="{ThemeResource Type.Caption}"
+                                                       Foreground="{ThemeResource Text.Muted}" IsTextScaleFactorEnabled="False" />
+                                            <TextBlock Text="2.4 MB/s" Style="{ThemeResource Type.Caption}"
+                                                       Foreground="{ThemeResource Text.Primary}" Typography.NumeralAlignment="Tabular"
                                                        IsTextScaleFactorEnabled="False" />
-                                            <Border Grid.Column="1" Width="{ThemeResource FirstRun.Preview.Meter.Width}"
-                                                    Height="{ThemeResource FirstRun.Preview.Meter.Height}"
-                                                    Background="{ThemeResource Surface.ControlHover}"
-                                                    CornerRadius="{ThemeResource FirstRun.Radius.Bar}"
-                                                    HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                <Border Width="{ThemeResource FirstRun.Preview.Meter.FillWidthLong}"
-                                                        Background="{ThemeResource Music.Waveform.Fill}"
-                                                        CornerRadius="{ThemeResource FirstRun.Radius.Bar}"
-                                                        HorizontalAlignment="Left" />
-                                            </Border>
-                                        </Grid>
-                                    </Border>
-                                    <Border Grid.Row="1" Grid.Column="1" Background="{ThemeResource Surface.IslandFallback}"
-                                            BorderThickness="0"
-                                            CornerRadius="{ThemeResource Radius.Control}"
-                                            Padding="{ThemeResource FirstRun.Preview.Chip.Padding}">
-                                        <Grid ColumnSpacing="{ThemeResource Space.Compact}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="3" Spacing="2">
                                             <TextBlock Text="GPU" Style="{ThemeResource Type.Caption}"
-                                                       Foreground="{ThemeResource Text.Primary}" VerticalAlignment="Center"
+                                                       Foreground="{ThemeResource Text.Muted}" IsTextScaleFactorEnabled="False" />
+                                            <TextBlock Text="12%" Style="{ThemeResource Type.Caption}"
+                                                       Foreground="{ThemeResource Text.Primary}" Typography.NumeralAlignment="Tabular"
                                                        IsTextScaleFactorEnabled="False" />
-                                            <Border Grid.Column="1" Width="{ThemeResource FirstRun.Preview.Meter.Width}"
-                                                    Height="{ThemeResource FirstRun.Preview.Meter.Height}"
-                                                    Background="{ThemeResource Surface.ControlHover}"
-                                                    CornerRadius="{ThemeResource FirstRun.Radius.Bar}"
-                                                    HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                <Border Width="{ThemeResource FirstRun.Preview.Meter.FillWidth}"
-                                                        Background="{ThemeResource Music.Waveform.Fill}"
-                                                        CornerRadius="{ThemeResource FirstRun.Radius.Bar}"
-                                                        HorizontalAlignment="Left" />
-                                            </Border>
-                                        </Grid>
-                                    </Border>
-                                </Grid>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
                             </StackPanel>
                         </Border>
                         <StackPanel Spacing="{ThemeResource Space.Micro}">
-                            <TextBlock Text="Control Center, Media &amp; Live Stats" Style="{ThemeResource Type.Display}"
+                            <TextBlock Text="Control Center, media, and live stats" Style="{ThemeResource Type.Display}"
                                        Foreground="{ThemeResource Text.Primary}" TextWrapping="Wrap"
                                        AutomationProperties.HeadingLevel="Level2" />
                             <TextBlock TextWrapping="Wrap" Style="{ThemeResource Type.Body}"
@@ -634,16 +528,15 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="{ThemeResource FirstRun.Preview.Badge.Size}"
-                                            Height="{ThemeResource FirstRun.Preview.Badge.Size}"
-                                            Background="{ThemeResource Surface.IslandFallback}"
-                                            BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
-                                            CornerRadius="{ThemeResource Radius.Control}" VerticalAlignment="Center">
+                                    <Grid Width="{ThemeResource FirstRun.Preview.Badge.Size}"
+                                          Height="{ThemeResource FirstRun.Preview.Badge.Size}"
+                                          VerticalAlignment="Center">
                                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE7F4;"
                                                   FontSize="{ThemeResource FirstRun.Preview.Icon.Size}"
-                                                  Foreground="{ThemeResource Music.Waveform.Fill}"
+                                                  Foreground="{ThemeResource Text.Secondary}"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
                                                   IsTextScaleFactorEnabled="False" />
-                                    </Border>
+                                    </Grid>
                                     <TextBlock Grid.Column="1" Style="{ThemeResource Type.Body}"
                                                TextWrapping="Wrap" VerticalAlignment="Center"
                                                Foreground="{ThemeResource Text.Primary}">
@@ -655,16 +548,15 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="{ThemeResource FirstRun.Preview.Badge.Size}"
-                                            Height="{ThemeResource FirstRun.Preview.Badge.Size}"
-                                            Background="{ThemeResource Surface.IslandFallback}"
-                                            BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
-                                            CornerRadius="{ThemeResource Radius.Control}" VerticalAlignment="Center">
+                                    <Grid Width="{ThemeResource FirstRun.Preview.Badge.Size}"
+                                          Height="{ThemeResource FirstRun.Preview.Badge.Size}"
+                                          VerticalAlignment="Center">
                                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE7E8;"
                                                   FontSize="{ThemeResource FirstRun.Preview.Icon.Size}"
-                                                  Foreground="{ThemeResource Music.Waveform.Fill}"
+                                                  Foreground="{ThemeResource Text.Secondary}"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
                                                   IsTextScaleFactorEnabled="False" />
-                                    </Border>
+                                    </Grid>
                                     <TextBlock Grid.Column="1" Style="{ThemeResource Type.Body}"
                                                TextWrapping="Wrap" VerticalAlignment="Center"
                                                Foreground="{ThemeResource Text.Primary}">
@@ -676,16 +568,15 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="{ThemeResource FirstRun.Preview.Badge.Size}"
-                                            Height="{ThemeResource FirstRun.Preview.Badge.Size}"
-                                            Background="{ThemeResource Surface.IslandFallback}"
-                                            BorderBrush="{ThemeResource Border.Subtle}" BorderThickness="1"
-                                            CornerRadius="{ThemeResource Radius.Control}" VerticalAlignment="Center">
+                                    <Grid Width="{ThemeResource FirstRun.Preview.Badge.Size}"
+                                          Height="{ThemeResource FirstRun.Preview.Badge.Size}"
+                                          VerticalAlignment="Center">
                                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE73E;"
                                                   FontSize="{ThemeResource FirstRun.Preview.Icon.Size}"
-                                                  Foreground="{ThemeResource State.Success}"
+                                                  Foreground="{ThemeResource Text.Secondary}"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
                                                   IsTextScaleFactorEnabled="False" />
-                                    </Border>
+                                    </Grid>
                                     <TextBlock Grid.Column="1" Style="{ThemeResource Type.Body}"
                                                TextWrapping="Wrap" VerticalAlignment="Center"
                                                Foreground="{ThemeResource Text.Primary}">
@@ -695,7 +586,7 @@
                             </StackPanel>
                         </Border>
                         <StackPanel Spacing="{ThemeResource Space.Micro}">
-                            <TextBlock Text="Native Taskbar, Safe Exit &amp; Recovery" Style="{ThemeResource Type.Display}"
+                            <TextBlock Text="Native taskbar, safe exit, and recovery" Style="{ThemeResource Type.Display}"
                                        Foreground="{ThemeResource Text.Primary}" TextWrapping="Wrap"
                                        AutomationProperties.HeadingLevel="Level2" />
                             <TextBlock TextWrapping="Wrap" Style="{ThemeResource Type.Body}"
@@ -720,7 +611,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Button x:Name="CancelButton" Grid.Column="0" Click="OnCancel" VerticalAlignment="Center"
-                        Style="{ThemeResource FirstRunButton}" UseSystemFocusVisuals="True"
+                        Style="{ThemeResource FirstRunGhostButton}" UseSystemFocusVisuals="True"
                         AutomationProperties.AutomationId="FirstRunCancelButton"
                         AutomationProperties.Name="Cancel">
                     <TextBlock Text="Cancel" TextWrapping="Wrap" />
@@ -730,36 +621,33 @@
                     <Button x:Name="StepDot1" Click="OnStepDotClick" Tag="1"
                             Style="{ThemeResource FirstRunDotButton}"
                             AutomationProperties.AutomationId="FirstRunStepDot1"
-                            AutomationProperties.Name="Step 1 of 3, current: Meet Your Top-Edge Island"
-                            ToolTipService.ToolTip="Step 1: Meet Your Top-Edge Island">
+                            AutomationProperties.Name="Step 1 of 3, current: Top-edge notch and taskbar"
+                            ToolTipService.ToolTip="Step 1: Top-edge notch and taskbar">
                         <Border x:Name="StepDot1Shape" Width="{ThemeResource FirstRun.StepDot.Size}"
                                 Height="{ThemeResource FirstRun.StepDot.Size}"
                                 Background="{ThemeResource Border.Subtle}"
-                                BorderBrush="{ThemeResource Border.Subtle}"
                                 BorderThickness="{ThemeResource FirstRun.StepDot.BorderThickness}"
                                 CornerRadius="{ThemeResource Radius.Control}" />
                     </Button>
                     <Button x:Name="StepDot2" Click="OnStepDotClick" Tag="2"
                             Style="{ThemeResource FirstRunDotButton}"
                             AutomationProperties.AutomationId="FirstRunStepDot2"
-                            AutomationProperties.Name="Go to step 2: Control Center, Media &amp; Live Stats"
-                            ToolTipService.ToolTip="Step 2: Control Center, Media &amp; Live Stats">
+                            AutomationProperties.Name="Go to step 2: Control Center, media, and live stats"
+                            ToolTipService.ToolTip="Step 2: Control Center, media, and live stats">
                         <Border x:Name="StepDot2Shape" Width="{ThemeResource FirstRun.StepDot.Size}"
                                 Height="{ThemeResource FirstRun.StepDot.Size}"
                                 Background="{ThemeResource Border.Subtle}"
-                                BorderBrush="{ThemeResource Border.Subtle}"
                                 BorderThickness="{ThemeResource FirstRun.StepDot.BorderThickness}"
                                 CornerRadius="{ThemeResource Radius.Control}" />
                     </Button>
                     <Button x:Name="StepDot3" Click="OnStepDotClick" Tag="3"
                             Style="{ThemeResource FirstRunDotButton}"
                             AutomationProperties.AutomationId="FirstRunStepDot3"
-                            AutomationProperties.Name="Go to step 3: Native Taskbar, Safe Exit &amp; Recovery"
-                            ToolTipService.ToolTip="Step 3: Native Taskbar, Safe Exit &amp; Recovery">
+                            AutomationProperties.Name="Go to step 3: Native taskbar, safe exit, and recovery"
+                            ToolTipService.ToolTip="Step 3: Native taskbar, safe exit, and recovery">
                         <Border x:Name="StepDot3Shape" Width="{ThemeResource FirstRun.StepDot.Size}"
                                 Height="{ThemeResource FirstRun.StepDot.Size}"
                                 Background="{ThemeResource Border.Subtle}"
-                                BorderBrush="{ThemeResource Border.Subtle}"
                                 BorderThickness="{ThemeResource FirstRun.StepDot.BorderThickness}"
                                 CornerRadius="{ThemeResource Radius.Control}" />
                     </Button>
@@ -767,13 +655,13 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right"
                             VerticalAlignment="Center" Spacing="{ThemeResource Space.Compact}">
                     <Button x:Name="BackButton" Click="OnBack" Visibility="Collapsed"
-                            Style="{ThemeResource FirstRunButton}" UseSystemFocusVisuals="True"
+                            Style="{ThemeResource FirstRunGhostButton}" UseSystemFocusVisuals="True"
                             AutomationProperties.AutomationId="FirstRunBackButton"
                             AutomationProperties.Name="Back">
                         <TextBlock Text="Back" TextWrapping="Wrap" />
                     </Button>
                     <Button x:Name="NextButton" Click="OnNext"
-                            Style="{ThemeResource FirstRunButton}" UseSystemFocusVisuals="True"
+                            Style="{ThemeResource FirstRunNextButton}" UseSystemFocusVisuals="True"
                             AutomationProperties.AutomationId="FirstRunNextButton"
                             AutomationProperties.Name="Next">
                         <TextBlock Text="Next" TextWrapping="Wrap" />

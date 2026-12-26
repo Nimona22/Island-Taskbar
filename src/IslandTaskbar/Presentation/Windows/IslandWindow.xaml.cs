@@ -202,21 +202,6 @@ namespace IslandTaskbar.Presentation.Windows
                 DecodePixelWidth = (int)(double)resources["Music.Artwork.DecodeWidth"]
             };
             AlbumDisc.Fill = new ImageBrush { ImageSource = _fallbackArtwork, Stretch = Stretch.UniformToFill };
-            double center = (double)resources["Music.Ring.Size"] / 2;
-            for (int line = 0; line < 24; line++)
-            {
-                double angle = line * Math.PI * 2 / 24;
-                double length = 2 + MusicState.GetIllustrativeScale(line % MusicState.BarCount, 0) * 2;
-                IllustrativeRing.Children.Add(new Line
-                {
-                    X1 = center + Math.Cos(angle) * (center - 4),
-                    Y1 = center + Math.Sin(angle) * (center - 4),
-                    X2 = center + Math.Cos(angle) * (center - 4 + length),
-                    Y2 = center + Math.Sin(angle) * (center - 4 + length),
-                    Stroke = (SolidColorBrush)resources["Music.Ring.Fill"],
-                    StrokeThickness = (double)resources["Music.Ring.StrokeThickness"]
-                });
-            }
             for (int bar = 0; bar < MusicState.BarCount; bar++)
             {
                 var waveBar = new Border
@@ -1209,7 +1194,7 @@ namespace IslandTaskbar.Presentation.Windows
             && _isWindowVisible && _isInViewport && _isExpanded && _expandedMode == IslandMode.ControlCenter);
 
         private Brush StatusIconBrush(bool alert) =>
-            (Brush)Application.Current.Resources[alert ? "Text.Secondary" : "Music.Waveform.Fill"];
+            (Brush)Application.Current.Resources[alert ? "Text.Muted" : "Text.Primary"];
 
         private double StatusBarOpacity(bool alert) =>
             alert ? (double)Application.Current.Resources["StatusHud.Bar.MutedOpacity"] : 1.0;
@@ -1375,9 +1360,11 @@ namespace IslandTaskbar.Presentation.Windows
                 ApplyCustomization(new CustomizationSettings(SettingsState.AccentTheme, SettingsState.TaskbarWidth, SettingsState.AutoDismissDelayMs));
                 UpdateVisualTimer();
                 ResourceDictionary resources = Application.Current.Resources;
+                double bodyFontSize = (double)resources["Type.Body.Size"];
                 _startupToggle = new ToggleSwitch
                 {
                     Header = "Start IslandTaskbar in taskbar replacement mode when I sign in",
+                    FontSize = bodyFontSize,
                     OnContent = "On",
                     OffContent = "Off",
                     IsOn = SettingsState.LaunchOnLogin,
@@ -1389,6 +1376,7 @@ namespace IslandTaskbar.Presentation.Windows
                 _waveformToggle = new ToggleSwitch
                 {
                     Header = "Audio-reactive waveform",
+                    FontSize = bodyFontSize,
                     OnContent = "On",
                     OffContent = "Off",
                     IsOn = SettingsState.AudioReactiveWaveform,
@@ -1401,6 +1389,7 @@ namespace IslandTaskbar.Presentation.Windows
                 _statusToggle = new ToggleSwitch
                 {
                     Header = "Show temporary status notifications on the island",
+                    FontSize = bodyFontSize,
                     OnContent = "On",
                     OffContent = "Off",
                     IsOn = SettingsState.StatusPopups,
@@ -1413,6 +1402,7 @@ namespace IslandTaskbar.Presentation.Windows
                 _widthComboBox = new ComboBox
                 {
                     Header = "Taskbar width",
+                    FontSize = bodyFontSize,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     IsEnabled = SettingsState.CanChangeCustomization,
                     UseSystemFocusVisuals = true,
@@ -1429,6 +1419,7 @@ namespace IslandTaskbar.Presentation.Windows
                 _dismissDelayComboBox = new ComboBox
                 {
                     Header = "Auto-dismiss delay",
+                    FontSize = bodyFontSize,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     IsEnabled = SettingsState.CanChangeCustomization,
                     UseSystemFocusVisuals = true,
@@ -1456,16 +1447,23 @@ namespace IslandTaskbar.Presentation.Windows
                     Foreground = (Microsoft.UI.Xaml.Media.Brush)resources["Text.Secondary"]
                 };
                 AutomationProperties.SetLiveSetting(_settingsStatusText, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-                var sectionStyle = (Style)resources["Type.ControlLabel"];
-                var bodyStyle = (Style)resources["Type.Body"];
-                var secondaryBrush = (Microsoft.UI.Xaml.Media.Brush)resources["Text.Secondary"];
-                double standardSpace = (double)resources["Space.Standard"];
+                var sectionStyle = (Style)resources["Type.Caption"];
+                var captionStyle = (Style)resources["Type.Caption"];
+                var mutedBrush = (Microsoft.UI.Xaml.Media.Brush)resources["Text.Muted"];
+                double sectionSpace = (double)resources["Space.Section"];
                 double compactSpace = (double)resources["Space.Compact"];
                 double settingsMaxWidth = (double)resources["Settings.Dialog.MaxWidth"];
                 double settingsMaxHeight = (double)resources["Settings.Dialog.MaxHeight"];
+                TextBlock SectionHeader(string text) => new()
+                {
+                    Text = text,
+                    Style = sectionStyle,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    Foreground = mutedBrush
+                };
                 var contentPanel = new StackPanel
                 {
-                    Spacing = standardSpace,
+                    Spacing = sectionSpace,
                     MaxWidth = settingsMaxWidth,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     Children =
@@ -1475,14 +1473,14 @@ namespace IslandTaskbar.Presentation.Windows
                             Spacing = compactSpace,
                             Children =
                             {
-                                new TextBlock { Text = "General", Style = sectionStyle },
+                                SectionHeader("General"),
                                 _startupToggle,
                                 new TextBlock
                                 {
-                                    Text = "Launches IslandTaskbar for this Windows account at sign-in. The taskbar replacement mode uses the existing recovery helper; choose Exit IslandTaskbar to restore the native taskbar before closing.",
+                                    Text = "Starts at sign-in with automatic taskbar recovery. Choose Exit IslandTaskbar to restore the native taskbar.",
                                     TextWrapping = TextWrapping.Wrap,
-                                    Style = bodyStyle,
-                                    Foreground = secondaryBrush
+                                    Style = captionStyle,
+                                    Foreground = mutedBrush
                                 }
                             }
                         },
@@ -1491,7 +1489,7 @@ namespace IslandTaskbar.Presentation.Windows
                             Spacing = compactSpace,
                             Children =
                             {
-                                new TextBlock { Text = "Appearance", Style = sectionStyle },
+                                SectionHeader("Appearance"),
                                 _waveformToggle,
                                 _widthComboBox
                             }
@@ -1501,7 +1499,7 @@ namespace IslandTaskbar.Presentation.Windows
                             Spacing = compactSpace,
                             Children =
                             {
-                                new TextBlock { Text = "Behavior", Style = sectionStyle },
+                                SectionHeader("Behavior"),
                                 _statusToggle,
                                 _dismissDelayComboBox
                             }
@@ -1531,6 +1529,20 @@ namespace IslandTaskbar.Presentation.Windows
                 dialog.Resources["ContentDialogPadding"] = new Thickness(16);
                 dialog.Resources["ContentDialogMinWidth"] = 320d;
                 dialog.Resources["ContentDialogMaxWidth"] = 408d;
+                dialog.Resources["ContentDialogBackground"] = resources["Surface.IslandFallback"];
+                dialog.Resources["ContentDialogBorderBrush"] = resources["Border.Subtle"];
+                dialog.Resources["AccentButtonBackground"] = resources["Text.Primary"];
+                dialog.Resources["AccentButtonForeground"] = resources["Accent.OnFill"];
+                dialog.Resources["AccentButtonBackgroundPointerOver"] = resources["Text.Secondary"];
+                dialog.Resources["AccentButtonForegroundPointerOver"] = resources["Accent.OnFill"];
+                dialog.Resources["AccentButtonBackgroundPressed"] = resources["Text.Muted"];
+                dialog.Resources["AccentButtonForegroundPressed"] = resources["Accent.OnFill"];
+                dialog.Resources["ToggleSwitchFillOn"] = resources["Accent.Active.Fill"];
+                dialog.Resources["ToggleSwitchFillOnPointerOver"] = resources["Accent.Active.Fill"];
+                dialog.Resources["ToggleSwitchFillOnPressed"] = resources["Accent.Active.Fill"];
+                dialog.Resources["ToggleSwitchKnobFillOn"] = resources["Accent.OnFill"];
+                dialog.Resources["ToggleSwitchKnobFillOnPointerOver"] = resources["Accent.OnFill"];
+                dialog.Resources["ToggleSwitchKnobFillOnPressed"] = resources["Accent.OnFill"];
                 dialog.CloseButtonClick += OnSettingsExitClick;
                 _settingsExitRequested = false;
                 await dialog.ShowAsync();
@@ -2466,6 +2478,7 @@ namespace IslandTaskbar.Presentation.Windows
 
         private void ApplyIdleWaveform()
         {
+            IllustrativeWaveform.Opacity = MusicState.IsPlaying ? 1.0 : 0.35;
             for (int index = 0; index < _waveBars.Count; index++)
             {
                 var bar = (FrameworkElement)_waveBars[index];
@@ -2551,6 +2564,7 @@ namespace IslandTaskbar.Presentation.Windows
 
             bool captureWaveform = ShouldCaptureWaveform;
             MusicState.SetVisualizerSurfaceActive(captureWaveform);
+            IllustrativeWaveform.Opacity = MusicState.IsPlaying ? 1.0 : 0.35;
             if (!captureWaveform) ApplyIdleWaveform();
 
             // Continuous music motion runs on composition; the UI timer serves geometry transitions only.
